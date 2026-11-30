@@ -1509,6 +1509,7 @@ function blinkFace(part, lvl) {
   blinkCache.set(k, out);
   return out;
 }
+const TOP_HEM = { y:27, rows: ["........22222222........", "........33333333........"] };
 function render(state) {
   const img = new ImageData(48, 48);
   const suited = !!PARTS.suit.items[state.part.suit].rows, coat = suited ? {} : PARTS.coat.items[state.part.coat];
@@ -1519,7 +1520,12 @@ function render(state) {
       const hasTop = suited || !!PARTS.top.items[state.part.top].rows, hasBottom = suited || !!PARTS.bottom.items[state.part.bottom].rows;
       stamp(img, PARTS.under.items[state.part.under], "under", state.col, (x, y) => y <= 26 ? hasTop : hasBottom);
     }
-    else if (key === "top" && coat.rows) stamp(img, PARTS.top.items[state.part.top], "top", state.col, coatClip(coat));
+    else if (key === "top") {
+      const top = PARTS.top.items[state.part.top];
+      stamp(img, top, "top", state.col, coat.rows ? coatClip(coat) : null);
+      // 上衣都只畫到腰（y26），下身從 y27 接上。沒穿下身時補兩列下襬，肚子才不會露出來
+      if (top.rows && !PARTS.bottom.items[state.part.bottom].rows) stamp(img, TOP_HEM, "top", state.col);
+    }
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
       stamp(img, PARTS.bottom.items[state.part.bottom], "bottom", state.col, (x, y) => y <= coat.cover && (x < 7 || x > 16));
     else if (key === "face") stamp(img, blinkFace(PARTS.face.items[state.part.face], state.blink || 0), "eye", state.col);
