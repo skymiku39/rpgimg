@@ -1,0 +1,16 @@
+# 機密與本機設定
+.env*
+
+# 編輯器
+.vscode/
+.idea/
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 系統
+Thumbs.db
+.DS_Store
