@@ -30,6 +30,11 @@
   section.locked h2 { color:var(--mute); margin-bottom:6px; }
   .lock { font-size:13px; color:var(--mute); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .lock button { padding:3px 11px; font-size:13px; }
+  .dirs { flex-wrap:wrap; gap:4px; }
+  .dirs button { padding:3px 8px; font-size:12px; }
+  .dirs button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
+  #dirstrip { gap:2px; }
+  #dirstrip .frame { font-size:10px; cursor:pointer; }
   .frame { flex:1; text-align:center; font-size:12px; color:var(--mute); }
   .frame canvas { width:100%; aspect-ratio:1; image-rendering:pixelated; display:block; border-radius:6px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
@@ -72,6 +77,11 @@
       <button id="dlb">下載眨眼 3 格</button>
     </div>
     <div class="row" id="frames"></div>
+    <div class="row dirs" id="dirs"></div>
+    <div class="row" id="dirstrip"></div>
+    <div class="row">
+      <button id="dl8dir">下載八方向（384×48）</button>
+    </div>
   </div>
   <div id="panels"></div>
 </main>
@@ -1509,27 +1519,126 @@ function blinkFace(part, lvl) {
   blinkCache.set(k, out);
   return out;
 }
-const TOP_HEM = { y:27, rows: ["........22222222........", "........33333333........"] };
+const TOP_HEM = { name:"hem", y:27, rows: ["........22222222........", "........33333333........"] };
+
+/* ---------- 方向 ----------
+   部件只手畫正面。其他方向由 viewPart() 依規則從正面轉出來：
+   back  背面：不畫臉；衣服拿掉領結、鈕釦等正面細節並把前襟開口補滿；頭髮補成整個後腦。
+   diag  斜前：臉和身體各抽掉一欄，往面對的方向收窄。
+   bdiag 斜後：背面再套斜前的收窄。
+   side  側面（面向左）：用另一個側面素體；上衣重排成「前襟—手臂—背」，腿只留一條，臉只留一隻眼。
+   面向右的三個方向是整張左右翻轉。 */
+const DIRS = [
+  { name:"正面", view:"front" }, { name:"左前", view:"diag" }, { name:"左", view:"side" }, { name:"左後", view:"bdiag" },
+  { name:"背面", view:"back" }, { name:"右後", view:"bdiag", flip:true }, { name:"右", view:"side", flip:true }, { name:"右前", view:"diag", flip:true },
+];
+BASE.name = "base";
+const BASE_SIDE = { name:"base-side", y:3, rows: BASE.rows.slice(0, 16).map((r, i) => i === 10 ? "....OS" + r.slice(6) : r).concat(
+  ["........OSSSSSSO........"], R("........OSSSsSSO........", 9), R("........OSSSSSSO........", 4),
+  ["........OOOSSSOO........"], R("..........OSSsO.........", 8),
+  [".........OSSSSO.........", ".........OOOOOO........."]) };
+const SIDE_HAND = { name:"hand", y:27, rows: ["..........OSSO..........", "..........OSSO..........", "...........OO..........."] };
+/* 後腦的頭髮：照頭的輪廓鋪滿，短髮的背面和側面才不會露出光頭 */
+const BACKCAP = { name:"cap", y:3, rows: BASE.rows.slice(0, 14).map((r, i) => r.replace(/[Ss]/g, i >= 10 ? "3" : "2")) };
+const CAP_SIDE = { name:"cap-side", y:3, rows: BACKCAP.rows.map(r => ".".repeat(12) + r.slice(12)) };
+
+const CLOTH = ["under", "top", "suit", "coat", "bottom"];
+const rm = (row, c) => row.slice(0, c) + row.slice(c + 1) + ".";                 // 抽掉一欄，右邊往左靠
+const span = row => { const a = row.search(/[^.]/); if (a < 0) return null; let b = row.length - 1; while (row[b] === ".") b--; return [a, b]; };
+function fillSpan(row, ch, min = -1) {                                            // 把最左到最右之間的空格補滿
+  const s = span(row); if (!s) return row;
+  let out = "";
+  for (let c = 0; c < row.length; c++) out += row[c] === "." && c > Math.max(s[0], min) && c < s[1] ? ch : row[c];
+  return out;
+}
+function faceSide(row) {                                                          // 側臉：留靠前的那隻眼，嘴縮成一格
+  const o = Array(24).fill(".");
+  for (let c = 5; c <= 9; c++) if (row[c] !== ".") o[c + 1] = row[c];
+  const m = row.slice(10, 14).match(/[mM]/);
+  if (m) o[7] = m[0];
+  return o.join("");
+}
+function sideRow(row, y) {
+  if (y < 19 || !/[^.]/.test(row)) return row;
+  if (y <= 26) {                                                                  // 上身：前襟、手臂、背
+    const arm = c => (row[c] === "." || row[c] === "O") ? row[8] : row[c];
+    const mid = [row[11], row[10], arm(6), arm(7), row[9], row[8]].map(ch => ch === "O" ? "." : ch);
+    return (".".repeat(8) + (mid[0] !== "." ? "O" : ".") + mid.join("") + (mid[5] !== "." ? "O" : ".")).padEnd(24, ".");
+  }
+  if (y >= 34 && row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11)) && /[^.]/.test(row.slice(13)))
+    return ("..." + row.slice(0, 10) + row[9] + row.slice(10, 12)).padEnd(24, ".").slice(0, 24);   // 兩條腿疊成一條（加寬一格），移到中間
+  const s = span(row);
+  if (s[1] - s[0] + 1 >= 13) return row;                                          // 裙子是圓的，側面一樣寬
+  return "." + rm(rm(row, 14), 9).slice(0, 23);                                   // 褲子的臀部收窄兩格
+}
+const viewCache = new Map();
+function viewPart(key, part, dir) {
+  if (!part || !part.rows || !dir || dir === "front") return part;
+  const ck = key + "|" + part.name + "|" + dir;
+  if (key !== "face" && viewCache.has(ck)) return viewCache.get(ck);
+  const out = makeView(key, part, dir);
+  if (key !== "face") viewCache.set(ck, out);
+  return out;
+}
+function makeView(key, part, dir) {
+  const back = dir === "back" || dir === "bdiag", diag = dir === "diag" || dir === "bdiag", side = dir === "side";
+  const wide = part.rows[0].length === 24 && !part.mirror;
+  if (key === "face" || (key === "acc" && part.cat === "臉上")) {
+    if (back) return null;
+    return wide ? { ...part, rows: part.rows.map(side ? faceSide : r => rm(r, 8)) } : part;
+  }
+  if (!wide) return side && part.mirror === "both" ? { ...part, mirror:"right" } : part;
+  if (key === "acc") return part;
+  const last = part.y + part.rows.length - 2;
+  return { ...part, rows: part.rows.map((row, r) => {
+    const y = part.y + r;
+    if (key === "front") {
+      if (back) return fillSpan(row, y >= last ? "3" : "2");
+      if (side) return fillSpan(y >= 11 ? ".".repeat(8) + row.slice(8) : row, y >= 10 ? "3" : "2", 11);
+      return row;
+    }
+    if (key === "back") return side ? ".".repeat(12) + row.slice(12) : row;
+    if (back && CLOTH.includes(key)) {
+      row = row.replace(/[RrGP]/g, "2");
+      if (y > 20) row = row.replace(/W/g, "2");
+      if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
+    }
+    if (side) return sideRow(row, y);
+    if (diag) return y < 19 ? row : rm(row, y < 34 ? 8 : 11);
+    return row;
+  }) };
+}
+
 function render(state) {
+  const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
-  const suited = !!PARTS.suit.items[state.part.suit].rows, coat = suited ? {} : PARTS.coat.items[state.part.coat];
-  for (const key of ORDER) {
-    if (key === "base") stamp(img, BASE, "skin", state.col);
+  const it = k => PARTS[k].items[state.part[k]], V = (key, part) => viewPart(key, part, dir);
+  const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
+  const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "back", "cap", "front", "acc"]
+    : side ? ["back", "base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc"] : ORDER;
+  for (const key of order) {
+    if (key === "base") stamp(img, side ? BASE_SIDE : V("base", BASE), "skin", state.col);
+    else if (key === "cap") stamp(img, side ? CAP_SIDE : BACKCAP, "hair", state.col);
+    else if (key === "hand") stamp(img, SIDE_HAND, "skin", state.col);
     else if (suited && LOCKED_BY_SUIT.includes(key)) continue;
     else if (key === "under") {                              // 有穿衣服的那一半不畫內衣褲，免得從衣服縫隙露出來
-      const hasTop = suited || !!PARTS.top.items[state.part.top].rows, hasBottom = suited || !!PARTS.bottom.items[state.part.bottom].rows;
-      stamp(img, PARTS.under.items[state.part.under], "under", state.col, (x, y) => y <= 26 ? hasTop : hasBottom);
+      const hasTop = suited || !!it("top").rows, hasBottom = suited || !!it("bottom").rows;
+      stamp(img, V("under", it("under")), "under", state.col, (x, y) => y <= 26 ? hasTop : hasBottom);
     }
     else if (key === "top") {
-      const top = PARTS.top.items[state.part.top];
+      const top = V("top", it("top"));
       stamp(img, top, "top", state.col, coat.rows ? coatClip(coat) : null);
       // 上衣都只畫到腰（y26），下身從 y27 接上。沒穿下身時補兩列下襬，肚子才不會露出來
-      if (top.rows && !PARTS.bottom.items[state.part.bottom].rows) stamp(img, TOP_HEM, "top", state.col);
+      if (top.rows && !it("bottom").rows) stamp(img, V("hem", TOP_HEM), "top", state.col);
     }
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
-      stamp(img, PARTS.bottom.items[state.part.bottom], "bottom", state.col, (x, y) => y <= coat.cover && (x < 7 || x > 16));
-    else if (key === "face") stamp(img, blinkFace(PARTS.face.items[state.part.face], state.blink || 0), "eye", state.col);
-    else stamp(img, PARTS[key].items[state.part[key]], PARTS[key].slot, state.col);
+      stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 8 || x > 15) : (x < 7 || x > 16)));
+    else if (key === "face") stamp(img, V("face", blinkFace(it("face"), state.blink || 0)), "eye", state.col);
+    else stamp(img, V(key, it(key)), PARTS[key].slot, state.col);
+  }
+  if (D.flip) for (let y = 0; y < 48; y++) for (let x = 0; x < 24; x++) for (let k = 0; k < 4; k++) {
+    const a = (y * 48 + x) * 4 + k, b = (y * 48 + 47 - x) * 4 + k, t = img.data[a];
+    img.data[a] = img.data[b]; img.data[b] = t;
   }
   return img;
 }
@@ -1632,7 +1741,24 @@ function colorGrid(slots) {
   }
   return grid;
 }
-function refresh() { paint($("big"), state, state.bg); build(); frames(); }
+function refresh() { paint($("big"), state, state.bg); build(); frames(); dirs(); }
+/* 方向：按鈕切換大圖的方向，下面一排是八個方向的縮圖 */
+function dirs() {
+  const bar = $("dirs"), strip = $("dirstrip");
+  bar.innerHTML = ""; strip.innerHTML = "";
+  DIRS.forEach((d, i) => {
+    const go = () => { state.dir = i; refresh(); };
+    const b = el("button", (state.dir || 0) === i ? "on" : "", d.name);
+    b.onclick = go;
+    bar.append(b);
+    const w = el("div", "frame"), cv = el("canvas");
+    cv.width = cv.height = 48;
+    paint(cv, { ...state, dir: i, blink: 0 }, state.bg);
+    w.append(cv, document.createTextNode(d.name));
+    w.onclick = go;
+    strip.append(w);
+  });
+}
 
 /* 眨眼：睜眼 → 半閉 → 全閉 → 半閉 → 睜眼 */
 const FRAME_NAMES = ["睜眼", "半閉", "全閉"];
@@ -1705,6 +1831,13 @@ $("strip").onclick = () => {
     state.part[k] = Math.max(0, PARTS[k].items.findIndex(i => !i.rows));
   if (!state.part.under) state.part.under = 1;
   refresh();
+};
+$("dl8dir").onclick = () => {
+  const out = document.createElement("canvas"); out.width = 384; out.height = 48;
+  const ctx = out.getContext("2d");
+  DIRS.forEach((d, i) => ctx.putImageData(render({ ...state, dir: i, blink: 0 }), i * 48, 0));
+  const a = document.createElement("a");
+  a.download = "character_8dir.png"; a.href = out.toDataURL("image/png"); a.click();
 };
 $("dl1").onclick = () => download(1);
 $("dl8").onclick = () => download(8);
