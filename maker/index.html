@@ -12,8 +12,8 @@
   header h1 { font-size:18px; margin:0; }
   header span { color:var(--mute); font-size:13px; }
   main { display:grid; grid-template-columns:340px 1fr; gap:20px; padding:20px; max-width:1200px; margin:0 auto; }
-  @media (max-width:820px) { main { grid-template-columns:1fr; padding:16px; } .stage { position:static !important; } }
-  .stage { position:sticky; top:16px; align-self:start; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  @media (max-width:820px) { main { grid-template-columns:1fr; padding:16px; } .stage { position:static !important; max-height:none !important; } }
+  .stage { position:sticky; top:16px; align-self:start; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; max-height:calc(100vh - 32px); overflow-y:auto; box-sizing:border-box; }
   #big { width:100%; aspect-ratio:1; image-rendering:pixelated; border-radius:8px; display:block; }
   .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   button { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; }
@@ -81,6 +81,11 @@
     <div class="row" id="dirstrip"></div>
     <div class="row">
       <button id="dl8dir">下載八方向（384×48）</button>
+    </div>
+    <div class="row" id="walkstrip"></div>
+    <div class="row">
+      <button id="walkT">走路動畫：開</button>
+      <button id="dlwalk" title="3 格 × 4 方向（下、左、右、上），檔名開頭的 $ 代表單一角色">下載行走圖（RPG Maker，144×192）</button>
     </div>
   </div>
   <div id="panels"></div>
@@ -1661,15 +1666,51 @@ function makeView(key, part, dir) {
   }) };
 }
 
+/* ---------- 走路 ----------
+   walk 0 站立、1 和 2 是左右兩步。由站姿依規則做出來：
+   正面、背面、斜向：其中一隻腳的小腿和鞋（y39 以下）往上收兩格。
+   側面：腿複製成前後兩條，一條往前、一條往後並抬高一格。
+   兩步都讓上半身下沉一格（在 render() 最後處理）。裙子等沒有腿縫的列不動。 */
+const LEGS = ["base", "under", "socks", "bottom", "shoes", "suit"];
+const walkCache = new Map();
+function walkPart(key, part, f, dir) {
+  if (!f || !part || !part.rows || !LEGS.includes(key) || part.rows[0].length !== 24) return part;
+  const ck = key + "|" + part.name + "|" + dir + "|" + f;
+  if (walkCache.has(ck)) return walkCache.get(ck);
+  const side = dir === "side", top = part.y - 2;
+  const g = [N, N].concat(part.rows).map(r => r.split(""));
+  const src = y => part.rows[y - part.y];
+  for (let r = 2; r < g.length; r++) {
+    const y = top + r, row = src(y);
+    if (side) {
+      const sp = span(row);
+      if (y < 36 || !sp || sp[1] - sp[0] + 1 > 8) continue;
+      const k = y < 39 ? 1 : 2, near = f === 1 ? -k : k, far = -near;       // 第 1 步靠近鏡頭的腳往前，第 2 步往後
+      for (let c = 0; c < 24; c++) g[r][c] = ".";
+      for (let c = 0; c < 24; c++) if (row[c] !== "." && g[r][c + near] !== undefined) g[r][c + near] = row[c];
+      const up = g[r - 1];                                                   // 另一隻腳抬高一格，被前面那隻擋住的地方不畫
+      for (let c = 0; c < 24; c++) if (row[c] !== "." && up[c + far] === ".") up[c + far] = row[c];
+    } else {
+      if (y < 39 || row[11] !== "." || !/[^.]/.test(row.slice(0, 11)) || !/[^.]/.test(row.slice(12))) continue;
+      const a = f === 1 ? 0 : 12, b = f === 1 ? 11 : 24;
+      for (let c = a; c < b; c++) { g[r - 2][c] = row[c]; g[r][c] = "."; }
+    }
+  }
+  const out = { ...part, y: top, rows: g.map(r => r.join("")) };
+  walkCache.set(ck, out);
+  return out;
+}
+
 function render(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
-  const it = k => PARTS[k].items[state.part[k]], V = (key, part) => viewPart(key, part, dir);
+  const walk = state.walk || 0;
+  const it = k => PARTS[k].items[state.part[k]], V = (key, part) => walkPart(key, viewPart(key, part, dir), walk, dir);
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
   const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "back", "cap", "front", "acc"]
     : side ? ["back", "base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc"] : ORDER;
   for (const key of order) {
-    if (key === "base") stamp(img, side ? BASE_SIDE : V("base", BASE), "skin", state.col);
+    if (key === "base") stamp(img, walkPart("base", side ? BASE_SIDE : viewPart("base", BASE, dir), walk, dir), "skin", state.col);
     else if (key === "cap") stamp(img, side ? CAP_SIDE : BACKCAP, "hair", state.col);
     else if (key === "hand") stamp(img, SIDE_HAND, "skin", state.col);
     else if (suited && LOCKED_BY_SUIT.includes(key)) continue;
@@ -1686,7 +1727,20 @@ function render(state) {
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
       stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 8 || x > 15) : (x < 7 || x > 16)));
     else if (key === "face") stamp(img, V("face", blinkFace(it("face"), state.blink || 0)), "eye", state.col);
+    else if (key === "shoes" && walk && !suited) {           // 抬起來的鞋子不可以畫到長裙上面
+      const b = viewPart("bottom", it("bottom"), dir);
+      let hem = 0;
+      if (b && b.rows) b.rows.forEach((row, r) => {
+        const sp = span(row), y = b.y + r;
+        if (sp && y >= 39 && (side ? sp[1] - sp[0] + 1 > 8 : row[11] !== ".")) hem = y;
+      });
+      stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null);
+    }
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col);
+  }
+  if (walk) {                                                // 踏步時上半身下沉一格
+    for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
+    img.data.fill(0, 0, 192);
   }
   if (D.flip) for (let y = 0; y < 48; y++) for (let x = 0; x < 24; x++) for (let k = 0; k < 4; k++) {
     const a = (y * 48 + x) * 4 + k, b = (y * 48 + 47 - x) * 4 + k, t = img.data[a];
@@ -1793,7 +1847,21 @@ function colorGrid(slots) {
   }
   return grid;
 }
-function refresh() { paint($("big"), state, state.bg); build(); frames(); dirs(); }
+function refresh() { paint($("big"), state, state.bg); build(); frames(); dirs(); walkStrip(); }
+/* 走路：RPG Maker 的四個方向（下、左、右、上），每個方向三格：踏步、站立、踏另一步 */
+const WALK_DIRS = [0, 2, 6, 4], WALK_SEQ = [1, 0, 2, 0];
+let walkOn = true, walkTick = 0;
+function walkStrip() {
+  const box = $("walkstrip");
+  if (!box.children.length) WALK_DIRS.forEach(d => {
+    const w = el("div", "frame"), cv = el("canvas");
+    cv.width = cv.height = 48;
+    w.append(cv, document.createTextNode(DIRS[d].name));
+    box.append(w);
+  });
+  WALK_DIRS.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
+}
+setInterval(() => { if (walkOn) { walkTick++; walkStrip(); } }, 190);
 /* 方向：按鈕切換大圖的方向，下面一排是八個方向的縮圖 */
 function dirs() {
   const bar = $("dirs"), strip = $("dirstrip");
@@ -1890,6 +1958,18 @@ $("dl8dir").onclick = () => {
   DIRS.forEach((d, i) => ctx.putImageData(render({ ...state, dir: i, blink: 0 }), i * 48, 0));
   const a = document.createElement("a");
   a.download = "character_8dir.png"; a.href = out.toDataURL("image/png"); a.click();
+};
+$("walkT").onclick = () => {
+  walkOn = !walkOn;
+  $("walkT").textContent = "走路動畫：" + (walkOn ? "開" : "關");
+  walkStrip();
+};
+$("dlwalk").onclick = () => {
+  const out = document.createElement("canvas"); out.width = 144; out.height = 192;
+  const ctx = out.getContext("2d");
+  WALK_DIRS.forEach((d, r) => [1, 0, 2].forEach((w, c) => ctx.putImageData(render({ ...state, dir: d, blink: 0, walk: w }), c * 48, r * 48)));
+  const a = document.createElement("a");
+  a.download = "$character.png"; a.href = out.toDataURL("image/png"); a.click();
 };
 $("dl1").onclick = () => download(1);
 $("dl8").onclick = () => download(8);
