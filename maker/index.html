@@ -108,7 +108,7 @@ const BASE = { y:3, rows: L(`
   .....OSSSSSSSSSSSSO.....
   .....OSSSSSSSSSSSSO.....
   .....OSSSSSSSSSSSSO.....
-  .....OSssssssssssSO.....
+  .....OSSSSSSSSSSSSO.....
   .....OSSSSSSSSSSSSO.....
   .....OSSSSSSSSSSSSO.....
   .....OSSSSSSSSSSSSO.....
@@ -1556,13 +1556,14 @@ function fillSpan(row, ch, min = -1) {                                          
   for (let c = 0; c < row.length; c++) out += row[c] === "." && c > Math.max(s[0], min) && c < s[1] ? ch : row[c];
   return out;
 }
-function faceSide(row) {                                                          // 側臉：留靠前的那隻眼，嘴縮成一格
+function faceSide(row) {                                                          // 側臉：留靠前的那隻眼，嘴靠到臉的前緣
   const o = Array(24).fill(".");
-  for (let c = 5; c <= 9; c++) if (row[c] !== ".") o[c + 1] = row[c];
-  const m = row.slice(10, 14).match(/[mM]/);
-  if (m) o[7] = m[0];
+  for (let c = 5; c <= 9; c++) if (row[c] !== "." && !"mM".includes(row[c])) o[c + 1] = row[c];
+  const m = row.slice(8, 16).match(/[mM]/);
+  if (m) o[6] = o[7] = m[0];
   return o.join("");
 }
+const faceDiag = row => rm(row, 5);                                               // 斜向：整張臉往面對的方向靠一格，兩隻眼睛的形狀都不動
 function sideRow(row, y) {
   if (y < 19 || !/[^.]/.test(row)) return row;
   if (y <= 26) {                                                                  // 上身：前襟、手臂、背
@@ -1633,7 +1634,7 @@ function makeView(key, part, dir) {
   if (key === "face" || (key === "acc" && part.cat === "臉上")) {
     if (back) return null;
     const w = widen(part);
-    return { ...w, rows: w.rows.map(side ? faceSide : r => rm(r, 8)) };
+    return { ...w, rows: w.rows.map(side ? faceSide : faceDiag) };
   }
   if (key === "acc") {
     if (back) {                                                                   // 從背後看，左右相反
@@ -1672,15 +1673,17 @@ function makeView(key, part, dir) {
    側面：腿複製成前後兩條，一條往前、一條往後並抬高一格。
    兩步都讓上半身下沉一格（在 render() 最後處理）。裙子等沒有腿縫的列不動。 */
 const LEGS = ["base", "under", "socks", "bottom", "shoes", "suit"];
+const ARMS = ["base", "body", "under", "top", "suit", "coat"];
 const walkCache = new Map();
 function walkPart(key, part, f, dir) {
-  if (!f || !part || !part.rows || !LEGS.includes(key) || part.rows[0].length !== 24) return part;
+  const legs = LEGS.includes(key), arms = ARMS.includes(key);
+  if (!f || !part || !part.rows || !(legs || arms) || part.rows[0].length !== 24 || part.mirror || part.x) return part;
   const ck = key + "|" + part.name + "|" + dir + "|" + f;
   if (walkCache.has(ck)) return walkCache.get(ck);
   const side = dir === "side", top = part.y - 2;
   const g = [N, N].concat(part.rows).map(r => r.split(""));
   const src = y => part.rows[y - part.y];
-  for (let r = 2; r < g.length; r++) {
+  for (let r = 2; legs && r < g.length; r++) {
     const y = top + r, row = src(y);
     if (side) {
       const sp = span(row);
@@ -1694,6 +1697,31 @@ function walkPart(key, part, f, dir) {
       if (y < 39 || row[11] !== "." || !/[^.]/.test(row.slice(0, 11)) || !/[^.]/.test(row.slice(12))) continue;
       const a = f === 1 ? 0 : 12, b = f === 1 ? 11 : 24;
       for (let c = a; c < b; c++) { g[r - 2][c] = row[c]; g[r][c] = "."; }
+    }
+  }
+  /* 手臂：跟抬起的腳同一邊的手往後擺。正面、背面、斜向是那隻手臂（y23–28）往上收一格；
+     側面是袖子下半往前或往後偏一格（手掌在 render() 裡再多偏一格） */
+  if (arms) {
+    const at = y => g[y - top];
+    if (side) {
+      const d = f === 1 ? 1 : -1;
+      if (key !== "base" && key !== "body") for (const y of [24, 25, 26]) {
+        const r = at(y);
+        if (!r || (r[11] === "." && r[12] === ".")) continue;
+        const a = r[11], b = r[12];
+        if (d < 0) { r[10] = a; r[11] = b; r[12] = r[13] !== "O" && r[13] !== "." ? r[13] : b; }
+        else { r[13] = b; r[12] = a; r[11] = r[10] !== "O" && r[10] !== "." ? r[10] : a; }
+      }
+    } else {
+      const r0 = dir === "diag" || dir === "bdiag" ? 15 : 16;
+      const inArm = (c, y) => f === 1 ? c <= (y <= 25 ? 7 : 6) : c >= (y <= 25 ? r0 : r0 + 1);
+      const end = Math.min(28, part.y + part.rows.length - 1);
+      for (let y = 23; y <= end; y++) {
+        const s = at(y), d = at(y - 1);
+        if (s && d) for (let c = 0; c < 24; c++) if (inArm(c, y)) d[c] = s[c];
+      }
+      const l = at(end);
+      if (l && end >= 23) for (let c = 0; c < 24; c++) if (inArm(c, end)) l[c] = ".";
     }
   }
   const out = { ...part, y: top, rows: g.map(r => r.join("")) };
@@ -1712,7 +1740,7 @@ function render(state) {
   for (const key of order) {
     if (key === "base") stamp(img, walkPart("base", side ? BASE_SIDE : viewPart("base", BASE, dir), walk, dir), "skin", state.col);
     else if (key === "cap") stamp(img, side ? CAP_SIDE : BACKCAP, "hair", state.col);
-    else if (key === "hand") stamp(img, SIDE_HAND, "skin", state.col);
+    else if (key === "hand") stamp(img, walk ? { ...SIDE_HAND, x: walk === 1 ? 2 : -2 } : SIDE_HAND, "skin", state.col);
     else if (suited && LOCKED_BY_SUIT.includes(key)) continue;
     else if (key === "under") {                              // 有穿衣服的那一半不畫內衣褲，免得從衣服縫隙露出來
       const hasTop = suited || !!it("top").rows, hasBottom = suited || !!it("bottom").rows;
