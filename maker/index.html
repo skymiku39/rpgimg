@@ -1539,7 +1539,7 @@ const BASE_SIDE = { name:"base-side", y:3, rows: BASE.rows.slice(0, 16).map((r, 
   [".........OSSSSO.........", ".........OOOOOO........."]) };
 const SIDE_HAND = { name:"hand", y:27, rows: ["..........OSSO..........", "..........OSSO..........", "...........OO..........."] };
 /* 後腦的頭髮：照頭的輪廓鋪滿，短髮的背面和側面才不會露出光頭 */
-const BACKCAP = { name:"cap", y:3, rows: BASE.rows.slice(0, 14).map((r, i) => r.replace(/[Ss]/g, i >= 10 ? "3" : "2")) };
+const BACKCAP = { name:"cap", y:3, rows: BASE.rows.slice(0, 14).map((r, i) => r.replace(/[Ss]/g, i >= 12 ? "3" : "2")) };
 const CAP_SIDE = { name:"cap-side", y:3, rows: BACKCAP.rows.map(r => ".".repeat(12) + r.slice(12)) };
 
 const CLOTH = ["under", "top", "suit", "coat", "bottom"];
@@ -1580,20 +1580,71 @@ function viewPart(key, part, dir) {
   if (key !== "face") viewCache.set(ck, out);
   return out;
 }
+/* 小部件（有 x 位移或 mirror）攤成 24 欄，之後才能跟其他部件套同一套規則 */
+function widen(part) {
+  if (part.rows[0].length === 24 && !part.mirror && !part.x) return part;
+  const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0];
+  const rows = part.rows.map(row => {
+    const o = Array(24).fill(".");
+    for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) {
+      const gx = f ? 23 - (x0 + c) : x0 + c;
+      if (gx >= 0 && gx < 24) o[gx] = row[c];
+    }
+    return o.join("");
+  });
+  const { x, mirror, ...rest } = part;
+  return { ...rest, rows };
+}
+const flipRow = r => r.split("").reverse().join("");
+const lopsided = rows => rows.some(r => { for (let c = 0; c < 12; c++) if ((r[c] === ".") !== (r[23 - c] === ".")) return true; return false; });
+/* 從背後看左右相反：對稱的不動；只畫一邊的換邊；24 欄的整列反轉 */
+function flipPart(part) {
+  if (part.mirror === "both") return part;
+  if (part.mirror === "right") { const { mirror, ...rest } = part; return rest; }
+  if (part.x || part.rows[0].length !== 24) return { ...part, mirror:"right" };
+  return lopsided(part.rows) ? { ...part, rows: part.rows.map(flipRow) } : part;
+}
+const FRONT_ONLY = ["髮夾"];                                                      // 別在瀏海上的配件，從背後看不到
+/* 背面的瀏海：補成整片後腦，瀏海的髮絲、下緣描邊不留（只留最外圈和頭頂的亮部） */
+function hairBack(part) {
+  const last = 15;                                                               // 後頸附近才用暗色，跟 BACKCAP 一致
+  const filled = part.rows.map((row, r) => fillSpan(row, part.y + r >= last ? "3" : "2"));
+  return filled.map((row, r) => {
+    const y = part.y + r, s = span(row), below = filled[r + 1];
+    if (!s || y < 9) return row;
+    let out = "";
+    for (let c = 0; c < 24; c++) {
+      const ch = row[c], inner = c > s[0] && c < s[1];
+      if (!inner || ch === ".") out += ch;
+      else if (ch === "O") out += below && below[c] !== "." ? "2" : "O";
+      else out += y >= last ? "3" : "2";
+    }
+    return out;
+  });
+}
 function makeView(key, part, dir) {
   const back = dir === "back" || dir === "bdiag", diag = dir === "diag" || dir === "bdiag", side = dir === "side";
   const wide = part.rows[0].length === 24 && !part.mirror;
   if (key === "face" || (key === "acc" && part.cat === "臉上")) {
     if (back) return null;
-    return wide ? { ...part, rows: part.rows.map(side ? faceSide : r => rm(r, 8)) } : part;
+    const w = widen(part);
+    return { ...w, rows: w.rows.map(side ? faceSide : r => rm(r, 8)) };
+  }
+  if (key === "acc") {
+    if (back) {                                                                   // 從背後看，左右相反
+      if (FRONT_ONLY.includes(part.name)) return null;
+      return flipPart(part);
+    }
+    return !wide && side && part.mirror === "both" ? { ...part, mirror:"right" } : part;
+  }
+  if (back && (key === "front" || key === "back")) {                              // 從背後看，左右相反
+    return flipPart(key === "front" && wide ? { ...part, rows: hairBack(part) } : part);
   }
   if (!wide) return side && part.mirror === "both" ? { ...part, mirror:"right" } : part;
-  if (key === "acc") return part;
   const last = part.y + part.rows.length - 2;
   return { ...part, rows: part.rows.map((row, r) => {
     const y = part.y + r;
     if (key === "front") {
-      if (back) return fillSpan(row, y >= last ? "3" : "2");
       if (side) return fillSpan(y >= 11 ? ".".repeat(8) + row.slice(8) : row, y >= 10 ? "3" : "2", 11);
       return row;
     }
@@ -1601,6 +1652,7 @@ function makeView(key, part, dir) {
     if (back && CLOTH.includes(key)) {
       row = row.replace(/[RrGP]/g, "2");
       if (y > 20) row = row.replace(/W/g, "2");
+      if (y > 21) row = row.replace(/[Aa]+/g, m => m.length < 5 ? "2".repeat(m.length) : m);   // 胸前的印花、拉鍊邊
       if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
     }
     if (side) return sideRow(row, y);
