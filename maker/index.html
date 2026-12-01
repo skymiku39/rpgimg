@@ -1715,7 +1715,10 @@ function walkPart(key, part, f, dir) {
     } else {
       const r0 = dir === "diag" || dir === "bdiag" ? 15 : 16;
       const inArm = (c, y) => f === 1 ? c <= (y <= 25 ? 7 : 6) : c >= (y <= 25 ? r0 : r0 + 1);
-      const end = Math.min(28, part.y + part.rows.length - 1);
+      /* y27 以下是手掌（素體到 y29）和袖口；衣服在這幾列只有跟身體分開的才算手臂，裙襬不動 */
+      const isArm = y => y <= 26 || key === "base" || (src(y) && src(y)[f === 1 ? 7 : r0] === ".");
+      let end = Math.min(29, part.y + part.rows.length - 1);
+      while (end >= 23 && !isArm(end)) end--;
       for (let y = 23; y <= end; y++) {
         const s = at(y), d = at(y - 1);
         if (s && d) for (let c = 0; c < 24; c++) if (inArm(c, y)) d[c] = s[c];
