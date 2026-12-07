@@ -90,6 +90,10 @@
   </div>
   <div id="panels"></div>
 </main>
+<!-- 外掛部件：parts/ 底下每個檔案把自己的部件放進 EXTRA、把特定方向的手畫圖放進 VIEWS，格式見 HANDOFF.md -->
+<script>window.EXTRA = []; window.VIEWS = {};</script>
+<script src="parts/male.js"></script>
+<script src="parts/views.js"></script>
 <script>
 "use strict";
 const R = (row, n) => Array(n).fill(row);
@@ -1401,6 +1405,13 @@ const CATS = {
   acc:    { "頭上":["蝴蝶結","髮箍","髮夾","花","貓耳","兔耳","惡魔角","光環","皇冠","貝雷帽","魔女帽"],
             "臉上":["眼鏡","墨鏡","眼罩","口罩"] },
 };
+/* 外掛部件（parts/*.js）：EXTRA.push({ key, cat, g, item:{ name, y, rows } })，接在內建部件後面 */
+for (const e of (window.EXTRA || [])) {
+  const it = { ...e.item, rows: e.item.rows.map(r => r.trim()) };
+  PARTS[e.key].items.push(it);
+  (CATS[e.key][e.cat] = CATS[e.key][e.cat] || []).push(it.name);
+  if (e.g) it.g = e.g;
+}
 for (const k of Object.keys(CATS)) for (const [cat, names] of Object.entries(CATS[k]))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.cat = cat; }
 /* 性別只是篩選用的標籤（it.g），不鎖任何部件；沒標的是中性，兩邊都會出現 */
@@ -1629,6 +1640,13 @@ function hairBack(part) {
   });
 }
 function makeView(key, part, dir) {
+  /* 手畫的特定方向：VIEWS["部位|名稱"] = { side:{ y, rows }, back:…, diag:…, bdiag:… }，有就直接用，null 代表該方向不畫 */
+  const hand = (window.VIEWS || {})[key + "|" + part.name];
+  if (hand && dir in hand) {
+    if (!hand[dir]) return null;
+    const { x, mirror, ...rest } = part;
+    return { ...rest, ...hand[dir], rows: hand[dir].rows.map(r => r.trim()) };
+  }
   const back = dir === "back" || dir === "bdiag", diag = dir === "diag" || dir === "bdiag", side = dir === "side";
   const wide = part.rows[0].length === 24 && !part.mirror;
   if (key === "face" || (key === "acc" && part.cat === "臉上")) {
