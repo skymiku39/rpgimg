@@ -35,6 +35,9 @@
   .dirs button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
   #dirstrip { gap:2px; }
   #dirstrip .frame { font-size:10px; cursor:pointer; }
+  #walkstrip .frame { flex:0 0 calc(25% - 6px); }
+  .note { font-size:13px; color:var(--mute); margin-top:8px; min-height:1.5em; }
+  .note.err { color:var(--accent); }
   .frame { flex:1; text-align:center; font-size:12px; color:var(--mute); }
   .frame canvas { width:100%; aspect-ratio:1; image-rendering:pixelated; display:block; border-radius:6px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
@@ -61,11 +64,12 @@
 </style>
 </head>
 <body>
-<header><h1>像素小人換裝</h1><span>三頭身・正面・48×48。點造型換部件，每個部位右邊的色卡換它的顏色。</span></header>
+<header><h1>像素小人換裝</h1><span>三頭身／兩頭身・八方向・48×48。點造型換部件，每個部位右邊的色卡換它的顏色。</span></header>
 <main>
   <div class="stage">
     <canvas id="big" width="48" height="48"></canvas>
     <div class="row bgs" id="bgs"></div>
+    <div class="row dirs" id="heads"></div>
     <div class="row">
       <button class="primary" id="rand">隨機一個</button>
       <button id="strip" title="衣服、襪子、鞋子全部脫掉，只留內衣褲">脫到剩內衣褲</button>
@@ -86,7 +90,15 @@
     <div class="row">
       <button id="walkT">走路動畫：開</button>
       <button id="dlwalk" title="3 格 × 4 方向（下、左、右、上），檔名開頭的 $ 代表單一角色">下載行走圖（RPG Maker，144×192）</button>
+      <button id="dlwalk8" title="3 格 × 8 方向：下、左、右、上、左下、右下、左上、右上；前四列跟四方向行走圖相同">下載八方向行走圖（144×384）</button>
     </div>
+    <div class="row">
+      <button id="reset" title="回到剛打開頁面時的預設角色">重設成預設角色</button>
+      <button id="export">匯出設定</button>
+      <button id="import">匯入設定</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="note" id="msg" role="status"></div>
   </div>
   <div id="panels"></div>
 </main>
@@ -1073,6 +1085,7 @@ PARTS.body = { label:"體型", slot:"skin", items: [
     .....OSOSsSSSSsSOSO.....
     .....OSOSSSSSSSSOSO.....
     .....OSOSSSSSSSSOSO.....`) },
+  { name:"寬肩", wide:true },    // 輪廓由 render() 依規則外擴（widePart），不另外畫
 ]};
 PARTS.under = { label:"內衣褲", slot:"under", items: [
   { name:"無" },
@@ -1396,7 +1409,7 @@ const CATS = {
   under:  { "套組":["背心＋內褲","運動內衣＋平口褲","汗衫＋平口褲","吊嘎＋四角褲","條紋背心＋內褲","襯裙"],
             "保暖・復古":["衛生衣褲","小可愛＋燈籠褲","纏胸布＋平口褲"],
             "單件":["只穿背心","只穿內褲","只穿平口褲","緊身四角褲","只穿燈籠褲"] },
-  body:   { "體型":["收腰","直筒"] },
+  body:   { "體型":["收腰","直筒","寬肩"] },
   suit:   { "日常":["連身洋裝","吊帶褲","睡衣","運動套裝"], "奇幻・傳統":["女僕全套","和服全套","法師長袍","鎧甲全套","禮服"] },
   bottom: { "裙子":["百褶裙","格紋裙","蛋糕裙","圍裙裙","窄裙","蓬蓬裙","長裙","禮服長裙"],
             "褲子":["短褲","燈籠褲","七分褲","長褲","寬褲","運動褲","袴"] },
@@ -1423,7 +1436,7 @@ const GENDER = {
             under:["背心＋內褲","運動內衣＋平口褲","襯裙","小可愛＋燈籠褲","條紋背心＋內褲","只穿內褲","只穿燈籠褲"],
             body:["收腰"] },
   "偏男": { front:["刺刺短髮","後梳短髮","清爽短髮","側分短髮","平頭"], face:["帥氣","冷酷","粗眉"],
-            top:["襯衫領帶","西裝制服","立領制服"], under:["汗衫＋平口褲","吊嘎＋四角褲","只穿平口褲","緊身四角褲"], body:["直筒"] },
+            top:["襯衫領帶","西裝制服","立領制服"], under:["汗衫＋平口褲","吊嘎＋四角褲","只穿平口褲","緊身四角褲"], body:["直筒","寬肩"] },
 };
 for (const [g, map] of Object.entries(GENDER)) for (const [k, names] of Object.entries(map))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.g = g; else console.error("性別標籤找不到部件：" + k + "/" + n); }
@@ -1494,14 +1507,15 @@ function colorOf(ch, slot, col) {
 const OX = 12, OY = 2;
 function stamp(img, part, slot, col, clip) {
   if (!part || !part.rows) return;
-  const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0];
+  const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
   part.rows.forEach((row, r) => {
+    const dx = sh && part.y + r >= sh.from && part.y + r <= sh.to ? sh.dx : 0;   // 走路晃動的平移（見「走路的晃動」）
     for (let c = 0; c < row.length; c++) {
       const ch = row[c];
       if (ch === ".") continue;
       const rgb = colorOf(ch, slot, col);
       for (const flip of sides) {
-        const gx = flip ? 23 - (x0 + c) : x0 + c, px = OX + gx, py = OY + part.y + r;
+        const gx = (flip ? 23 - (x0 + c) : x0 + c) + dx, px = OX + gx, py = OY + part.y + r;
         if (px < 0 || px > 47 || py < 0 || py > 47) continue;
         if (clip && clip(gx, part.y + r)) continue;
         const i = (py * 48 + px) * 4;
@@ -1591,7 +1605,7 @@ function sideRow(row, y) {
 const viewCache = new Map();
 function viewPart(key, part, dir) {
   if (!part || !part.rows || !dir || dir === "front") return part;
-  const ck = key + "|" + part.name + "|" + dir;
+  const ck = key + "|" + part.name + "|" + dir + (part.wide ? "|wide" : "");
   if (key !== "face" && viewCache.has(ck)) return viewCache.get(ck);
   const out = makeView(key, part, dir);
   if (key !== "face") viewCache.set(ck, out);
@@ -1644,8 +1658,10 @@ function makeView(key, part, dir) {
   const hand = (window.VIEWS || {})[key + "|" + part.name];
   if (hand && dir in hand) {
     if (!hand[dir]) return null;
-    const { x, mirror, ...rest } = part;
-    return { ...rest, ...hand[dir], rows: hand[dir].rows.map(r => r.trim()) };
+    const { x, mirror, ...rest } = part, y0 = hand[dir].y;
+    let rows = hand[dir].rows.map(r => r.trim());
+    if (part.wide && dir !== "side") rows = wideRows(key, rows, y0, dir === "back" ? 15 : 14);   // 手畫的方向也一起外擴
+    return { ...rest, ...hand[dir], rows };
   }
   const back = dir === "back" || dir === "bdiag", diag = dir === "diag" || dir === "bdiag", side = dir === "side";
   const wide = part.rows[0].length === 24 && !part.mirror;
@@ -1685,6 +1701,45 @@ function makeView(key, part, dir) {
   }) };
 }
 
+/* ---------- 寬肩 ----------
+   體型「寬肩」時，上半身 y19–28 左邊的手臂欄整塊往左移一格、右邊往右移一格，
+   軀幹邊緣那一欄（正面第 8、15 欄）也跟著往外移，空出來的位置複製它內側那一欄（第 9、14 欄）補上。
+   直接複製邊緣那欄的話，鎧甲這類邊緣是暗面的衣服會變成兩格寬的暗帶，所以改成撐開軀幹內側。
+   素體、內衣褲、上衣、全套、外套、上衣下襬都套同一條規則，所以每件衣服自動有寬肩版。側面不變寬。
+   素體另外做（BASE_WIDE）：腰側不畫內縮的暗面，y29 的腰不收。r 是右邊的軀幹邊緣欄（斜向抽掉第 8 欄後是 14）。 */
+const WIDE_KEYS = ["base", "body", "under", "top", "suit", "coat", "hem"];
+const wideCols = (row, r = 15) => row.slice(1, 10) + row.slice(9, r) + row.slice(r - 1, 23);
+const wideRow = (row, y, r = 15) => y < 19 || y > 28 ? row : wideCols(row, r);
+/* 全套和外套的下襬：y29 以後，從 y28 一路連續比軀幹寬（伸到第 7 欄以外）的列也跟著外擴，
+   和服、長袍、洋裝、長外套的下襬才不會在腰下內縮一格。全套遇到腿縫（褲管）就停，外套的前襟開口不算腿縫。 */
+function wideRows(key, rows, y0, r = 15) {
+  let go = key === "suit" || key === "coat";
+  return rows.map((row, i) => {
+    const y = y0 + i;
+    if (y <= 28) return wideRow(row, y, r);
+    if (!go) return row;
+    const s = span(row), gap = key === "suit" && y >= 33 && row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11));
+    if (!s || s[0] > 7 || gap) { go = false; return row; }
+    return wideCols(row, r);
+  });
+}
+const BASE_WIDE = { ...BASE, name:"base", wide:true, rows: BASE.rows.map((row, i) => {
+  const y = BASE.y + i;
+  if (y === 29) return ".....O.OSSSSSSSSO.O.....";                         // 手掌下緣跟著外移，腰線直接接到臀部
+  const w = wideRow(row, y);
+  return y === 24 || y === 25 ? w.slice(0, 7) + "SS" + w.slice(9, 15) + "SS" + w.slice(17) : w;   // 腰側不收
+}) };
+const wideCache = new WeakMap();
+function widePart(key, part) {
+  if (!part || !part.rows || !WIDE_KEYS.includes(key)) return part;
+  if (part === BASE) return BASE_WIDE;
+  if (wideCache.has(part)) return wideCache.get(part);
+  const w = widen(part);
+  const out = { ...w, wide:true, rows: wideRows(key, w.rows, w.y) };
+  wideCache.set(part, out);
+  return out;
+}
+
 /* ---------- 走路 ----------
    walk 0 站立、1 和 2 是左右兩步。由站姿依規則做出來：
    正面、背面、斜向：其中一隻腳的小腿和鞋（y39 以下）往上收兩格。
@@ -1693,10 +1748,11 @@ function makeView(key, part, dir) {
 const LEGS = ["base", "under", "socks", "bottom", "shoes", "suit"];
 const ARMS = ["base", "body", "under", "top", "suit", "coat"];
 const walkCache = new Map();
-function walkPart(key, part, f, dir) {
+/* two：兩頭身。腿被抽到只剩幾列，抬腳收兩格會整段被抽掉、鞋子貼著裙襬，所以只收一格，另外往外側偏一格 */
+function walkPart(key, part, f, dir, two) {
   const legs = LEGS.includes(key), arms = ARMS.includes(key);
   if (!f || !part || !part.rows || !(legs || arms) || part.rows[0].length !== 24 || part.mirror || part.x) return part;
-  const ck = key + "|" + part.name + "|" + dir + "|" + f;
+  const ck = key + "|" + part.name + "|" + dir + "|" + f + (part.wide ? "|wide" : "") + (two ? "|two" : "");
   if (walkCache.has(ck)) return walkCache.get(ck);
   const side = dir === "side", top = part.y - 2;
   const g = [N, N].concat(part.rows).map(r => r.split(""));
@@ -1714,6 +1770,12 @@ function walkPart(key, part, f, dir) {
     } else {
       if (y < 39 || row[11] !== "." || !/[^.]/.test(row.slice(0, 11)) || !/[^.]/.test(row.slice(12))) continue;
       const a = f === 1 ? 0 : 12, b = f === 1 ? 11 : 24;
+      if (two) {                                                           // 收一格、往外偏一格；下面一列先清掉，上面一列整段蓋上
+        const dx = f === 1 ? -1 : 1;
+        for (let c = a; c < b; c++) g[r][c] = g[r - 1][c] = ".";
+        for (let c = a; c < b; c++) if (row[c] !== "." && c + dx >= 0 && c + dx < 24) g[r - 1][c + dx] = row[c];
+        continue;
+      }
       for (let c = a; c < b; c++) { g[r - 2][c] = row[c]; g[r][c] = "."; }
     }
   }
@@ -1731,10 +1793,11 @@ function walkPart(key, part, f, dir) {
         else { r[13] = b; r[12] = a; r[11] = r[10] !== "O" && r[10] !== "." ? r[10] : a; }
       }
     } else {
-      const r0 = dir === "diag" || dir === "bdiag" ? 15 : 16;
-      const inArm = (c, y) => f === 1 ? c <= (y <= 25 ? 7 : 6) : c >= (y <= 25 ? r0 : r0 + 1);
+      const ws = part.wide ? 1 : 0;                                          // 寬肩：手臂欄往外一格
+      const r0 = (dir === "diag" || dir === "bdiag" ? 15 : 16) + ws, l0 = 7 - ws;
+      const inArm = (c, y) => f === 1 ? c <= (y <= 25 ? l0 : l0 - 1) : c >= (y <= 25 ? r0 : r0 + 1);
       /* y27 以下是手掌（素體到 y29）和袖口；衣服在這幾列只有跟身體分開的才算手臂，裙襬不動 */
-      const isArm = y => y <= 26 || key === "base" || (src(y) && src(y)[f === 1 ? 7 : r0] === ".");
+      const isArm = y => y <= 26 || key === "base" || (src(y) && src(y)[f === 1 ? l0 : r0] === ".");
       let end = Math.min(29, part.y + part.rows.length - 1);
       while (end >= 23 && !isArm(end)) end--;
       for (let y = 23; y <= end; y++) {
@@ -1750,16 +1813,47 @@ function walkPart(key, part, f, dir) {
   return out;
 }
 
-function render(state) {
+/* ---------- 走路的晃動 ----------
+   踏步的兩格裡，後髮垂到 y19 以下的部分整段偏一格，沒有腿縫的裙襬最下面兩三列跟著同方向偏一格。
+   正面、背面、斜向：第 1 步往右、第 2 步往左（畫面上的方向，面向右的方向會再整張翻轉）。
+   側面（面向左）：第 1 步往後（右）偏一格，第 2 步回到原位。
+   位移不改 rows，而是在 part 上掛 shift:{ from, to, dx }，由 stamp() 畫的時候把那幾列整列平移（含 mirror、x 位移、
+   畫到 24 欄以外的部分，雙馬尾這類伸出格子的頭髮才不會被切掉）。 */
+const swayHair = (part, dx) => !dx || !part || !part.rows ? part : { ...part, shift: { from: 19, to: 99, dx } };
+const hemCache = new WeakMap();
+function hemRange(part) {                                                         // 沒有腿縫的裙襬最下面兩三列（y），沒有就是 null
+  if (hemCache.has(part)) return hemCache.get(part);
+  const skirt = (row, y) => { const s = span(row); return y >= 34 && s && s[1] - s[0] + 1 > 8 && !/[^.]\.{2,}[^.]/.test(row.slice(s[0], s[1] + 1)); };
+  let last = -1, first = -1;
+  for (let r = part.rows.length - 1; r >= 0; r--) {
+    if (skirt(part.rows[r], part.y + r)) { if (last < 0) last = r; first = r; }
+    else if (last >= 0) break;
+  }
+  const out = last < 0 ? null : [part.y + Math.max(first, last - (last - first >= 4 ? 2 : 1)), part.y + last];
+  hemCache.set(part, out);
+  return out;
+}
+function swayHem(part, dx) {
+  if (!dx || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
+  const h = hemRange(part);
+  return h ? { ...part, shift: { from: h[0], to: h[1], dx } } : part;
+}
+
+/* 把各圖層疊成一張 48×48（還沒做踏步下沉、兩頭身、左右翻轉） */
+function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
   const walk = state.walk || 0;
-  const it = k => PARTS[k].items[state.part[k]], V = (key, part) => walkPart(key, viewPart(key, part, dir), walk, dir);
+  const it = k => PARTS[k].items[state.part[k]];
+  const wide = !side && !!it("body").wide, W = (key, part) => wide ? widePart(key, part) : part;
+  const sdx = !walk ? 0 : side ? (walk === 1 ? 1 : 0) : (walk === 1 ? 1 : -1);   // 頭髮、裙襬的晃動
+  const sway = (key, part) => key === "back" ? swayHair(part, sdx) : key === "bottom" || key === "suit" ? swayHem(part, sdx) : part;
+  const two = state.heads === 2, V = (key, part) => sway(key, walkPart(key, viewPart(key, W(key, part), dir), walk, dir, two));
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
   const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "back", "cap", "front", "acc"]
     : side ? ["back", "base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc"] : ORDER;
   for (const key of order) {
-    if (key === "base") stamp(img, walkPart("base", side ? BASE_SIDE : viewPart("base", BASE, dir), walk, dir), "skin", state.col);
+    if (key === "base") stamp(img, walkPart("base", side ? BASE_SIDE : viewPart("base", W("base", BASE), dir), walk, dir, two), "skin", state.col);
     else if (key === "cap") stamp(img, side ? CAP_SIDE : BACKCAP, "hair", state.col);
     else if (key === "hand") stamp(img, walk ? { ...SIDE_HAND, x: walk === 1 ? 2 : -2 } : SIDE_HAND, "skin", state.col);
     else if (suited && LOCKED_BY_SUIT.includes(key)) continue;
@@ -1786,8 +1880,53 @@ function render(state) {
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null);
     }
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col);
+    if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
+      const hv = ((window.VIEWS || {})["back|" + it("back").name] || {})[dir];
+      if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx), "hair", state.col);
+    }
   }
-  if (walk) {                                                // 踏步時上半身下沉一格
+  return img;
+}
+
+/* ---------- 兩頭身 ----------
+   對疊好的 48×48 抽列：軀幹（y21–33）抽 5 列、腿（y34–41）抽 4 列，腳底留在原地，頭和上半身往下移 9 格。
+   抽哪幾列由同方向的站姿決定：每次挑「跟上下保留的列最像」的那一列（一樣的列抽掉不會少任何東西），
+   描邊、下襬、髮尾這種跟上下都不一樣的列自然會留著。同分時依 TWO_PREF 的順序。
+   同一方向的走路格、眨眼格都用站姿算出來的同一組列，動畫才不會抖。 */
+const TWO_PREF = { torso: [24, 22, 31, 25, 32, 23, 30, 21, 27, 28, 26, 29, 33], legs: [36, 37, 35, 38, 34, 39, 40, 41] };
+const TWO_CUT = { torso: 5, legs: 4 };
+function twoHeadRows(state) {
+  const img = compose({ ...state, walk: 0, blink: 0 }), d = new Uint32Array(img.data.buffer);
+  const del = new Set();
+  const diff = (a, b) => { let n = 0; for (let x = 0; x < 48; x++) if (d[a * 48 + x] !== d[b * 48 + x]) n++; return n; };
+  const near = (y, s) => { do y += s; while (del.has(y)); return y; };
+  for (const band of ["torso", "legs"]) for (let k = 0; k < TWO_CUT[band]; k++) {
+    let best = -1, cost = Infinity;
+    for (const py of TWO_PREF[band]) {
+      const y = OY + py;
+      if (del.has(y)) continue;
+      const c = Math.min(diff(y, near(y, -1)), diff(y, near(y, 1)));
+      if (c < cost) { cost = c; best = y; }
+    }
+    del.add(best);
+  }
+  return del;
+}
+function squash(img, del) {                                  // 抽掉 del 裡的列，下面的不動、上面的往下補
+  const out = new Uint8ClampedArray(img.data.length);
+  let w = 47;
+  for (let y = 47; y >= 0; y--) if (!del.has(y)) { out.set(img.data.subarray(y * 192, y * 192 + 192), w * 192); w--; }
+  img.data.set(out);
+}
+
+function render(state) {
+  const D = DIRS[state.dir || 0], walk = state.walk || 0;
+  const img = compose(state);
+  if (state.heads === 2) {
+    const del = twoHeadRows(state);
+    if (walk) del.add(OY + [37, 36, 38, 35, 34, 39].find(y => !del.has(OY + y)));   // 踏步下沉：再多抽一列膝蓋附近的
+    squash(img, del);
+  } else if (walk) {                                         // 踏步時上半身下沉一格
     for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
     img.data.fill(0, 0, 192);
   }
@@ -1813,7 +1952,9 @@ const state = {
   col: { under:"#fafafc", suit:"#3c4a7c", coat:"#3c4a7c", hair:"#3c3446", skin:"#ffe6d4", eye:"#3a6fd8", top:"#fafafc", accent:"#3c4a7c", tie:"#d63442",
          bottom:"#34406e", socks:"#3c3a48", shoes:"#603834", acc:"#d63442" },
   bg: "#789f82",
+  heads: 3,                                                  // 3 三頭身、2 兩頭身（由三頭身抽列做出來）
 };
+const DEFAULT = JSON.parse(JSON.stringify(state));            // 「重設成預設角色」用
 const BGS = ["#789f82", "#e9e4da", "#8a93b8", "#2c2433", ""];
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -1868,7 +2009,7 @@ function build() {
         if (!(it.cat === cat || (!it.cat && gi === 0)) || !shown(it, i)) return;
         const b = el("button", "opt" + (state.part[key] === i ? " on" : "")), cv = el("canvas");
         cv.width = cv.height = 48;
-        paint(cv, { part: { ...state.part, [key]: i }, col: state.col }, "");
+        paint(cv, { part: { ...state.part, [key]: i }, col: state.col, heads: state.heads }, "");
         b.append(cv, document.createTextNode(it.name));
         b.onclick = () => { state.part[key] = i; refresh(); };
         box.append(b);
@@ -1896,19 +2037,77 @@ function colorGrid(slots) {
   }
   return grid;
 }
-function refresh() { paint($("big"), state, state.bg); build(); frames(); dirs(); walkStrip(); }
+function refresh() { paint($("big"), state, state.bg); build(); frames(); dirs(); walkStrip(); headsBar(); save(); }
+
+/* ---------- 存檔 ----------
+   部件用名稱存（不是索引），之後新增部件、順序變了也不會錯位；找不到的名稱用預設。
+   localStorage 不能用（被封鎖、隱私模式）時只是不存，頁面照常運作。 */
+const SAVE_KEY = "rpgimg-maker", SAVE_VERSION = 1;
+function snapshot() {
+  const part = {};
+  for (const k of Object.keys(PARTS)) part[k] = PARTS[k].items[state.part[k]].name;
+  return { version: SAVE_VERSION, part, col: { ...state.col }, bg: state.bg, heads: state.heads, dir: state.dir || 0 };
+}
+/* 把存檔內容套回 state。data 不是物件時丟出錯誤；個別欄位不對就用預設，回傳沒認出來的項目 */
+function restore(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("內容不是設定物件");
+  const skipped = [];
+  const part = { ...DEFAULT.part }, col = { ...DEFAULT.col };
+  const saved = data.part && typeof data.part === "object" ? data.part : {};
+  for (const k of Object.keys(PARTS)) {
+    if (!(k in saved)) continue;
+    const i = PARTS[k].items.findIndex(it => it.name === saved[k]);
+    if (i >= 0) part[k] = i; else skipped.push(PARTS[k].label + "「" + saved[k] + "」");
+  }
+  const okColor = c => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+  if (data.col && typeof data.col === "object") for (const s of Object.keys(SLOTS)) if (okColor(data.col[s])) col[s] = data.col[s];
+  state.part = part;
+  state.col = col;
+  state.bg = data.bg === "" || okColor(data.bg) ? data.bg : DEFAULT.bg;
+  state.heads = data.heads === 2 ? 2 : 3;
+  state.dir = Number.isInteger(data.dir) && data.dir >= 0 && data.dir < DIRS.length ? data.dir : 0;
+  return skipped;
+}
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch (e) { /* 不能存就算了 */ }
+}
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return; }
+  if (!raw) return;
+  try {
+    const skipped = restore(JSON.parse(raw));
+    if (skipped.length) note("上次的設定裡有找不到的部件，改用預設：" + skipped.join("、"));
+  } catch (e) { resetState(); }
+}
+function resetState() {
+  const d = JSON.parse(JSON.stringify(DEFAULT));
+  Object.assign(state, { part: d.part, col: d.col, bg: d.bg, heads: d.heads, dir: 0 });
+}
+function note(text, err) { const m = $("msg"); m.textContent = text; m.className = "note" + (err ? " err" : ""); }
+/* 頭身：三頭身是手畫的原圖，兩頭身由它抽列做出來（twoHeadRows），預覽、縮圖、下載都跟著切換 */
+function headsBar() {
+  const bar = $("heads");
+  bar.innerHTML = "";
+  for (const [n, name] of [[3, "三頭身"], [2, "兩頭身"]]) {
+    const b = el("button", state.heads === n ? "on" : "", name);
+    b.onclick = () => { state.heads = n; refresh(); };
+    bar.append(b);
+  }
+}
 /* 走路：RPG Maker 的四個方向（下、左、右、上），每個方向三格：踏步、站立、踏另一步 */
-const WALK_DIRS = [0, 2, 6, 4], WALK_SEQ = [1, 0, 2, 0];
+/* 八方向行走圖多四列斜向，排在後面：左下（左前）、右下（右前）、左上（左後）、右上（右後） */
+const WALK_DIRS = [0, 2, 6, 4], WALK_DIRS8 = WALK_DIRS.concat([1, 7, 3, 5]), WALK_SEQ = [1, 0, 2, 0];
 let walkOn = true, walkTick = 0;
 function walkStrip() {
   const box = $("walkstrip");
-  if (!box.children.length) WALK_DIRS.forEach(d => {
+  if (!box.children.length) WALK_DIRS8.forEach(d => {
     const w = el("div", "frame"), cv = el("canvas");
     cv.width = cv.height = 48;
     w.append(cv, document.createTextNode(DIRS[d].name));
     box.append(w);
   });
-  WALK_DIRS.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
+  WALK_DIRS8.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
 }
 setInterval(() => { if (walkOn) { walkTick++; walkStrip(); } }, 190);
 /* 方向：按鈕切換大圖的方向，下面一排是八個方向的縮圖 */
@@ -1969,7 +2168,7 @@ $("dlb").onclick = () => {
 BGS.forEach(c => {
   const b = el("button"); b.title = c || "透明";
   b.style.background = c || "repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px";
-  b.onclick = () => { state.bg = c; paint($("big"), state, state.bg); };
+  b.onclick = () => { state.bg = c; paint($("big"), state, state.bg); save(); };
   $("bgs").append(b);
 });
 const pick = n => Math.floor(Math.random() * n);
@@ -2013,15 +2212,38 @@ $("walkT").onclick = () => {
   $("walkT").textContent = "走路動畫：" + (walkOn ? "開" : "關");
   walkStrip();
 };
-$("dlwalk").onclick = () => {
-  const out = document.createElement("canvas"); out.width = 144; out.height = 192;
+/* 行走圖：每列一個方向，三欄是踏步、站立、踏另一步 */
+function walkSheet(dirList, name) {
+  const out = document.createElement("canvas"); out.width = 144; out.height = 48 * dirList.length;
   const ctx = out.getContext("2d");
-  WALK_DIRS.forEach((d, r) => [1, 0, 2].forEach((w, c) => ctx.putImageData(render({ ...state, dir: d, blink: 0, walk: w }), c * 48, r * 48)));
+  dirList.forEach((d, r) => [1, 0, 2].forEach((w, c) => ctx.putImageData(render({ ...state, dir: d, blink: 0, walk: w }), c * 48, r * 48)));
   const a = document.createElement("a");
-  a.download = "$character.png"; a.href = out.toDataURL("image/png"); a.click();
-};
+  a.download = name; a.href = out.toDataURL("image/png"); a.click();
+}
+$("dlwalk").onclick = () => walkSheet(WALK_DIRS, "$character.png");
+$("dlwalk8").onclick = () => walkSheet(WALK_DIRS8, "$character_8dir.png");
 $("dl1").onclick = () => download(1);
 $("dl8").onclick = () => download(8);
+$("reset").onclick = () => { resetState(); note("已重設成預設角色。"); refresh(); };
+$("export").onclick = () => {
+  const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" });
+  const a = document.createElement("a"), url = URL.createObjectURL(blob);
+  a.download = "character.json"; a.href = url; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$("import").onclick = () => $("importFile").click();
+$("importFile").onchange = async () => {
+  const f = $("importFile").files[0];
+  $("importFile").value = "";                                // 同一個檔案可以再匯入一次
+  if (!f) return;
+  try {
+    const skipped = restore(JSON.parse(await f.text()));
+    note("已匯入「" + f.name + "」。" + (skipped.length ? "找不到的部件改用預設：" + skipped.join("、") : ""));
+    refresh();
+  } catch (e) {
+    note("沒辦法讀「" + f.name + "」：" + (e instanceof SyntaxError ? "不是正確的 JSON 檔" : e.message) + "。角色沒有改變。", true);
+  }
+};
 
 /* 檢查每個部件的每一列寬度一致，畫錯時在主控台提示 */
 (function check() {
@@ -2033,6 +2255,7 @@ $("dl8").onclick = () => download(8);
   window.__bad = bad;
   if (bad.length) console.error("部件列寬有誤：\n" + bad.join("\n"));
 })();
+load();
 refresh();
 blinkStep([]);
 </script>
