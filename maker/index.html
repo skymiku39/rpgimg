@@ -2393,6 +2393,9 @@ function waistPart(key, on, dir, part) {
     const o = row.split(""), mid = y === 24 || y === 25;
     o[l] = darkN(o[l], mid ? 2 : 1);
     if (mid) { o[l + 1] = darkN(o[l + 1], 1); o[r] = darkN(o[r], 2); o[r - 1] = darkN(o[r - 1], 1); }
+    /* 腰側暗面裡面再一欄提亮（2026-12-08）：深色衣服暗面拉不開，靠這條亮線才看得出往內彎 */
+    if (mid && o[l + 2] === "2") o[l + 2] = "1";
+    if (mid && o[r - 2] === "2" && o[r - 3] === "2") o[r - 2] = "1";
     return o.join("");
   }) };
   if (!m) waistCache.set(part, m = new Map());
@@ -2703,8 +2706,8 @@ function compose(state) {
    走路照三頭身的規則做（抬起的腳 y39 以下收兩格、另一隻 y40 以下伸一格），抬起的鞋子落在 y37–41，
    因為 y39 以下不抽，鞋子不會被抽掉；踏步下沉是在 y34–38 再多抽一列（bob）。 */
 const TWO_PREF = { torso: [24, 22, 31, 25, 32, 23, 30, 21, 27, 28, 26, 29, 33], legs: [36, 35, 37, 34, 38] };
-/* 抽幾列：兩頭身軀幹 6（上下半各最多 3）、腿 3；兩頭半（矮胖）軀幹 3（上下半各最多 2）、腿 2 */
-const TWO_CUTS = { 2: { torso: 6, legs: 3, half: 3 }, 2.5: { torso: 3, legs: 2, half: 2 } };
+/* 抽幾列：兩頭身軀幹 6（上下半各最多 3）、腿 3；兩頭半（矮胖）軀幹 3（胸口有細節，上半最多 1、下半最多 2）、腿 2 */
+const TWO_CUTS = { 2: { torso: 6, legs: 3, up: 3, low: 3 }, 2.5: { torso: 3, legs: 2, up: 1, low: 2 } };
 const TWO_CHEST = 26;                                        // 軀幹的上半 y21–26、下半 y27–33，各有抽列上限，胸口和臀部都不會被抽光
 const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方向是左邊的翻轉，抽列結果一樣
 const twoCache = new Map();
@@ -2732,13 +2735,32 @@ function twoHeadRows(state) {
     return n;
   };
   const near = (y, s) => { do y += s; while (del.has(y)); return y; };
-  const cost = y => ds.reduce((n, d, v) => n + Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))), 0);
+  /* 小細節（十字、鈕釦、條紋、腰帶）：那一格在直的方向只連著三列以內（只算還沒抽掉的列），上下兩端接的是別的顏色。
+     抽掉這種列，細節就變扁或整個不見，每一格加價；所以十字的橫槓和上下兩截都留得住（2026-12-08） */
+  const short = (d, y) => {
+    let n = 0;
+    for (let x = 0; x < 48; x++) {
+      const p = d[y * 48 + x];
+      if (!(p >>> 24)) continue;
+      let len = 1, a = y, b = y;
+      while (len <= 3) { const u = near(a, -1); if (u < 0 || d[u * 48 + x] !== p) break; a = u; len++; }
+      while (len <= 3) { const w = near(b, 1); if (w > 47 || d[w * 48 + x] !== p) break; b = w; len++; }
+      if (len > 3) continue;
+      const q = d[Math.max(0, near(a, -1)) * 48 + x];                              // 跟細節上面那格的顏色差越大（金十字在紅布上）越貴，明暗的交界不太貴
+      let m = 0;
+      for (let k = 0; k < 32; k += 8) m = Math.max(m, Math.abs((p >>> k & 255) - (q >>> k & 255)));
+      n += 1 + m / 24;
+    }
+    return n;
+  };
+  const W = [3, 2, 1, 1, 1];                                   // 正面最常看到，權重最高；左前其次
+  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3), 0);
   const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
   const cheapest = band => {
     let best = -1, c = Infinity;
     for (const py of TWO_PREF[band]) {
       const y = OY + py;
-      if (del.has(y) || (band === "torso" && (py <= TWO_CHEST ? upper() : del.size - upper()) >= CUT.half)) continue;
+      if (del.has(y) || (band === "torso" && (py <= TWO_CHEST ? upper() >= CUT.up : del.size - upper() >= CUT.low))) continue;
       const k = cost(y);
       if (k < c) { c = k; best = y; }
     }
