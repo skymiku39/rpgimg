@@ -64,7 +64,7 @@
 </style>
 </head>
 <body>
-<header><h1>像素小人換裝</h1><span>三頭身／兩頭身・八方向・48×48。點造型換部件，每個部位右邊的色卡換它的顏色。</span></header>
+<header><h1>像素小人換裝</h1><span>三頭身／兩頭半／兩頭身・八方向・48×48。點造型換部件，每個部位右邊的色卡換它的顏色。</span></header>
 <main>
   <div class="stage">
     <canvas id="big" width="48" height="48"></canvas>
@@ -1592,6 +1592,9 @@ function stamp(img, part, slot, col, clip, key) {
         if (px < 0 || px > 47 || py < 0 || py > 47) continue;
         if (clip && clip(gx, part.y + r)) continue;
         const i = (py * 48 + px) * 4;
+        const lg = part.leg && !dx && !flip ? part.leg.get((part.y + r) * 24 + c) || 0 : 0;   // 斜向的腿：1 近側、2 遠側
+        if (meta && lg === 2 && meta.leg[i >> 2] === 1) continue;                    // 後畫的部件（鞋子）遠側那隻不蓋到先畫的近側的腿
+        if (meta) meta.leg[i >> 2] = lg;
         img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255;
         if (meta) { meta.ch[i >> 2] = ch; meta.slot[i >> 2] = slot; meta.key[i >> 2] = key || slot; meta.z[i >> 2] = z; }
       }
@@ -2163,8 +2166,16 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
     return lg.near;
   });
   if (!f || !nearL.size) {
-    const merged = rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => ch === "." ? far[i][c] : ch).join(""));
-    return farTop && farTop !== N ? { ...a, y: a.y - 1, rows: [farTop, ...merged] } : { ...a, rows: merged };
+    const leg = new Map();                                                         // 哪幾格是近側、遠側的腿（stamp() 用：遠側不蓋到別的部件的近側腿）
+    const merged = rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => {
+      if (ch !== ".") { if (legs) leg.set((a.y + i) * 24 + c, 1); return ch; }
+      if (far[i][c] !== ".") leg.set((a.y + i) * 24 + c, 2);
+      return far[i][c];
+    }).join(""));
+    if (farTop && farTop !== N) for (let c = 0; c < 24; c++) if (farTop[c] !== ".") leg.set((a.y - 1) * 24 + c, 2);
+    const res = farTop && farTop !== N ? { ...a, y: a.y - 1, rows: [farTop, ...merged] } : { ...a, rows: merged };
+    if (leg.size) res.leg = leg;
+    return res;
   }
   /* 走路：f = 1 近側的腳往前、遠側的往後；f = 2 相反。往前的腳沿前後軸往畫面左下（左後是左上），往後的往右上（左後是右下） */
   /* 兩腿交叉（遠側的腳往近側那邊跨：左前遠側往後、左後遠側往前）時，近側的腳跨兩格、遠側的跨到三格，從近側腳的另一邊露出來；
@@ -2172,14 +2183,27 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   const fwdNear = f === 1, cross = fwdNear !== b;
   const nl = diagStride(nearL, fwdNear, true, b, two, lf, cross), fl = diagStride(farL, !fwdNear, false, b, two, lf, cross);
   const ys = [...nl.keys(), ...fl.keys()], y0 = Math.min(a.y, ...ys), y1 = Math.max(a.y + a.rows.length - 1, ...ys);
-  const out = [];
+  const out = [], leg = new Map();
   for (let y = y0; y <= y1; y++) {
     const o = (rows[y - a.y] || N).split(""), n = nl.get(y), fr = fl.get(y);
-    for (let c = 0; c < 24; c++) { if (n && n[c] !== ".") o[c] = n[c]; else if (fr && o[c] === "." && fr[c] !== ".") o[c] = fr[c]; }
+    const isFar = Array(24).fill(false), isNear = Array(24).fill(false);
+    for (let c = 0; c < 24; c++) { if (n && n[c] !== ".") { o[c] = n[c]; isNear[c] = true; } else if (fr && o[c] === "." && fr[c] !== ".") { o[c] = fr[c]; isFar[c] = true; } }
+    /* 兩腿交疊時，遠側的描邊緊貼近側的描邊會變成兩格寬的深色線：遠側那格改成它旁邊的暗面；旁邊是空的（只露出一格描邊）就不畫 */
+    for (let c = 0; c < 24; c++) {
+      if (!isFar[c] || o[c] !== "O") continue;
+      for (const s of [-1, 1]) {
+        if (!isNear[c + s] || o[c + s] !== "O") continue;
+        const other = o[c - s];
+        if (isFar[c - s] && other === "O") break;                                // 鞋底那種整列描邊不動
+        o[c] = isFar[c - s] && other && other !== "." ? darkN(other, 1) : ".";
+        break;
+      }
+    }
+    for (let c = 0; c < 24; c++) if (o[c] !== ".") { if (isNear[c]) leg.set(y * 24 + c, 1); else if (isFar[c]) leg.set(y * 24 + c, 2); }
     out.push(o.join(""));
   }
   while (out.length > 1 && out[out.length - 1] === N) out.pop();
-  return { ...a, y: y0, rows: out };
+  return { ...a, y: y0, rows: out, leg };
 }
 /* 斜向走路的一條腿（一層，y → 列）。往前的腳：y34–35 往左一格、y36 以下往左兩格，左前腳底往下伸一格（y40 以下多一列），
    左後是往上收（近側兩格、遠側一格）。往後的腳：y36 以下往右一格，左前往上收（近側兩格、遠側一格）、塗暗一階，左後往下伸一格。
@@ -2194,7 +2218,7 @@ function diagStride(layer, fwd, near, b, two, lf, cross) {
   }
   const out = new Map();
   for (const [y, row] of moved) {
-    const k = y <= lf || y < 34 ? 0 : !cross ? (y < 36 ? 0 : 1) : near ? (y < 36 ? 1 : 2) : y < 38 ? 2 : 3;
+    const k = y <= lf || y < 34 ? 0 : !cross ? (y < 36 ? 0 : 1) : near ? (y < 36 ? 1 : 2) : y < 38 ? 2 : y < 39 ? 3 : 4;   // 交叉時遠側的腳跟再往外一格，才露得出來
     const dx = fwd ? -k : k;
     const o = Array(24).fill(".");
     for (let c = 0; c < 24; c++) if (row[c] !== "." && c + dx >= 0 && c + dx < 24) o[c + dx] = !fwd && near && !b ? FAR[row[c]] || row[c] : row[c];
@@ -2509,6 +2533,26 @@ function fitAcc(acc, hair, dir) {
 }
 
 /* 把各圖層疊成一張 48×48（還沒做踏步下沉、兩頭身、左右翻轉） */
+/* 斜向兩腿交疊：不同部件（例如近側的褲管和遠側的鞋子）的描邊挨在一起時，遠側那格改成它旁邊的暗面，旁邊是空的就拿掉 */
+function legSeam(img, col) {
+  const m = img.meta, d = img.data;
+  for (let Y = OY + 30; Y < 48; Y++) for (let x = 1; x < 47; x++) {
+    const j = Y * 48 + x;
+    if (m.leg[j] !== 2 || m.ch[j] !== "O") continue;
+    for (const s of [-1, 1]) {
+      if (m.leg[j + s] !== 1 || m.ch[j + s] !== "O") continue;
+      const o = j - s, ch = m.ch[o];
+      if (m.leg[o] === 2 && ch === "O") break;                                   // 鞋底那種整列描邊不動
+      if (m.leg[o] === 2 && ch) {
+        const nc = darkN(ch, 1), rgb = colorOf(nc, m.slot[o], col);
+        m.ch[j] = nc; m.slot[j] = m.slot[o]; m.key[j] = m.key[o];
+        d.set([rgb[0], rgb[1], rgb[2], 255], j * 4);
+      } else { m.ch[j] = ""; m.leg[j] = 0; d.fill(0, j * 4, j * 4 + 4); }
+      break;
+    }
+  }
+}
+
 /* ---------- 矮胖、腿併攏（plump） ----------
    compose() 疊完所有圖層、自動明暗之前，對合成影像的身體（BODYK 的圖層，y19 以下）左右撐開；頭、頭髮、配件不動。
    每列在「接縫」那一欄複製一次：接縫左邊整段往左一格、右邊整段往右一格（PLUMP 的 t：軀幹；l：腿，部件座標）。
@@ -2566,7 +2610,7 @@ function plump(img, dir, chub, close, col) {
 function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
-  img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304), z: Array(2304).fill(0), n: 0 };   // 每一格是哪個圖層、哪個字元畫的（自動明暗、矮胖用）
+  img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304), z: Array(2304).fill(0), leg: Array(2304).fill(0), n: 0 };   // 每一格是哪個圖層、哪個字元畫的（自動明暗、矮胖用）
   const walk = state.walk || 0;
   const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]]) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
   const wide = !side && !!it("body").wide, W = (key, part) => wide ? widePart(key, part) : part;
@@ -2643,6 +2687,7 @@ function compose(state) {
       if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, null, "back");
     }
   }
+  if (dg) legSeam(img, state.col);
   plump(img, dir, state.heads === 2.5, !state.gap, state.col);
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   delete img.meta;
