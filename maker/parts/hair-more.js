@@ -33,7 +33,7 @@
 
   /* 耳機：耳罩（y10–14）不動。
      正面、背面：頭箍逐列貼著頭髮外框外面一格畫，從頭頂上面一列一路到耳罩（外框往外凸的地方取到目前為止最外面的那欄，線不會跟著髮尖抖）。
-     其他方向：手畫的頭箍整條往下移到頭頂上面一列，多出來的列從靠近耳罩那段直線扣掉。 */
+     其他方向：手畫的頭箍整條往下移到頭頂上面一列（看頭箍那幾欄的頭髮），多出來的列從靠近耳罩那段直線扣掉。 */
   FIT["耳機"] = (acc, hair, dir) => {
     const h = grid(hair), top = crownTop(h), a = grid(acc), CUP = 10;
     const at = (gg, y) => gg.g[y - gg.y0];
@@ -62,7 +62,12 @@
       }
       return { ...acc, x: 0, mirror: undefined, y: a.y0, rows: rows.map(r => r.join("")) };
     }
-    const dy = Math.max(0, top);
+    /* 頭箍最上面那列要剛好在頭髮上面一列：看頭箍那幾欄的頭髮從哪一列開始（蓬蓬捲這種頭頂圓的，頭箍那欄的頭髮比 y0 低） */
+    let bt = -1; const bc = [];
+    for (let r = 0; r < a.g.length && a.y0 + r < CUP; r++) { a.g[r].forEach((ch, c) => { if (ch !== "." && bt < 0) bt = r; if (ch !== "." && r === bt) bc.push(c); }); if (bt >= 0) break; }
+    let ht = Infinity;
+    for (const c of bc) for (let r = 0; r < h.g.length; r++) if (h.g[r][c] !== ".") { ht = Math.min(ht, h.y0 + r); break; }
+    const dy = bt < 0 || ht === Infinity ? Math.max(0, top) : Math.max(0, ht - 1 - (a.y0 + bt));
     if (!dy) return acc;
     const rows = a.g.map(r => r.join("")), band = rows.slice(0, CUP - a.y0), cups = rows.slice(CUP - a.y0);
     const blank = ".".repeat(24);
