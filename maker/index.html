@@ -50,6 +50,8 @@
   .chips.groups button { font-size:14px; padding:6px 16px; }
   .chips.gender { align-items:center; }
   .chips .glabel { font-size:12px; opacity:.7; }
+  #presets { align-items:center; }
+  #presets .glabel { font-size:13px; color:var(--mute); }
   section h2 small { font-weight:normal; font-size:12px; color:var(--mute); }
   .cat { font-size:12px; color:var(--mute); margin:10px 0 6px; border-top:1px dashed var(--line); padding-top:8px; }
   .cat:first-of-type { border-top:0; padding-top:0; margin-top:0; }
@@ -78,6 +80,7 @@
       <button id="dl1">下載 48×48</button>
       <button id="dl8">下載放大 8 倍</button>
     </div>
+    <div class="row" id="presets"></div>
     <div class="row">
       <button id="blinkT">眨眼動畫：開</button>
       <button id="dlb">下載眨眼 3 格</button>
@@ -130,6 +133,7 @@
 <script src="parts/hair-more.js"></script>
 <script src="parts/fantasy.js"></script>
 <script src="parts/hair-tail.js"></script>
+<script src="parts/presets.js"></script>
 <script src="parts/tall.js"></script>
 <script>
 "use strict";
@@ -3340,6 +3344,24 @@ $("export").onclick = () => {
   a.download = "character.json"; a.href = url; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+/* 預設角色：資料在 parts/presets.js，套用走跟匯入一樣的 restore；背景、頭身、腿縫、方向保留目前的 */
+(function presetBar() {
+  const bar = $("presets"), list = Array.isArray(window.PRESETS) ? window.PRESETS : [];
+  if (!list.length) { bar.hidden = true; return; }
+  bar.append(el("span", "glabel", "預設角色："));
+  for (const p of list) {
+    const b = el("button", "", p.name);
+    if (p.note) b.title = p.note;
+    b.onclick = () => {
+      try {
+        const skipped = restore({ part: p.part, col: p.col, bg: state.bg, heads: state.heads, gap: state.gap, dir: state.dir || 0 });
+        note("已換成預設角色「" + p.name + "」。" + (skipped.length ? "找不到的部件改用預設：" + skipped.join("、") : ""));
+        refresh();
+      } catch (e) { note("沒辦法套用「" + p.name + "」：" + e.message + "。角色沒有改變。", true); }
+    };
+    bar.append(b);
+  }
+})();
 $("import").onclick = () => $("importFile").click();
 $("importFile").onchange = async () => {
   const f = $("importFile").files[0];
