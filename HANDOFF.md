@@ -1,6 +1,6 @@
 # rpgimg 交接說明
 
-更新日期：2026-12-08
+更新日期：2026-12-09
 
 ## 這個專案在做什麼
 
@@ -10,14 +10,16 @@
 
 ## 目前狀態一句話
 
-三頭身站姿的換裝頁可以用，共 14 個部位（含配件 2）、182 個選項，八個方向都看得到，有三頭身／兩頭半（矮胖，2026-12-08 起是預設）／兩頭身、三種體型、走路兩步；正面、背面預設兩腿併攏（可切成分開）。正面全部是手畫的；左前、左後（45 度）在 2026-12-08 重做成真正的四分之三視角：頭、臉、頭髮、頭上配件是手畫的，身體與衣服用斜向專用的規則轉；側面與背面大多是規則轉的，一部分配件、後髮、外套另外手畫（見「外掛檔案」）。2026-12-08 第二批：斜向走路改成沿斜線跨步擺手、面向右時不對稱部件留在原本那側、兩頭身腿加長、寬肩側面變寬，並補了 4 種偏男髮型、3 件偏男外套、3 雙偏男鞋（見各節）；第三輪加了 4 件奇幻的頭上配件：兜帽、騎士頭盔、精靈耳、神官帽（`parts/fantasy.js`）。可以下載 RPG Maker MV/MZ 的行走圖（四方向 `$character.png` 144×192、八方向 `$character_8dir.png` 144×384），但還沒有放進 RPG Maker 實際測過。
+2026-12-09：換裝頁共 15 個部位（含配件 2 與新的「背後」）、290 個選項（不重複計配件 2），可以下載行走圖與 RPG Maker 臉圖，有 24 個一鍵預設角色與部件搜尋。第五輪由六十幾個平行分支各加一個外掛檔（`maker/parts/` 現在 82 個檔），補了大量奇幻、職業、和風的全套、外套、帽子、髮型、鞋襪，以及翅膀與尾巴；主程式加了帽子遮頭髮（`maskHair()`）、下身的 `over`（吊帶）、正面的後髮 `over`、固定色字元、`part.sway`、縮圖延後畫與畫好的圖快取。新部件各自檢查過自己的方向與比例，但互相混搭沒有逐一看（見「已知問題」）。以下是之前的狀態摘要。
+
+三頭身站姿的換裝頁可以用，八個方向都看得到，有三頭身／兩頭半（矮胖，2026-12-08 起是預設）／兩頭身、三種體型、走路兩步；正面、背面預設兩腿併攏（可切成分開）。正面全部是手畫的；左前、左後（45 度）在 2026-12-08 重做成真正的四分之三視角：頭、臉、頭髮、頭上配件是手畫的，身體與衣服用斜向專用的規則轉；側面與背面大多是規則轉的，一部分配件、後髮、外套另外手畫（見「外掛檔案」）。2026-12-08 第二批：斜向走路改成沿斜線跨步擺手、面向右時不對稱部件留在原本那側、兩頭身腿加長、寬肩側面變寬，並補了 4 種偏男髮型、3 件偏男外套、3 雙偏男鞋（見各節）；第三輪加了 4 件奇幻的頭上配件：兜帽、騎士頭盔、精靈耳、神官帽（`parts/fantasy.js`）。可以下載 RPG Maker MV/MZ 的行走圖（四方向 `$character.png` 144×192、八方向 `$character_8dir.png` 144×384），但還沒有放進 RPG Maker 實際測過。
 
 ## 資料夾
 
 | 路徑 | 內容 | 狀態 |
 |---|---|---|
 | `maker/index.html` | 換裝網頁，單一檔案、沒有相依套件，直接用瀏覽器開 | **主力，持續修改中** |
-| `maker/parts/male.js`、`views.js`、`diag.js`、`diag-hair.js`、`diag-acc.js`、`hair-detail.js`、`facing.js`、`cloth-more.js`、`hair-more.js`、`fantasy.js`、`tall.js` | 換裝頁的外掛檔案：追加的部件、特定方向的手畫圖 | **主力** |
+| `maker/parts/*.js`（82 個，載入順序照 `index.html` 的 `<script src="parts/…">`） | 換裝頁的外掛檔案：追加的部件、特定方向的手畫圖、臉圖、預設角色（見「外掛檔案」） | **主力** |
 | `tools/render.mjs` | 用 node 把換裝頁的角色輸出成 PNG 總覽圖、檢查部件格式 | **檢查用，常用** |
 | `tools/handpix.py` | 逐格手畫的第一版樣板（長髮水手服一個角色），換裝頁的前身 | 停用，留作參考 |
 | `tools/pixie.py` | 用橢圓、多邊形拼的兩頭身／三頭身正面小人 | 停用（太幾何） |
@@ -61,19 +63,22 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 
 ### 圖層順序（由下到上）
 
-`back`（後髮）→ `base`（素體）→ `body`（體型）→ `under`（內衣褲）→ `socks` → `bottom` → `shoes` → `top` → `suit`（全套）→ `coat`（外套）→ `face` → `front`（瀏海）→ `acc`（配件）
+`wing`（背後）→ `back`（後髮）→ `base`（素體）→ `body`（體型）→ `under`（內衣褲）→ `socks` → `bottom` → `shoes` → `top` → `suit`（全套）→ `coat`（外套）→ `face` → `front`（瀏海）→ `acc2`（配件 2）→ `acc`（配件）（`ORDER`）
+
+這是正面的順序。背面與左後、側面、左前各有自己的排法（`compose()` 的 `order`）：背面、左後的後髮與瀏海畫在衣服上面；側面多一層 `hand`（`SIDE_HAND`）在外套上面；正面以外的方向在瀏海下面多一層 `cap`（後腦頭髮：`CAP_SIDE`、`DIAG_CAP`、`BACKCAP`、`BDIAG_CAP`）。背後部位在各方向的位置見「背後（翅膀、尾巴）」。另外有幾層不在清單上、跟著別的圖層畫：後髮的 `over` 在瀏海之後、下身的 `over`（吊帶）在上衣之後、上衣下襬 `TOP_HEM` 在上衣之後。
 
 ### 特殊規則（都在 `render()`）
 
 - **全套**：穿上後上衣、外套、下身不畫，介面上那三區鎖住，有「脫掉全套」按鈕。
-- **外套**：只蓋住自己畫到的格子，開口處看得到上衣。上衣比外套寬的地方會被裁掉（`coatClip`），背心沒有袖子所以不裁（`sleeveless`）。
-- **長外套**（`cover:33`，風衣、長大衣）：下襬範圍內，下身不會從外套兩側露出來。
+- **外套**：只蓋住自己畫到的格子，開口處看得到上衣。上衣比外套寬的地方會被裁掉（`coatClip`），背心沒有袖子所以不裁（`sleeveless`）。`sleeveless` 也影響側面的手（2026-12-09，長圍巾加的）：外套有手畫側面、而且側面沒畫手臂時（斗篷、披肩），`SIDE_HAND` 只畫最下面兩列（指尖）；帶 `sleeveless` 的外套（背心、長圍巾）不算，照常畫整隻手。目前帶 `sleeveless` 的只有背心（主程式設）與長圍巾（`coat-scarf.js`）。
+- **下身的 `over`**（2026-12-09，`bottom-more.js` 的吊帶短褲、`bottom-jumper.js` 的吊帶長裙）：吊帶、護胸布要蓋在上衣上面，但下身圖層在上衣下面，所以下身部件可以帶 `over:{ y, rows, side, back, … }`。`compose()` 畫完上衣（和 `TOP_HEM`）後，把 `over` 當成一件名為「名稱｜over」的上衣，照上衣的規則轉方向、做寬肩與走路，用下身的色卡畫，外套照樣用 `coatClip` 裁它。`over` 裡除了 `y`、`rows` 以外的欄位（`side`、`back`、`rside`…）變成 `part.hand`，`handOf()` 先看 `part.hand` 再查 `VIEWS`，所以吊帶的手畫方向寫在部件裡，不用另外登記 `VIEWS`。面向右時名稱加 `MIR`、rows 左右反過來。穿全套時上衣、下身都不畫，吊帶也不畫。
+- **長外套**（`cover`：風衣、長大衣、白大褂 33，船長大衣 38，毛領大衣 40）：下襬範圍內，下身不會從外套兩側露出來。
 - **內衣褲**：有穿上衣時上半不畫、有穿下身時下半不畫，免得從衣服縫隙露出來。
 - **上衣下襬**：所有上衣都只畫到腰（y26），下身從 y27 接上。沒穿下身時自動補兩列下襬（`TOP_HEM`），肚子不會露出來。
 - **體型**：「收腰」「直筒」只改素體的明暗，輪廓不變。「寬肩」會改輪廓，做法見下面的「寬肩」。
 - **眨眼**：`blinkFace()` 由睜眼的表情自動做出半閉、全閉兩格，不用另外畫。表情帶 `blinkLow:true`（目前只有「想睡」，在 `parts/hair-more.js` 用 `REDRAW` 加）時，全閉的線落在眼睛最下面那列，不然睜眼本來就半閉的表情半閉和全閉會落在同一列。
 - **嘴巴**（2026-12-08）：跟表情分開的部件，眨眼和說話各自獨立。載入時 `splitMouth()` 把每個表情 y15–16 的 `m`、`M` 拆出來存在 `it.mouth`，表情本身只留眼睛、眉毛、腮紅；`VIEWS["face|…"]` 的手畫方向也拿掉嘴。嘴巴部件的「跟表情」用 `it.mouth`（舊存檔沒有嘴巴，落到這個，看起來跟以前一樣），「無」不畫，其他 7 種是固定的嘴。疊圖時在表情那個分支裡接著畫（`mouthOf()`），照臉的規則轉方向（`V("face", 嘴)`），背面不畫；面向右先 `mirrorPart()`。顏色由膚色算，沒有自己的色卡。新的嘴只能畫在 y15–16。
-- **帽子遮住頭髮**（`maskHair()`，2026-12-09）：配件名稱在 `window.MASK_HAIR`（目前兜帽、騎士頭盔，`parts/fantasy.js` 設）時，畫完那個配件後，把它輪廓外面、它最下面那列以上的頭髮（`front`、`back`、`cap`）擦掉。輪廓＝每一欄最上面那格以下、且在那一列最左到最右之間。側面、左前臉那一半（帽子左右範圍內）只擦帽頂以上，臉的開口裡的瀏海留著；後髮在眼睛（y12）以下不擦，長髮、馬尾照樣從兜帽兩側垂下來。在 compose 座標裡臉一律在左邊（面向右是整張翻轉），所以 `face` 固定 -1。
+- **帽子遮住頭髮**（`maskHair()`，2026-12-09）：配件原本的名稱在 `window.MASK_HAIR` 時，`compose()` 畫完那個配件（配件或配件 2 都算）後，把它輪廓外面、它最下面那列以上的頭髮（`front`、`back`、`cap` 圖層，含後髮的 `over`）擦掉。輪廓＝每一欄最上面那格以下、且在那一列最左到最右之間。側面、左前（`face = -1`）臉那一半（帽子左右範圍內）只擦帽頂以上，臉的開口裡的瀏海留著；正面、背面、左後（`face = 0`）整個輪廓外都擦。後髮在部件座標 y12（畫布 y14，眼睛）以下不擦，長髮、馬尾照樣從帽子兩側垂下來（在 compose 座標裡臉一律在左邊，面向右是整張翻轉）。目前登記的：兜帽、騎士頭盔（`fantasy.js`）、太空頭盔（`space-set.js`）、禮帽（`acc-top-hat.js`）、沙漠頭巾（`desert-set.js`）、毛帽、草帽（`acc-hats-more.js`）、角盔（`acc-viking.js`）、動物帽兜（`suit-kigurumi.js`）、修女頭巾（`suit-nun.js`）。各檔自己 `Object.assign(window.MASK_HAIR || {}, …)`，載入順序不影響。
 - **說話**：`talkMouth()` 由嘴自動做出半開（1）、張開（2）。兩格寬以內的嘴：半開是 y15 第 11–12 欄 `MM`，張開再加 y16 一列；更寬的嘴：半開是兩端 `m`、中間 `M`，張開再往下一列中間的 `M`。`state.talk` 跟 `state.blink` 分開；側臉（`faceSide()`）遇到 `M` 就畫張開，所以開心、單眼眨眼的側面嘴從 `mm` 變成 `MM`（拆嘴後唯一跟以前不同的兩張圖）。
 
 ### 方向（`viewPart()`、`makeView()`）
@@ -176,6 +181,9 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 
 **晃動**（`swayHair()`、`hemRange()`、`swayHem()`，在 `compose()` 的 `sway` 套用）：踏步的兩格裡，後髮 y19 以下整段偏一格；下身和全套最下面一段寬於 8 格、沒有腿縫的列（裙襬，含 y34 以上結束的短裙），最下面兩三列（段長 5 列以上取 3 列，否則 2 列）跟著偏一格；外套（`swayHem(…, open=true)`，前襟開口不算腿縫）下襬在 y32 以下結束的（長外套、風衣、長大衣、斗篷）也晃。正面、背面是第 1 步往畫面右、第 2 步往左；斜向沿前後軸（左前第 1 步右上、第 2 步左下；左後第 1 步右下、第 2 步左上）；側面（面向左）第 1 步往後（右）、第 2 步回原位；面向右的方向整張翻轉。位移不改 rows，而是在部件掛 `shift:{from,to,dx,dy}`（往下偏時最上面那列留在原處補空隙），由 `stamp()` 畫的時候平移那幾列，所以 mirror、x 位移、伸出 24 欄的頭髮（雙馬尾、側馬尾）都不會被切掉。後髮手畫方向的 `over` 圖層也一起偏。站姿完全不受影響。
 
+- **`part.sway`**（2026-12-09，長圍巾加的）：`swayHem()` 原本靠 `hemRange()` 找「寬於 8 格、沒有腿縫的下襬」，圍巾的尾端只有幾格寬、找不到。部件（下身、全套、外套）可以自己帶 `sway:[從, 到]`（畫布前的部件 y），有就直接晃那幾列。手畫方向沿用部件本身的 `sway`，方向物件也可以另帶自己的（`makeView()` 是 `{ ...部件, ...手畫方向 }`；長圍巾每個方向各寫一組）。帶 `mirror` 或 `x`、或列寬不是 24 的部件，`swayHem()` 一律不晃（吸血鬼斗篷就是靠 `x:1` 躲開擺手、收腰、寬肩、晃動，見「已知問題」）。
+- 背後部位的尾巴另有自己的 `sway`（`wingView()`，只左右偏），見「背後」。
+
 限制：頭頂和 y19 以下的接縫是斜一格接上，細的髮束看起來會折一下；晃動只有一格；斜向的短裙、風衣往上晃時下襬和襪子之間會多露一列腿；斜向往後藏的近側手臂只變短變暗、沒有往右上偏；斗篷、長外套蓋住手臂時，遠側往前的手掌會從邊緣多露一點；正面、背面抬起的腳往內偏後，鞋子會碰到另一隻腳的描邊。
 
 ### 調色與自動明暗（`ramp()`、`lightPass()`，2026-12-08）
@@ -224,6 +232,8 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 - **手臂加粗**（2026-12-08 第二輪）：`PLUMP` 的 `arm` 欄（正面、背面第 6、17 欄；左前近側第 16 欄；左後近側第 5 欄）再複製一次，手臂、手掌粗一格（像連指手套）。y19 以下每列都套，比手臂寬的裙襬、外套下襬一起寬。側面前後只厚一格（左接縫在透明處），正面寬、側面薄。
 - **上下層**：`stamp()` 在 `img.meta.z` 記每格是第幾次 stamp；撐開時每格留 z 最高的，所以撐開的身體照原本的上下層蓋住或被蓋住。
 - **抽列**：撐寬後照兩頭身的方法抽 5 列（`TWO_CUTS[2.5]`：軀幹 3 列，上半 y21–26 最多 1、下半 y27–33 最多 2；腿 2 列；踏步再抽一列）。
+- **細節不拉寬**（2026-12-09，`DETAIL`）：接縫那欄複製時，如果複製到細節字元（`DETAIL`：`W`、`G`、`R`、`r`、`w`、`H`），多出來那格改用旁邊一格的「普通」格（往內，是描邊就往外；細節和描邊 `O` 都不算普通格），工作靴的鞋帶、金扣、紅領結剛好在接縫欄時不會變兩格寬。所以新部件把釦子放在接縫欄（正面第 9、14 欄）時要用描邊或細節字元，用 `A` 這類底色會被複製成一排（廚師服、開襟毛衣的註解有記）。新增細節字元要加進 `DETAIL`。
+- **只撐身體**：撐寬只搬 `BODYK` 的圖層（素體、體型、內衣褲、襪子、下身、鞋子、上衣、全套、外套、側面的手；兩頭半再加垂到身上的後髮）。配件、背後（翅膀、尾巴）不動，所以畫在 y19 以下、蓋在身體上的配件（長鬍子、項鍊、頸圈）旁邊那欄身體被搬走時會留洞或錯開，見「已知問題」。
 - **腿併攏**（`state.gap = false`，預設；預覽區「腿：併攏／分開」切換，三種頭身都有效）：正面、背面 y30 以下中間第 11–12 欄沒有身體的列，兩條腿各往內長一格（接縫第 9、14 欄），外緣不動；中間兩條描邊挨在一起時，右腿那條改成右腿的暗面。存檔多存 `gap`。
 - 加高的帽子（`tallAcc()`、`parts/tall.js`）：兩頭半、兩頭身抽列後頭往下移，畫布上面空出 5 或 9 列。`stamp()` 把畫布上緣以上 12 列先存進 `img.over`，`render()` 抽列後跟著頭移進來。`window.TALL["名稱"] = { 方向: { cut, rows } }` 把該方向前 cut 列換成更高的 rows；魔女帽在這兩種比例是十列高的斜錐（y-7 起），三頭身仍是原本彎帽尖的版本。2026-12-09 修正：面向右時 `tallAcc()` 原本把加高的列左右反一次、整張圖又翻一次，加高部分左右相反（魔女帽、神官帽的帽尖歪錯邊，獨角得在自己的檔案裡繞過）；現在不左右反，只對調亮面 1 與暗面 3（同 `withR()`），也可以另給 `rside`、`rdiag`、`rbdiag`。
 - `tools/render.mjs` 的預設跟換裝頁一樣是 2.5；spec 可寫 `"heads": 3`、`2.5`、`2` 與 `"gap": true`。
@@ -251,7 +261,22 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 
 `tools/render.mjs` 的 spec 在 cell 或 base 寫 `"heads": 2` 就會輸出兩頭身。
 
- 代表單一角色。
+### 背後（翅膀、尾巴，`PARTS.wing`、`wingView()`，2026-12-09）
+
+新部位「背後」（`PARTS.wing`，標籤「背後」，色卡 `wing`，分類「翅膀」「尾巴」），部件全在 `parts/wings-tails.js`：天使翅膀、惡魔翅膀、妖精翅膀、狐尾、貓尾、惡魔尾巴。介面放在「配件」分組；存檔、匯入、隨機（15% 戴）、`render.mjs` 的 spec（`"wing"`）都認得。
+
+- **不走方向規則**：`viewPart()`、`diagView()`、`walkPart()` 會把 y19 以下當軀幹和腿重排，所以背後部位每個方向都用手畫的圖：正面是部件本身（翅膀只畫左半、`mirror:"both"`，`x` 可以是負的、超出 24 欄），其他方向在部件的 `views.back`／`side`／`diag`／`bdiag`（不是 `VIEWS`）。`wingView(it, dir, flip, sdx)` 取圖並快取（`wingCache`）。
+- **斜向**：翅膀的 `views.diag`、`views.bdiag` 由 `wings-tails.js` 的 `diagOf()` 拿正面、背面的半邊組出來：近側那片整片，遠側那片橫向壓成一半寬、暗一階、高一列。尾巴沒有另畫斜向：左前用側面往左一格、左後用背面往右一格（`wings-tails.js` 的 `tail()`）。
+- **面向右**：照面向左的圖、亮面 `1` 與暗面 `3` 對調，最後由 `render()` 整張翻轉；正面、背面不對調。
+- **圖層**：翅膀在正面、左前、側面畫在最底下（後髮下面）；背面、左後畫在衣服上面、後髮下面（長髮蓋住翅膀根部）。尾巴（部件帶 `tail:true`）在背面、左後畫在後髮、瀏海、後髮 `over` 之後（長髮不蓋住尾巴）；側面畫在後髮上面、身體下面；正面、左前跟翅膀一樣在最底下。
+- **晃動**：尾巴帶 `sway:[從, 到]`，走路時那幾列跟頭髮同方向左右偏一格（`shift`，只有 `dx`，上下偏會在偏移那段下緣疊出一條描邊）。翅膀不動。
+- **比例**：背後部位不在 `BODYK`，兩頭半的 `plump()` 不撐寬；兩頭身、兩頭半抽列時，`twoHeadRows()` 把背後換成「無」再算（戴不戴，身體抽的列都一樣），抽列本身照合成影像一起抽。
+- **縮圖**：背後部位的清單縮圖用左後（`dir: 3`），其他部位用正面。
+- 檢查：主程式的 `check()` 與 `render.mjs --check` 對帶 `views` 的部件以第一列為準檢查列寬（可以超過 24 欄）。
+
+### 行走圖格式
+
+行走圖的排法是 RPG Maker MV/MZ 的單一角色格式：3 欄（踏步、站立、踏另一步）× 4 列（下、左、右、上），每格 48×48，檔名開頭的 `$` 代表單一角色。
 
 八方向行走圖（`$character_8dir.png`，144×384）是同樣 3 欄、8 列：下、左、右、上、左下（左前）、右下（右前）、左上（左後）、右上（右後）。前四列跟四方向行走圖完全相同（`WALK_DIRS8` 是 `WALK_DIRS` 後面接四個斜向）。RPG Maker MV/MZ 本身沒有八方向格式，要搭配外掛或自己切。
 
@@ -259,22 +284,23 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 
 | 部位 | 選項數 | 分類 |
 |---|---|---|
-| 瀏海與髮型 | 18 | 齊瀏海、分線・斜瀏海、短髮・蓬鬆 |
-| 後面的頭髮 | 11 | 放下、綁起來 |
-| 表情 | 16 | 平常、英氣、情緒 |
-| 嘴巴 | 9 | 嘴巴（加「跟表情」「無」） |
-| 全套 | 14 | 日常、奇幻・傳統 |
-| 上衣 | 22 | 制服、休閒、奇幻・傳統 |
-| 外套 | 13 | 短外套、披掛、長外套 |
-| 下身 | 20 | 裙子、褲子 |
-| 內衣褲 | 15 | 套組、保暖・復古、單件 |
+| 瀏海與髮型 | 23 | 齊瀏海 4、分線・斜瀏海 5、短髮・蓬鬆 14（沒有「無」） |
+| 後面的頭髮 | 19 | 放下 6、綁起來 12（加「無」） |
+| 表情 | 20 | 平常 6、英氣 3、情緒 11 |
+| 嘴巴 | 9 | 嘴巴 7（加「跟表情」「無」） |
+| 全套 | 31 | 日常 12、奇幻・傳統 17、科幻 1（加「無」） |
+| 上衣 | 27 | 制服 6、休閒 11、奇幻・傳統 9（加「無」） |
+| 外套 | 21 | 短外套 8、披掛 7、長外套 5（加「無」） |
+| 下身 | 24 | 裙子 11、褲子 12（加「無」） |
+| 內衣褲 | 15 | 套組 6、保暖・復古 3、單件 5（加「無」） |
 | 體型 | 3 | 收腰、直筒、寬肩 |
-| 襪子 | 8 | 短襪、長襪 |
-| 鞋子 | 11 | 鞋子、靴子 |
-| 配件 | 23 | 頭上、臉上 |
+| 襪子 | 10 | 短襪 3、長襪 6（加「無」） |
+| 鞋子 | 19 | 鞋子 13、靴子 5（加「赤腳」，赤腳沒有分類） |
+| 配件 | 62 | 頭上 46、臉上 15（加「無」；耳環、項鍊、鈴鐺頸圈、鬍子也放在「臉上」） |
 | 配件 2 | （同配件） | 跟配件共用同一份清單，可以同時戴兩件（例如帽子＋精靈耳、貓耳＋眼鏡） |
+| 背後 | 7 | 翅膀 3、尾巴 3（加「無」）。2026-12-09 新增，見「背後」 |
 
-數量包含「無」與嘴巴的「跟表情」，共 183 個選項。其中 14 件在 `maker/parts/male.js`：西裝褲、工作褲、牛仔褲、及膝短褲、西裝全套、學蘭、連身工作服、騎士服、POLO衫、無袖帽T、開領襯衫、棒球帽、頭帶、耳機。2026-12-08 再加 10 件偏男：`hair-more.js` 的兩側推短、中分短髮、狼尾、亂翹；`cloth-more.js` 的飛行夾克、軍裝外套、連帽外套（短外套）、皮鞋、運動鞋（鞋子）、工作靴（靴子）。
+數量包含「無」與嘴巴的「跟表情」，不重複計配件 2，共 290 個選項（2026-12-09 用 `node tools/render.mjs --list` 重算；2026-12-08 是 183）。外掛檔案加的部件（`EXTRA`）共 135 件：全套 21、配件 46、外套 11、鞋子 11、瀏海 9、後髮 9、上衣 8、下身 8、背後 6、表情 4、襪子 2；`REDRAW` 只重畫內建部件、不增加數量（`hair-detail.js` 的瀏海與後髮，以及魔女帽、吊帶褲、羽織、帥氣、想睡）。風格標籤：偏男 54 件、偏女 76 件，其他中性。最早一批偏男部件（14 件）在 `maker/parts/male.js`，2026-12-08 的 10 件在 `hair-more.js`、`cloth-more.js`，2026-12-09 第五輪的部件見「外掛檔案」。
 
 ### 介面功能
 
@@ -285,13 +311,15 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 - 「隨機一個」只從篩選後看得到的部件裡抽，不會抽到沒穿上衣或下身。配色抽 40 組，留相鄰兩塊（頭髮與上衣／外套／全套、上衣與下身、外套與上衣、下身與襪子、襪子與鞋子）明度差最小值最大的那組，縮小後各塊才分得開（2026-12-08）。
 - 「脫到剩內衣褲」一鍵脫掉衣服、襪子、鞋子。
 - 方向：大圖下方八個方向按鈕和一排縮圖，點了切換大圖的方向。
-- 頭身：大圖下方「三頭身／兩頭身」切換。
+- 頭身：大圖下方「三頭身／兩頭半（矮胖）／兩頭身」切換（預設兩頭半），旁邊「腿：併攏／分開」。
+- 預設角色（2026-12-09，`parts/presets.js` 的 `window.PRESETS`，`presetBar()`）：預覽區「隨機一個」那排下面的按鈕，24 個角色依 `group` 分成兩列：「冒險者」（勇者、騎士、魔法師、神官、盜賊、弓箭手、武鬥家、忍者、海盜、狐娘、狼族戰士、女武鬥家、浪人）、「城鎮與其他」（村民、商人、公主、女僕、學生、巫女、修女、新娘、大小姐、研究員、村姑）；沒寫 `group` 的歸「其他」，只有一組時標籤是「預設角色」。資料格式跟存檔一樣（部件存名稱、顏色存 `#rrggbb`），套用走 `restore()`，保留目前的背景、頭身、腿縫、方向；預設角色沒寫的部位回到 `DEFAULT`，找不到名稱的部件換成預設並在下方顯示。`note` 是按鈕的提示文字。
+- 臉圖（2026-12-09，`parts/faceset.js` 的 `window.faceSheet(state, bg)`）：行走圖下載鈕下面預覽一張 576×288（4 欄 × 2 列、每格 144×144，RPG Maker MV/MZ 的 `img/faces` 格式），可勾「用目前背景色」（不勾是透明），「下載臉圖」存成 `character_face.png`。第一格是目前的表情與嘴巴，其他格依序挑開心、生氣、哭哭、驚訝、害羞、想睡、單眼眨眼、閉眼（跟第一格相同的跳過，不夠的用說話半開、半閉眼等補）。從正面裁頭加一點肩膀：下巴由素體 `BASE` 最窄那列（脖子）往上一列算，兩頭半、兩頭身再往下移抽掉的列數；頭頂看拿掉配件後的圖（高帽子不會讓頭變小，帽尖超出就裁掉）；整數倍最近鄰放大、置中。出圖工具：`node tools/render.mjs --faceset out.png spec.json`。
 - 走路：方向縮圖下方有八個方向的走路預覽（第一列下、左、右、上，第二列四個斜向），可以關掉動畫。
 - 配件 2（2026-12-08）：`PARTS.acc2` 跟配件共用 `items`，有自己的色卡（`acc2`）。`compose()` 用配件的規則轉方向、貼合髮型（`V("acc", …)`、`fitAcc`、`tallAcc`），畫在配件下面，所以頭盔、兜帽會蓋住精靈耳，只露耳尖。存檔多存 `acc2`，舊存檔沒有就是「無」。隨機時 75% 不戴。
 - 地圖預覽（2026-12-08，`mapInit()` 等）：行走圖下方一張 5×4 格的草地，角色照 RPG Maker MV/MZ 的預設在上面走：移動速度 4（每幀 1/16 格）、動畫等待 (9 − 4) × 3 = 15 幀換一個 pattern、pattern 0–3 對應行走圖的欄 0、1、2、1、停下來回到中間欄、角色往上移 6px，腳下畫一個橢圓影子。可自動繞圈（四方向或含斜走的八方向路線），點地圖後也可以用方向鍵走（同時按兩個是斜走）。這是在沒有 RPG Maker 的情況下最接近實機的檢查，但仍然不是實機。
 - 說話：大圖下方「說話動畫」開關與閉嘴、半開、張開三格預覽；動畫是一段開合 3–6 次再停 1–3 秒，跟眨眼各自計時。
-- 下載：48×48、放大 8 倍、眨眼三格（144×48）、說話三格（`character_talk.png`，144×48）、八方向一排（384×48）、RPG Maker 行走圖（144×192）、八方向行走圖（144×384）。
-- 存檔：部件（存名稱，不存索引）、顏色、背景、頭身、方向存在 localStorage（鍵 `rpgimg-maker`），每次 `refresh()` 和換背景時存，載入頁面時還原（`load()`、`restore()`）。找不到名稱的部件、格式不對的顏色用預設，並在按鈕下方顯示訊息；存檔內容壞掉時整個回到預設。localStorage 不能用（例如用 `file://` 開、被封鎖）時不存也不報錯。
+- 下載：48×48、放大 8 倍、眨眼三格（144×48）、說話三格（`character_talk.png`，144×48）、八方向一排（384×48）、RPG Maker 行走圖（144×192）、八方向行走圖（144×384）、臉圖（`character_face.png`，576×288）。
+- 存檔：部件（存名稱，不存索引，含配件 2 與背後）、顏色、背景、頭身、腿縫、方向存在 localStorage（鍵 `rpgimg-maker`），每次 `refresh()` 和換背景時存，載入頁面時還原（`load()`、`restore()`）。找不到名稱的部件、格式不對的顏色用預設，並在按鈕下方顯示訊息；存檔內容壞掉時整個回到預設。localStorage 不能用（例如用 `file://` 開、被封鎖）時不存也不報錯。
 - 「重設成預設角色」回到 `DEFAULT`（頁面一開始的 `state`）。「匯出設定」下載 `character.json`（跟 localStorage 同格式，`version: 1`）；「匯入設定」選檔讀回，不是 JSON 或不是物件時顯示訊息、角色不變。
 - 左邊的預覽區比視窗高時可以自己捲動。
 - 效能（2026-12-09，部件約 290 張縮圖）：
@@ -303,7 +331,7 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 
 ### 外掛檔案（`maker/parts/`）
 
-`index.html` 在主程式前面依序載入 `parts/male.js`、`views.js`、`diag.js`、`diag-hair.js`、`diag-acc.js`、`hair-detail.js`、`facing.js`、`cloth-more.js`、`hair-more.js`、`fantasy.js`、`tall.js`。要再加檔案時，在 `index.html` 多寫一行 `<script src="parts/檔名.js">`。每個檔案包在 IIFE 裡，不要宣告全域變數。
+`index.html` 在主程式前面依序載入 `maker/parts/` 的 82 個檔：先是 `male.js`、`views.js`、`diag.js`、`diag-hair.js`、`diag-acc.js`、`hair-detail.js`、`facing.js`、`cloth-more.js`、`hair-more.js`、`fantasy.js`、`hair-tail.js`，接著第五輪的各檔，最後是 `tall.js`（順序以 `index.html` 的 `<script src="parts/…">` 清單為準）。要再加檔案時，在 `index.html` 多寫一行 `<script src="parts/檔名.js">`（放在 `tall.js` 前面）。每個檔案包在 IIFE 裡，不要宣告全域變數；共用的表用 `window.X = window.X || {}` 或 `Object.assign` 合併（`VIEWS`、`ACC_FIT`、`TALL`、`MASK_HAIR`）。第五輪各檔開頭的註解都寫了參考網址、借鏡重點、畫法與座標，改之前先看。
 
 - **新部件**：`EXTRA.push({ key:"bottom", cat:"褲子", g:"偏男", item:{ name, y, rows } })`。`cat` 用該部位已有的分類；`g` 不填就是中性。主程式會把它接在內建部件後面。
 - **特定方向的手畫圖**：`VIEWS["部位|名稱"] = { side:{ y, rows }, back:…, diag:…, bdiag:… }`。有寫的方向整個取代規則的結果（原部件的 `x`、`mirror` 不套用，rows 要畫滿 24 欄）；寫 `null` 代表那個方向不畫。`side` 畫的是面向左。`diag`、`bdiag` 要照「斜向」的座標畫。有 `back` 沒有 `bdiag` 的，左後會拿手畫的背面套左後的規則，通常不用另外畫斜後。
@@ -311,10 +339,10 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 - `parts/views.js` 目前手畫了：貓耳、兔耳、惡魔角、蝴蝶結、花的側面；魔女帽的側面、背面、斜前；四種綁起來的後髮的側面；斗篷的側面、背面；披肩的側面；西裝外套、運動外套、西裝制服的背面（斜後都由背面套規則）。`parts/male.js` 另有棒球帽、頭帶、耳機、騎士服和三件開胸口上衣的手畫方向。
 - `parts/diag.js`（2026-12-08）：左前的手畫圖——開心、哭哭（遠側的弧線眼）、眼鏡、墨鏡、眼罩、口罩、冒險者（斜背帶子規則會斷）。
 - `parts/diag-hair.js`、`parts/diag-acc.js`（2026-12-08）：頭髮與頭上配件的左前、左後手畫圖，用 `{ ...(V[id] || {}), diag, bdiag }` 合併，不蓋掉別的檔案給的 side／back。
-- `parts/hair-detail.js`（2026-12-08，最後載入）：14 種瀏海、9 種後髮的重畫。正面用 `REDRAW["部位|名稱"] = { y, rows }` 蓋掉內建部件的正面圖（其他欄位照舊）；背面、側面、左前、左後用 `VIEWS` 合併覆蓋，所以 `diag-hair.js` 裡的頭髮大多已被它取代。畫法：頭頂一圈被暗線切段的高光、瀏海分束收尖（停在 y9–10，不碰 y11 的睫毛）、髮尾長短不一。放下的後髮（及肩、長髮、超長髮、外翹）從 y10 起藏在頭後面連到肩膀，任何瀏海都接得上；它們的 back、bdiag 帶 `over`，把瀏海背面的後頸髮尖蓋掉，背上才不會有一條橫的鋸齒帶。頭頂外框沒動（y0 第 10–14 欄、鬢角第 3、20 欄），頭上配件照舊對得上。產生放下後髮各方向 rows 的腳本在 `preview/check/polish/hd_gen3.mjs`（不進版控），結果已貼成文字，可直接手修。
+- `parts/hair-detail.js`（2026-12-08，在 `diag-hair.js` 之後載入）：14 種瀏海、9 種後髮的重畫。正面用 `REDRAW["部位|名稱"] = { y, rows }` 蓋掉內建部件的正面圖（其他欄位照舊）；背面、側面、左前、左後用 `VIEWS` 合併覆蓋，所以 `diag-hair.js` 裡的頭髮大多已被它取代。畫法：頭頂一圈被暗線切段的高光、瀏海分束收尖（停在 y9–10，不碰 y11 的睫毛）、髮尾長短不一。放下的後髮（及肩、長髮、超長髮、外翹）從 y10 起藏在頭後面連到肩膀，任何瀏海都接得上；它們的 back、bdiag 帶 `over`，把瀏海背面的後頸髮尖蓋掉，背上才不會有一條橫的鋸齒帶。頭頂外框沒動（y0 第 10–14 欄、鬢角第 3、20 欄），頭上配件照舊對得上。產生放下後髮各方向 rows 的腳本在 `preview/check/polish/hd_gen3.mjs`（不進版控），結果已貼成文字，可直接手修。
 - `parts/facing.js`（2026-12-08）：面向右用的手畫圖（`rside`、`rdiag`、`rbdiag`，見「面向右」）、丸子頭的側面。有幾張是取別的外掛檔案的圖、用 `patch()` 蓋掉其中幾列做的（遮單眼、斜瀏海、側分短髮、冒險者的 `rdiag`），改了來源圖的上半要再對一次接縫。
 - `parts/cloth-more.js`（2026-12-08）：吊帶褲重畫（襯衫改用 `R` 領結・腰帶色，背面手畫吊帶交叉）、三件偏男外套與三雙偏男鞋和它們的背面。
-- `parts/hair-more.js`（2026-12-08，最後載入）：四種偏男髮型（五個方向手畫；第四批把側面、左前、左後逐件重畫，只共用清爽短髮的頭頂幾列：兩側推短的上層從額頭斜到後腦、下面推短的那層往內收一格成台階，側面與斜向露出耳朵；中分短髮的瀏海從分線往兩邊梳開、露出額頭，左前看得到分線和倒 V；狼尾的後腦分兩層往外翹、耳朵前一束側髮、後頸一撮收到脖子；亂翹的兩側翹髮依角色左右分高低（左邊高、右邊低），後頸髮尖往後勾。四種都有 `rside`、`rdiag`、`rbdiag`：`relight()` 把頭頂幾列的亮面 1 以頭的中線換到另一邊，翻轉後高光仍在左上；亂翹另外把兩側翹髮的高低對調）、「帥氣」表情重畫（眉眼併成一條斜線 y11–12，任何瀏海都蓋不到），以及 `window.ACC_FIT`：主程式 `fitAcc()` 用配件原本的名稱（`part.mir || part.name`）查，回傳貼合目前髮型的配件。光環、皇冠、貓耳、兔耳、惡魔角、貝雷帽、魔女帽、棒球帽依「頭頂第一列連續 4 格以上的頭髮」往下移（平頭 2 列、刺刺短髮 1 列）；耳機的頭箍正面、背面沿頭髮外框外一格畫，側面與斜向整條下移到頭頂上一列。
+- `parts/hair-more.js`（2026-12-08，在 `hair-detail.js` 之後載入）：四種偏男髮型（五個方向手畫；第四批把側面、左前、左後逐件重畫，只共用清爽短髮的頭頂幾列：兩側推短的上層從額頭斜到後腦、下面推短的那層往內收一格成台階，側面與斜向露出耳朵；中分短髮的瀏海從分線往兩邊梳開、露出額頭，左前看得到分線和倒 V；狼尾的後腦分兩層往外翹、耳朵前一束側髮、後頸一撮收到脖子；亂翹的兩側翹髮依角色左右分高低（左邊高、右邊低），後頸髮尖往後勾。四種都有 `rside`、`rdiag`、`rbdiag`：`relight()` 把頭頂幾列的亮面 1 以頭的中線換到另一邊，翻轉後高光仍在左上；亂翹另外把兩側翹髮的高低對調）、「帥氣」表情重畫（眉眼併成一條斜線 y11–12，任何瀏海都蓋不到），以及 `window.ACC_FIT`：主程式 `fitAcc()` 用配件原本的名稱（`part.mir || part.name`）查，回傳貼合目前髮型的配件。光環、皇冠、貓耳、兔耳、惡魔角、貝雷帽、魔女帽、棒球帽依「頭頂第一列連續 4 格以上的頭髮」往下移（平頭 2 列、刺刺短髮 1 列）；耳機的頭箍正面、背面沿頭髮外框外一格畫，側面與斜向整條下移到頭頂上一列。
 - `hair-detail.js` 2026-12-08 第二批：放下的後髮背面 y11 收窄一格（平頭配長髮不再有台階）；外翹補側面、左前；側分短髮有自己的背面、左後；短髮共用的側面後頸 `S_TAIL` 自己鋪滿 y16，各瀏海側面看不到 `CAP_SIDE`；妹妹頭配放下後髮的左後，背上的橫描邊修掉。`diag-acc.js`：皇冠、光環、貝雷帽的斜向照頭頂中心重畫；魔女帽正面與各方向改成細帽身、帽尖彎鉤（受 y=-2 限制，帽子沒有變高）。
 - `parts/fantasy.js`（2026-12-08 第三輪）：四件頭上配件，五個方向都手畫，帽子類的 r 版由 `relit()` 把亮面 1 與暗面 3 對調產生（同魔女帽的做法）。
   - 兜帽：圓頂蓋住頭頂與兩側頭髮，臉的開口沿頭的外框，開口兩側一欄是帽子內側的影子（`4`）；下巴到後頸往內收，肩上張開成一小片披肩，喉嚨一個金釦；背面披肩往下收成尖，長髮從兩邊露出來。
@@ -323,6 +351,20 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
   - 神官帽：尖拱形帽身、正中金色直帶、帽口金帶，背面與斜後垂兩條帶子（尾端金色），側面是單一個稍微往後偏的尖頂（2026-12-09 改，原本的 V 缺口像貓耳）。三頭身受 y=-2 限制只有六列高；`window.TALL["神官帽"]` 在兩頭半、兩頭身換成十一列（y-7 起）。
   - `ACC_FIT`：神官帽照頭頂高度整頂往下移（同魔女帽）。兜帽、頭盔要對齊臉不能整件移，頭頂低兩列以上（平頭）時 `squeeze()` 從圓頂最長一段相同的列抽掉那幾列，上面往下、下面不動；刺刺短髮只低一列、尖刺又會露出帽頂，所以不動。
 - `parts/hair-tail.js`（2026-12-09）：後髮「高馬尾」（綁起來、偏女）。正面只看得到從頸側甩出來的一小段（後髮圖層、暗一階）；背面、左後髮圈在後腦 y4，整束垂到 y23，畫在 `over`（蓋在頭髮上面）；側面、左前髮圈在頭頂後側，往後翹出頭的輪廓再垂下來，也畫在 `over`。部件最多到第 23 欄，所以側面髮束有兩欄疊在頭髮上。面向右沒有 r 版，靠 `autoRelight()`。
+- **第五輪（2026-12-09）的外掛檔**：六十幾個分支各加一檔，一檔一件或一套。沒特別寫的，側面、背面等方向在檔內手畫（`VIEWS`），面向右的 r 版是輪廓照原圖、亮面 1 與暗面 3 對調（`withR()`／`relit()`，同 `fantasy.js`）；「無 r 版」的頭髮靠 `autoRelight()`。依部位：
+  - 瀏海與髮型：`hair-hero.js` 主角刺頭（偏男，星形輪廓，刺到 y-2 與第 1、22 欄，無 r 版）；`hair-bald-afro.js` 光頭（只用膚色字元，背面、側面、斜向畫一片膚色蓋掉 `cap`，頭頂 y3 讓配件往下移）與爆炸頭（各方向由同一個產生函式畫、r 版光向相反，左右各寬三格，`ACC_FIT` 讓小配件往上抬）；`hair-curtain.js` 八字瀏海；`hair-m-bangs.js` M 字瀏海（背面、左後沿用中分，無 r 版）。
+  - 後面的頭髮：`hair-low-tail.js` 低馬尾（髮圈在後頸，背面、側面的髮束畫在 `over`）；`hair-long-male.js` 披肩長髮（偏男，兩層髮尾，側面、左前肩前一撮畫在 `over`，無 r 版）；`hair-wavy.js` 大波浪（S 形輪廓、髮尾捲團，無 r 版）——這兩種頭頂幾列照「長髮」，背面、左後帶 `over` 蓋瀏海背面的後頸髮尖；`hair-short-twins.js` 短雙馬尾、`hair-drills.js` 螺旋雙馬尾（近側那束畫在 `over`、遠側暗一階在後髮圖層）；`hair-samurai.js` 武士髻、`hair-top-bun.js` 包包頭（後髮本身只有一列透明，髻全畫在 `over`，正面用部件本身的 `over`）；`hair-half-up.js` 公主頭（放下的部分沿用 `hair-detail.js` 的長髮，後腦的 `R` 蝴蝶結畫在 `over`）。
+  - 表情：`face-more.js` 暈眩、愛心眼（固定色 `H`）、叉叉眼、緊閉眼。眼睛沒有 `w`、`e`、`l`，眨眼三格不變；暈眩、愛心眼手畫左前。
+  - 全套（「＋」是同一檔的配件）：`space-set.js` 太空衣（分類「科幻」，手套、靴子往外撐一格，背包只在背面、側面）＋太空頭盔（玻璃罩、`MASK_HAIR`）；`suit-nurse.js` 護士服＋護士帽；`desert-set.js` 沙漠長袍＋沙漠頭巾（`MASK_HAIR`）；`suit-guard.js` 城鎮衛兵（鎖子甲用配色 `A`、`W`、`a` 網點）；`suit-academy.js` 魔法學院袍；`suit-chef.js` 廚師服＋廚師帽（`TALL`）；`suit-yukata.js` 浴衣（背後文庫結）；`suit-monk.js` 武僧袍（斜披一肩，背面、側面、`rside` 手畫）；`xmas-set.js` 聖誕裝＋聖誕帽（`TALL`）；`suit-dirndl.js` 村姑裙；`suit-tailcoat.js` 燕尾服（偏男）；`suit-magical.js` 魔法少女服（偏女）；`suit-kigurumi.js` 動物睡衣＋動物帽兜（熊耳，`MASK_HAIR`）；`suit-nun.js` 修女服＋修女頭巾（`MASK_HAIR`）；`suit-kungfu.js` 功夫裝；`suit-miko.js` 巫女服（偏女，`W` 白衣＋`R` 袴，袴沒有腿縫）；`suit-ninja.js` 忍者裝＋忍者面罩（臉上）。背面規則會拿掉 `R`、`W`、`G`，有這些細節的全套背面大多手畫，左後由背面套規則。
+  - 上衣：`top-light-armor.js` 輕甲（圓護肩、布袖 `A`）；`top-barbarian.js` 毛皮背心（毛用配色 `A`）；`top-sports.js` 球衣（號碼列刻意重複，兩頭半抽列後還讀得出）、高領毛衣；`top-rogue.js` 盜賊皮甲（單邊護肩、斜背帶，背面、側面、`rside` 手畫）。
+  - 外套：`coat-poncho.js` 斗篷披巾；`coat-scarf.js` 長圍巾（`sleeveless`、每個方向帶 `sway`，所有方向手畫）；`coat-vampire.js` 吸血鬼斗篷（豎領、`R` 紅內裡，正面、背面、斜向掛 `x:1` 躲開擺手等規則）；`coat-captain.js` 船長大衣（`cover:38`）；`coat-haori.js` 羽織（`REDRAW` 整件重畫，方袖、白羽織紐）；`coat-fur.js` 毛領大衣（`cover:40`）；`coat-lab.js` 白大褂（`cover:33`，筆用 `R`）；`coat-cardigan.js` 開襟毛衣（到臀部，金釦避開接縫欄）；`coat-cape.js` 勇者披風（正面只露兩側，背後垂到 y38）。
+  - 下身：`bottom-more.js` 紗裙（最下一列間隔像素當半透明）、吊帶短褲；`bottom-jumper.js` 吊帶長裙——兩件吊帶都用下身的 `over`；`bottom-tassets.js` 鎧甲裙。
+  - 襪子：`socks-more.js` 條紋過膝襪（條紋排法挑過，兩頭半抽列後仍是一列一條）、吊帶襪。
+  - 鞋子：`shoes-boots-more.js` 鐵靴、雨靴；`shoes-tabi.js` 分趾鞋、涼拖鞋（腳趾自己用 `S`、`K` 畫）；`shoes-japanese.js` 木屐（多畫一列 y44 的齒）、草鞋（鞋底用金色 `G`）；`shoes-girls.js` 瑪莉珍鞋、高跟鞋（鞋口留透明露出襪子或腳）。
+  - 配件・頭上：`acc-kasa.js` 斗笠；`acc-droopy-ears.js` 狗耳、垂耳兔耳；`acc-beast-ears.js` 狐耳、狼耳（耳朵左右對稱、沒有亮面，不需要 r 版）；`acc-top-hat.js` 禮帽（`TALL`、`MASK_HAIR`）；`acc-goggles.js` 護目鏡（戴上）、護目鏡（頭上）（帶子由 `ACC_FIT` 沿頭髮外框接）；`acc-hats-more.js` 毛帽、草帽（先畫輪廓字元再由 `fill()` 依光源上色，`MASK_HAIR`）；`acc-horns.js` 龍角、獨角（`TALL`）；`acc-caps.js` 學士帽、警帽；`acc-hairpins.js` 髮簪、大蝴蝶結（後）、星星髮夾（`ACC_FIT` 在正面、左前擦掉跟瀏海重疊的格子，看起來在頭後面）；`acc-viking.js` 角盔（角的暗面用 `h`，載入時換成 `1`，`MASK_HAIR`）；`acc-tricorn.js` 海盜帽；`acc-fox-mask.js` 狐狸面具（斜戴在角色左邊，面向右的 r 版畫遠側）；`acc-flower.js` 花冠、頭紗（固定色 `V`／`v`、`Y`）。
+  - 配件・臉上：`acc-beards.js` 八字鬍、落腮鬍、長白鬍子（嘴的位置留窗，說話看得到；兩頭半、兩頭身借 `TALL` 當記號換短版，見「已知問題」）；`acc-jewelry.js` 耳環、項鍊、鈴鐺頸圈（背面、左後不畫項鍊與頸圈；耳環被側髮蓋到就不畫）；`acc-face-more.js` 單片眼鏡、OK繃、臉頰傷疤。
+  - 背後：`wings-tails.js` 三種翅膀、三種尾巴（見「背後」）。
+  - 不是部件：`faceset.js` 臉圖（見「介面功能」）；`presets.js` 預設角色（同上）。
 - `blinkFace()`：沒有睫毛、只有兩列的眼睛（豆豆眼）半閉時只留下面那列。
 - `parts/male.js` 的 `openBack()` 是照 `makeView()` 的背面規則抄的；之後改背面規則時要一起改。
 
@@ -334,9 +376,12 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 node tools/render.mjs --check                 檢查每個部件、每個手畫方向的列寬與分類
 node tools/render.mjs --list                  列出每個部位的選項
 node tools/render.mjs out.png spec.json       依 spec 輸出總覽圖
+node tools/render.mjs --faceset out.png spec.json   每個 cell 出一張臉圖（576×288），由上往下接成一張
 ```
 
-輸出習慣放在 `preview/check/`（已被 gitignore）。工具只執行 `index.html` 裡「介面」標記之前的程式，所以繪製相關的程式要放在那個標記前面。`--check` 另外會把外掛檔案和整段主程式（含介面段）接起來編譯一次、不執行，抓重複宣告這類會讓瀏覽器整段不執行的語法錯誤（2026-12-08 加上，起因見「已知問題」）。
+spec 的部位鍵見 `--list`（背後是 `"wing"`，顏色鍵也是 `"wing"`）；`heads` 預設 2.5，可加 `"gap": true`。
+
+輸出習慣放在 `preview/check/`（已被 gitignore）。工具只執行 `index.html` 裡「介面」標記之前的程式，所以繪製相關的程式要放在那個標記前面。`--check` 另外會把外掛檔案和整段主程式（含介面段）接起來編譯一次、不執行，抓重複宣告這類會讓瀏覽器整段不執行的語法錯誤（2026-12-08 加上：當時 `feat/diagonal-views` 合併後，繪圖段新增的 `pick` 跟介面段的 `pick` 同名，瀏覽器整段不執行、頁面空白，而出圖工具只跑介面標記前的程式所以沒抓到；繪圖段那個已改名 `pickPri`）。
 
 ### 新增一個部件要改哪裡
 
@@ -349,7 +394,7 @@ node tools/render.mjs out.png spec.json       依 spec 輸出總覽圖
 
 ### 怎麼檢查
 
-沒有自動化測試。每次修改後的做法是：先跑 `node tools/render.mjs --check`，再用出圖工具把相關搭配的正面、左前、左、背面和走路兩步輸出成 PNG 來看（三頭身、兩頭身、寬肩都要）。介面的修改另外用瀏覽器開頁面（`.claude/launch.json` 的 `maker` 會用 `uv run python -m http.server` 在 `http://localhost:4317` 提供 `maker/`；內建瀏覽器開 `file://` 會變成靜態快照、程式不跑），確認 `window.__bad` 為空、主控台沒有錯誤，再把相關的搭配放大看有沒有破圖。瀏覽器會快取同一個網址，重開時在網址後面加 `?v=數字`。
+沒有自動化測試。每次修改後的做法是：先跑 `node tools/render.mjs --check`，再用出圖工具把相關搭配的正面、左前、左、背面和走路兩步輸出成 PNG 來看（三頭身、兩頭半、兩頭身、寬肩都要；動到頭上的東西時配幾種髮型，動到身上的東西時配長髮與背後部位）。介面的修改另外用瀏覽器開頁面（`.claude/launch.json` 的 `maker` 會用 `uv run python -m http.server` 在 `http://localhost:4317` 提供 `maker/`；內建瀏覽器開 `file://` 會變成靜態快照、程式不跑），確認 `window.__bad` 為空、主控台沒有錯誤，再把相關的搭配放大看有沒有破圖。瀏覽器會快取同一個網址，重開時在網址後面加 `?v=數字`。
 
 ## 參考過的別人的設計（2026-12-08 起，使用者要求每輪設計前先查）
 
@@ -368,6 +413,76 @@ node tools/render.mjs out.png spec.json       依 spec 輸出總覽圖
 | [OpenGameArt：LPC ponytail](https://opengameart.org/comment/100452)、[LPC XLong Ponytail 分層](https://opengameart.org/comment/107361)、[8-Direction Pixel Character Base](https://mediart.itch.io/8-direction-pixel-character-base) | 馬尾分成獨立一層才能跟頭分開擺動；八方向素材的背面、側面另外手畫，不靠翻轉 | 高馬尾背面、側面、斜向都手畫成 `over`，走路時跟著 `swayHair` 擺（2026-12-09 第五輪） |
 | [Kandi Runner 教學](https://design.tutsplus.com/tutorials/kandi-runner-create-a-pixel-art-sprite-from-scratch--cms-21705)、[FF2 風格 sprite 教學](https://www.moddb.com/tutorials/through-the-magnifying-glass-part-three) | 腰身靠輪廓（窄腰、寬臀）而不是明暗；直筒的腰會僵硬 | 評估後不改：兩頭半看不到腰，見「已知問題」 |
 | [Pixel-Art People（Stardew、Starbound 的帽子規則）](https://blakecrosley.com/blog/pixel-art-characters-on-iphone)、[CAST devlog：Small Improvements](https://olberg.itch.io/cast/devlog/1140494/small-improvements)、[Petixel hats 的圖層順序](https://ardonie.itch.io/petixel-characters-hats) | 帽子不跟每種髮型各畫一份，而是每頂帽子帶一條規則：Stardew 標「要不要露出頭髮」、Starbound 帽子帶遮罩；CAST 讓頭髮藏在帽子、頭盔下面，皇冠、緞帶這種裝飾不遮 | 兜帽、頭盔帶 `MASK_HAIR`，輪廓外的頭髮擦掉（`maskHair()`，2026-12-09 第四輪）；皇冠、魔女帽等不遮 |
+| [Pixel Samurai & Ninja Sprite Pack](https://booth.pm/en/items/9211184)、[pixie.haus：Straw Hat](https://pixie.haus/pixelart/120591/traditional-japanese-woman-straw-hat-still)、[Splatoon：Bamboo Hat](https://www.splatoonwiki.org/wiki/Bamboo_Hat) | 斗笠靠又寬又扁的三角輪廓；編織只畫幾條放射暗線；顏色跟著使用者選 | 斗笠（`acc-kasa.js`，2026-12-09 第五輪，以下同） |
+| [LPC white beard](https://opengameart.org/content/lpc-white-beard)、[Pixel Character Revamped：beards](https://admurin.itch.io/pixel-character-revamped-beards-add-on)、[Old Wizard](https://vipr-games.itch.io/old-wizard) | 鬍子是獨立圖層、嘴的位置留空；小尺寸八字鬍是中間一條加兩端上翹；長鬍子倒三角、暗色直紋 | 八字鬍、落腮鬍、長白鬍子（`acc-beards.js`） |
+| [sprite-ai：Dog pixel art](https://www.sprite-ai.art/gallery/dogs)、[Envato Tuts+ 動畫 sprite](https://design.tutsplus.com/tutorials/how-to-create-an-animated-pixel-art-video-game-sprite-in-adobe-photoshop--cms-25363)、[BOOTH：Lop Rabbit](https://booth.pm/en/items/9212750) | 小尺寸動物靠誇大特徵；兔耳細、內側一格；垂耳兔耳末端像湯匙變寬 | 狗耳、垂耳兔耳（`acc-droopy-ears.js`） |
+| [pixie.haus：Bronze Cuirass](https://pixie.haus/pixelart/580811/bronze-breastplate-fantasy-armor-game-asset)、[OpenGameArt：Medieval armor](https://opengameart.org/content/medieval-armor-pixel-art)、[Pixel Armor Pack 1](https://emblemadept.itch.io/pixel-armor-pack-1)（只看到摘要） | 胸甲左亮右暗、護肩是獨立圓塊、袖子從底下伸出；正中稜線＋小紋章 | 輕甲（`top-light-armor.js`） |
+| [Kandi Runner 教學](https://design.tutsplus.com/tutorials/kandi-runner-create-a-pixel-art-sprite-from-scratch--cms-21705)、[LPC expanded hair](https://opengameart.org/content/lpc-expanded-hair) | 臉旁髮束上細下圓；垂到肩前的髮束拆成一層畫在軀幹上面 | 披肩長髮的兩層髮尾與肩前 `over`（`hair-long-male.js`） |
+| [Astronaut pixelart pack](https://overboy.itch.io/astronaut-pixelart-character-pack)、[Cosmotro（Pixel Joint）](https://pixeljoint.com/pixelart/14926.htm)、[Moon View](https://rstups.itch.io/moon-view) | 太空人靠白色蓬鬆輪廓＋大頭盔＋背包；玻璃只畫描邊與一兩道斜反光 | 太空衣、太空頭盔（`space-set.js`） |
+| [pixie.haus：Nurse 32×32](https://pixie.haus/pixelart/178372/nurse-standing-32x32-game-asset)、[Doctors pixel art pack](https://free-game-assets.itch.io/doctors-pixel-art-character-sprite-sheets-pack)、[Healer](https://sanctumpixel.itch.io/healer-top-down-pixel-art-character-assets)（只看到摘要） | 整件白、對比色只放在領口、腰帶、帽上十字 | 護士服、護士帽（`suit-nurse.js`） |
+| [LPC Gentleman](https://opengameart.org/content/lpc-gentleman)、[pixie.haus：黑禮帽](https://pixie.haus/pixelart/353293)、[Pocket Wanderers](https://ionlyghost.itch.io/pocket-wanderers) | 帽身直筒、左緣亮右緣暗；高帽身＋緞帶＋窄帽簷三段 | 禮帽（`acc-top-hat.js`） |
+| [pixie.haus：dangling earring](https://pixie.haus/pixelart/298785/human-ear-side-view-dangling-earring)、[50 pendants](https://albhedos-workshop.itch.io/50-32x32-pixel-art-pendants-necklaces)、[pixie.haus：cat girl](https://pixie.haus/pixelart/479324/curious-cat-girl-bust-sprite) | 耳環＝金扣一格＋寶石一格；項鍊是 U 形細鍊加一顆寶石；頸圈貼脖子、鈴鐺在正中 | 耳環、項鍊、鈴鐺頸圈（`acc-jewelry.js`） |
+| [pixie.haus：overalls 正面](https://pixie.haus/pixelart/331226/chibi-girl-orange-shirt-blue-overalls)、[背面](https://pixie.haus/pixelart/326819/small-child-orange-shirt-blue-overalls-back)、[LPC dress](https://opengameart.org/content/lpc-dress-in-combat-poses) | 護胸布在軀幹中間、兩側露上衣；背面吊帶交叉成 X；裙褶用往下張開的暗線 | 吊帶長裙（`bottom-jumper.js`） |
+| [Desert Rogue](https://opengameart.org/content/desert-rogue)、[Hajileee 沙漠組](https://hajileee.itch.io/hajileees-fantasy-characters-pack-desert-set)、[LPC 頭巾](https://opengameart.org/node/116020)（只看到摘要） | 布巾包頭＋大片單色布；細節只放腰帶與下襬花紋帶；頭箍兩列深色 | 沙漠長袍、沙漠頭巾（`desert-set.js`） |
+| [pixie.haus：Yellow Cloak](https://pixie.haus/pixelart/498446/lone-traveler-mustard-cloak-watchful-stance)、[Wild West Pixel Assets](https://terry-caster.itch.io/wild-west-pixel-assets) | poncho 把上身包成一塊、只露手；前面倒三角、高對比橫條紋 | 斗篷披巾（`coat-poncho.js`） |
+| [Girl w/ pigtails animation](https://abbiplays4fun.itch.io/girl-w-pigtails-animation)、[LPC xlong ponytail/braids](https://opengameart.org/content/lpc-update-now-animated-relm-hairstyle-pieces-xlong-ponytail-bangs-and-braids-headband) | 髮束是獨立一塊、各方向另畫；辨識靠輪廓（髮圈小、尾端外勾） | 短雙馬尾（`hair-short-twins.js`） |
+| [Guardsman（Pixel Joint）](https://pixeljoint.com/pixelart/157267.htm)、[鎖子甲 WIP 討論](https://pixeljoint.com/Forum/printer_friendly_posts.asp?TID=26958) | 布的大色塊＋金屬碎點兩種質感；鎖子甲用規則網點暗示 | 城鎮衛兵（`suit-guard.js`） |
+| [OpenGameArt：goggles](https://opengameart.org/content/goggles)、[Terraria：Steampunk Goggles](https://terraria.wiki.gg/wiki/Steampunk_Goggles)、[pixie.haus：頭上的護目鏡](https://origin.pixie.haus/pixelart/656157/young-adventurer-goggles-idle-animation-106x106) | 背面只剩帶子；黃銅粗框＋淺藍鏡片＋一格反光；推到頭上時比戴上扁 | 護目鏡兩件（`acc-goggles.js`） |
+| [Class costumes](https://theretrodragon.itch.io/classcostumes)、[黑魔道士素材](https://usagi-v.itch.io/characterassetsblkmg)、[魔女學徒](https://pompack.itch.io/silver-haired-witch-apprentice-sprite)（都只看到摘要） | 深色外袍＋亮色內裡；黑袍用帶紫的冷灰撐皺褶；學生感來自白襯衫與領帶 | 魔法學院袍（`suit-academy.js`） |
+| [像素圍巾討論](https://pixeljoint.com/forum/printer_friendly_posts.asp?TID=12461)、[SLYNYRD Pixelblog 33](https://slynyrd.com/blog/2021/7/16/pixelblog-33-wind-effects)、[pixie.haus：紅圍巾冒險者](https://pixie.haus/pixelart/393019/young-adventurer-red-scarf-tan-tunic) | 兩端往同一邊飄、寬度固定；風吹的東西每格只移一像素 | 長圍巾的形狀與 `part.sway`（`coat-scarf.js`） |
+| [pixie.haus：Q 版廚師](https://pixie.haus/pixelart/815946/jovial-chef-ready-to-serve-game-sprite)、[Pig chef 48×48](https://opengameart.org/content/pig-chef-48x48) | 白外套＋高白帽兩大塊白；紅領巾分開臉和外套；雙排扣只要兩排點 | 廚師服、廚師帽（`suit-chef.js`） |
+| [pixie.haus：和服 Q 版](https://pixie.haus/pixelart/401017/chibi-girl-kimono-blush-pose-sprite)、[pixivision 浴衣特輯](https://www.pixivision.net/en/a/10804)、[文庫結照片](https://www.pakutaso.com/en/20151051279post-6166.html) | 淺底小點花紋、腰帶最飽和；方袖下垂；背後文庫結 | 浴衣（`suit-yukata.js`） |
+| [Gothicvania monk](https://ansimuz.itch.io/gothicvania-monk-character-add-on)、[Elthen monk](https://elthen.itch.io/2d-pixel-art-monk-sprites)、[2D character monk](https://opengameart.org/content/2d-character-monk)（只看到摘要） | 光頭＋暖色袍＋深色褲三色塊；斜披一肩、露出的手臂不畫東西 | 武僧袍（`suit-monk.js`） |
+| [pixie.haus：vampire cape](https://pixie.haus/pixelart/83803/vampire-formal-suit-red-lining-cape)、[vampire poses](https://origin.pixie.haus/pixelart/66621/vampire-poses-dark-suit-red-cape)、[chibi vamp](https://pixie.haus/pixelart/1304540/chibi-vamp-pix) | 外黑內紅、正面看到敞開的紅內裡；豎起往外張的高領框住臉 | 吸血鬼斗篷（`coat-vampire.js`） |
+| [LPC Santa](https://opengameart.org/content/lpc-santa)、[GandalfHardcore：Santa hats](https://gandalfhardcore.itch.io/2d-pixel-art-male-and-female-character/devlog/839765/added-santa-hats-)、[Aseprite 聖誕帽 WIP](https://community.aseprite.org/t/wip-santa-hat-based-off-vector-art/19052)（只看到摘要） | 紅軟帽身＋白毛邊＋垂一側的帽尖毛球；帽身要有亮暗面才像布 | 聖誕帽、聖誕裝（`xmas-set.js`） |
+| [Dirndl Outfit](https://opengameart.org/node/140476)、[pixie.haus：圍裙裙裝](https://pixie.haus/pixelart/432216)、[RPG peasant clothes](https://cyangmou.itch.io/rpg-character-template-peasent-clothes) | 白上衣／深背心／寬裙／白圍裙四塊明度對比；圍裙比裙子窄 | 村姑裙（`suit-dirndl.js`） |
+| [Petixel hair](https://ardonie.itch.io/petixel-characters-hair)、[LPC xlong ponytail](https://opengameart.org/comment/107361)、[LPC 髮型評論](https://opengameart.org/comment/105602) | 低馬尾是獨立一款、背面那束拆成一層；背面髮圈要落在後頸 | 低馬尾（`hair-low-tail.js`） |
+| [pixie.haus：armored knight](https://pixie.haus/pixelart/393598/armored-knight-spear-shield-ready-stance)、[Medieval armor](https://opengameart.org/content/medieval-armor-pixel-art)、[Pixel Grimoire 4](https://medium.com/pixel-grimoire/how-to-start-making-pixel-art-4-f57f51dcfa02) | 脛甲、鐵靴一片片用暗線隔開；光滑材質高光小而集中 | 鐵靴、雨靴（`shoes-boots-more.js`） |
+| [MZ 說明：img/faces](https://rpgmakerofficial.com/product/MZ_help-en/01_11_01.html)、[PixelChampions II facepack](https://alexdraws.itch.io/pixelchampionsii-facepack)、[RPG Maker 放大工具](https://thejuster.itch.io/rpgmaker-asset-converter/devlog/881692/upscaling-tool) | 臉圖每格 144×144、4×2；原圖四周留白、整數倍最近鄰放大 | 臉圖（`faceset.js`） |
+| [Pixel Samurai & Ninja](https://booth.pm/en/items/9211184)、[Ronin](https://japassou.itch.io/ronin-pixel-art-character)、[Samurai sprite sheet](https://wololost.itch.io/samurai-sprite-sheet) | 髻只是頭頂兩三格突起，靠剪影；根部一圈對比色綁繩 | 武士髻（`hair-samurai.js`） |
+| [LPC Gentleman](https://opengameart.org/content/lpc-gentleman)、[Gentleman Spy](https://opengameart.org/node/47708)、[管家與女僕](https://dreamypixelart.itch.io/pixel-art-characters-set-01) | 深色外套靠白襯衫前胸撐辨識度；燕尾是唯一突出身體的剪影 | 燕尾服（`suit-tailcoat.js`） |
+| [pixie.haus：tutu](https://pixie.haus/pixelart/713279)、[Dithering for pixel artists](https://pixelparmesan.com/dithering-for-pixel-artists)、[pixie.haus：overalls](https://pixie.haus/pixelart/76092/pink-overalls-blue-shirt-character-idle) | tutu 從腰往外平張；棋盤格只用一小塊當半透明；吊帶正面平行、背面 X | 紗裙、吊帶短褲（`bottom-more.js`） |
+| [LPC Pirates](https://opengameart.org/node/130086)、[Classic Pirate Captain](https://opengameart.org/content/animated-pirate-captain)、[Elthen pirates](https://elthen.itch.io/2d-pixel-art-pirate-sprites) | 前襟敞開、下襬分開；船長只留長下襬、金釦、腰間大扣三個記號 | 船長大衣（`coat-captain.js`） |
+| [Cozy Beanies](https://padespanaki.itch.io/cozy-beanies)、[pixie.haus：straw boater](https://pixie.haus/pixelart/195101/straw-boater-hat-floral-ribbon-design)、[sunflower hat](https://pixie.haus/pixelart/195098/sunflower-hat-blue-ribbon-nostalgic-asset) | 毛帽＝圓頂＋反折帽口＋毛球；草帽交錯暗點當編織、一圈緞帶 | 毛帽、草帽（`acc-hats-more.js`） |
+| [Samurai sprites 48×48](https://opengameart.org/content/samurai-sprites)、[pixie.haus：紅白和服](https://pixie.haus/pixelart/616360/horned-mask-warrior-red-white-design)、[LPC kimono](https://opengameart.org/comment/105514) | 和服類靠比身體寬的方袖輪廓；深底配白紋最醒目；背面只放一個家紋 | 羽織重畫（`coat-haori.js`） |
+| [pixie.haus：bull king](https://pixie.haus/pixelart/340119/majestic-bull-king-royal-armor-pose)、[skeletal king](https://pixie.haus/pixelart/614265/skeletal-king-regal-attire-royal-portrait)、[Human king](https://sanctumpixel.itch.io/human-king-top-down-pixel-art-character-assets) | 貂皮只要白底＋稀疏黑點；毛邊沿領口、前襟、下襬一圈；A 字輪廓 | 毛領大衣（`coat-fur.js`） |
+| [LPC barbarian](https://opengameart.org/content/lpc-barbarian-sprite-base)、[pixie.haus：leather & fur](https://pixie.haus/pixelart/706484/medieval-adventurer-leather-fur-gear)、[Shield maiden](https://opengameart.org/content/animated-shield-maiden-sprite-busts) | 手臂整條露出、靠肩上毛皮和腰帶辨認；毛皮比皮革淺很多 | 毛皮背心（`top-barbarian.js`） |
+| [LPC tabi/靴子](https://opengameart.org/node/161665)、[LPC expanded socks & shoes](https://opengameart.org/content/lpc-expanded-socks-shoes)、[Boot sprite](https://siviovi.itch.io/boot-sprie-2d-pixel-art) | 分趾鞋只靠鞋頭一格暗縫；涼鞋重點是露出多少皮膚；扣子隔一格排 | 分趾鞋、涼拖鞋（`shoes-tabi.js`） |
+| [SLYNYRD Pixelblog 29](https://www.slynyrd.com/blog/2020/7/28/pixelblog-29-anime-faces-and-hair)、[Painter 動畫頭髮](https://www.painterartist.com/en/tips/draw-anime/hair/)、[pixie.haus：RPG 主角](https://pixie.haus/pixelart/391141/stylized-male-character-neutral-stance-sprite) | 頭髮簡化成大塊；刺頭是少數幾根粗而分明的尖刺 | 主角刺頭（`hair-hero.js`） |
+| [pixie.haus：monocle](https://pixie.haus/pixelart/1095399/punk-bear-mohawk-monocle-logo)、[15 minute character sprite](https://opengameart.org/content/15-minute-character-sprite)、[TV Tropes：Pointless Band-Aid](https://tvtropes.org/pmwiki/pmwiki.php/Main/PointlessBandAid) | 單片眼鏡比眼睛大一圈＋反光＋鏈子；OK 繃斜在一側臉頰；疤痕加縫線 | 單片眼鏡、OK繃、臉頰傷疤（`acc-face-more.js`） |
+| [pixie.haus：光頭武僧](https://pixie.haus/pixelart/597570/muscular-fighter-ready-stance-sprite)、[Robina](https://opengameart.org/content/robina-character-sprite)、[Envato：afro](https://design.tutsplus.com/tutorials/how-to-draw-natural-afro-textured-hair--cms-31661) | 光頭只點一小塊高光；afro 不是完美的圓，輪廓一顆顆小捲 | 光頭、爆炸頭（`hair-bald-afro.js`） |
+| [LPC lizard headgear](https://opengameart.org/content/lpc-lizard-headgear)、[LPC expanded hats/helmets](https://opengameart.org/content/lpc-expanded-hats-facial-helmets)、[itch.io unicorns](https://itch.io/game-assets/newest/tag-pixel-art/tag-unicorns) | 角一節一節的暗紋；往後彎的角正面只看到往外上勾的一段；獨角亮暗斜紋 | 龍角、獨角（`acc-horns.js`） |
+| [Magic girl（CatOnKeyboard）](https://opengameart.org/comment/65054)、[pixie.haus：magical girl](https://pixie.haus/pixelart/547114/magical-girl-sailor-moon-celestial-sprite)、[Magical girl sprite](https://mugenencount.itch.io/magical-girl-sprite-fantasy-battle-background-asset) | 蓬裙兩三層色塊＋亮色下緣；胸前大蝴蝶結＋寶石；泡泡袖 | 魔法少女服（`suit-magical.js`） |
+| [icons8：graduation cap](https://icons8.com/icons/set/graduation-cap)、[Officer character](https://opengameart.org/content/officer-character)、[Elthen cop](https://elthen.itch.io/2d-pixel-art-cop-sprites) | 學士帽頂板扁菱形、流蘇金色；警帽是扁圓帽頂＋深帽帶＋最深帽簷＋徽章 | 學士帽、警帽（`acc-caps.js`） |
+| [pixivision 簪特輯](https://www.pixivision.net/en/a/11362)、[pixie.haus：kitsune 正背面](https://pixie.haus/pixelart/432328/kitsune-white-fox-ears-and-tail-design)、[LPC 圖層討論](https://itch.io/post/13319232) | 簪＝小花＋金垂飾；背後的大蝴蝶結正面只露翅膀邊；飾品在正面要放到頭後面 | 髮簪、大蝴蝶結（後）、星星髮夾（`acc-hairpins.js`） |
+| [LPC helmets](https://opengameart.org/content/lpc-helmets)、[RPG miniatures：viking](https://opengameart.org/content/rpg-miniatures-the-viking)、[pixie.haus：dwarf horned helmet](https://pixie.haus/pixelart/611646/stout-dwarf-warrior-horned-helmet-ready) | 圓頂＋兩支白角的剪影；金色加固條與鉚釘；護鼻不擋眼 | 角盔（`acc-viking.js`） |
+| [Basketball kit](https://en.wikipedia.org/wiki/Template:Basketball_kit)、[Basketball hoops](https://n3cloud.itch.io/basketball-hoops-in-pixel)、[高領毛衣 outfit](https://brahp69.itch.io/tall-female-character-sprite/devlog/760610/new-outfit) | 球衣靠大號碼與滾邊；高領是脖子上獨立描邊的筒 | 球衣、高領毛衣（`top-sports.js`） |
+| [LPC wings](https://opengameart.org/content/lpc-wings-new-animations)、[LPC fairy wings](https://opengameart.org/content/lpc-fairy-wings)、[LPC furry ears & tails](https://opengameart.org/content/lpc-furry-ears-tails-for-rpg-sprites)、[MZ Heroine Character Generator 5](https://rpgmakerweb.com/blog/new-releases-heroine-character-generator-5-for-mz-sf-beats-music-pack) | 翅膀獨立一層、正面在身體後面；半透明用棋盤格；尾巴分開一層、走路擺動；惡魔尾巴尖端箭頭 | 背後部位（`wings-tails.js`、`wingView()`） |
+| [pixie.haus：kigurumi](https://origin.pixie.haus/pixelart/621124/fantasy-girl-kigurumi-holding-orb-forest-background)、[熊帽兜](https://www.krea.ai/feed/hand-drawn-pixel-art-of-an-animal-in-a-white-hooded-bear-39f1291c-5f33-579e-8def-ab2ece515b5a)、[pixie.haus：棕熊](https://pixie.haus/pixelart/1269961) | 整件同一色、靠寬鬆輪廓與帽兜耳朵；淺色只放肚子、耳朵內側 | 動物睡衣、動物帽兜（`suit-kigurumi.js`） |
+| [FF White Mage](https://finalfantasy.fandom.com/wiki/White_Mage_(Final_Fantasy))、[DQ III 職業表](https://dragon-quest.org/wiki/Class_system_(Dragon_Quest_III))、[RPG Maker Actor](https://rpgmaker.fandom.com/wiki/Actor)、[60-30-10 配色](https://divoom.com/blogs/setup-ideas/pixel-art-palette-how-many-colors) | 職業靠主色＋頭上配件分辨；一個主色＋一個對比色；飽和色只當小面積點綴 | 預設角色的組合與配色（`presets.js`） |
+| [pixie.haus：Elegant Kitsune](https://pixie.haus/pixelart/432328/kitsune-white-fox-ears-and-tail-design)、[LPC furry ears](https://opengameart.org/content/lpc-furry-ears-tails-for-rpg-sprites)、[pixie.haus：wolf ears](https://pixie.haus/pixelart/276793/grey-wolf-ears-portrait-game-asset) | 狐耳大而尖、內側白、耳尖暗；狼耳底寬頭鈍、內側白毛鋸齒 | 狐耳、狼耳（`acc-beast-ears.js`） |
+| [SLYNYRD Pixelblog 29](https://www.slynyrd.com/blog/2020/7/28/pixelblog-29-anime-faces-and-hair)、[LPC expanded hair](https://opengameart.org/content/lpc-expanded-hair)、[Fields of Mistria：Curtain Bangs](https://fieldsofmistria.wiki.gg/wiki/Short_Curtain_Bangs) | 兩片瀏海各是一整束、中間留縫；中間短兩側長 | 八字瀏海（`hair-curtain.js`） |
+| [LPC hair](https://opengameart.org/content/lpc-hair)、[kawaiihannah：shading](https://kawaiihannah.pages.dev/pixelart/tutorials/shading-lighting)、[Pixel Grimoire 7](https://medium.com/pixel-grimoire/how-to-start-making-pixel-art-7-e504bfa4ddf2) | 捲髮當成團塊、每團一個亮點一條暗線；亮暗交界用硬邊 | 螺旋雙馬尾（`hair-drills.js`） |
+| [LPC roman armor](https://opengameart.org/content/lpc-roman-armor)、[SLYNYRD Pixelblog 57](https://www.slynyrd.com/blog/2025/7/28/pixelblog-57-knights-monsters-amp-castles)、[騎士鎧甲評語](https://pixeljoint.com/Forum/forum_posts.asp?TID=27307) | 裙甲是一條條垂直的片、片間深色線；金屬靠成塊亮暗、對比要夠 | 鎧甲裙（`bottom-tassets.js`） |
+| [LPC Pirates](https://opengameart.org/node/130086)、[pixie.haus：tricorne](https://pixie.haus/pixelart/392053/stout-pirate-captain-tricorne-hat-ready-stance)、[sailors pirates](https://opengameart.org/content/sailors-pirates) | 帽簷比頭寬、兩角上翹、正面尖角往下；金邊＋白骷髏；側面船形 | 海盜帽（`acc-tricorn.js`） |
+| [LPC expanded xlong hair](https://opengameart.org/content/lpc-expanded-xlong-hair)、[LPC hair](https://opengameart.org/content/lpc-hair)、[LPC 圖層討論](https://itch.io/post/13319232) | 髮髻是頭頂另一顆圓、拆成獨立一層；髮髻要疊在其他頭髮上面 | 包包頭、正面的後髮 `over`（`hair-top-bun.js`） |
+| [LPC hair（half-up）](https://opengameart.org/content/lpc-hair)、[RuneScape half up](https://runescape.wiki/w/File:Half_up,_half_down_(female_hairstyle)_sprite.png)、[Converting MV sprites to MZ](https://rpgmakerweb.com/blog/converting-mv-sprites-to-mz) | 下半部就是長髮，只在後腦多一層收起來的那束；兩層用描邊分開 | 公主頭（`hair-half-up.js`） |
+| [Nun NPC](https://momji.itch.io/2d-pixel-art-nun-npc)、[Stendhal nun](https://opengameart.org/node/88006)、[Twelve 16×18 sprites](https://opengameart.org/content/twelve-16x18-rpg-character-sprites-including-npcs-and-elementals)（都只看到摘要） | 深色長袍只靠白色臉框、額頭帶、圍兜分辨；十字架一兩格亮色 | 修女服、修女頭巾（`suit-nun.js`） |
+| [SLYNYRD Pixelblog 29](https://slynyrd.com/blog/2020/7/28/pixelblog-29-anime-faces-and-hair)、[LPC expanded hair](https://opengameart.org/content/lpc-expanded-hair)、[MV paper doll book](https://happyfox123.itch.io/rpg-maker-mv-characters-paper-doll-book) | 瀏海簡化成三束尖＋兩個缺口；尖端不碰眼睛那幾列 | M 字瀏海（`hair-m-bangs.js`） |
+| [Kung fu platformer character](https://retropixie.itch.io/kung-fu-platformer-character)、[Fighters pack](https://marketplace.unity.com/packages/2d/characters/pixel-art-characters-fighters-pack-169842)、[Gi outfit](https://opengameart.org/content/gi-outfit-cabbit-style)（只看到摘要） | 白反折袖口＋寬腰帶＋燈籠褲三個色塊；盤扣橫跨中線 | 功夫裝（`suit-kungfu.js`） |
+| [pixie.haus：Serene Miko](https://pixie.haus/pixelart/407597)、[TV Tropes：Miko](https://tvtropes.org/pmwiki/pmwiki.php/Main/Miko)、[袴的做法](https://dr-cos.info/fp-hakamaskirt.html) | 白小袖＋紅袴、紅色集中在腰與下身；袴前褶多、前帶打結、後有腰板 | 巫女服（`suit-miko.js`） |
+| [Waraji](https://Www.wikipedia.org/wiki/Waraji)、[Zori](https://en.wikipedia.com/wiki/Zori)、[pixie.haus：和服走路](https://pixie.haus/pixelart/480812/anime-girl-walking-cycle-sprite-sheet) | 草鞋扁平草底加綁到腳踝的繩；鼻緒成 V；小尺寸只留鞋底與鼻緒 | 木屐、草鞋（`shoes-japanese.js`） |
+| [條紋過膝襪實物](https://sockdreams.com/shadow-stripes-thigh-high.html)、[GandalfHardcore：Garter](https://gandalfhardcore.itch.io/pixel-art-female-character128px/devlog/794734/female-pixel-art-character-update)、[Kandi Runner](https://design.tutsplus.com/tutorials/kandi-runner-create-a-pixel-art-sprite-from-scratch--cms-21705) | 條紋寬度一致、襪色＋白交錯；吊帶是獨立細線；腿兩格寬、細節整列處理 | 條紋過膝襪、吊帶襪（`socks-more.js`） |
+| [Animated Rogue](https://opengameart.org/content/animated-rogue)、[Bandits](https://charon1979.itch.io/bandits)、[MV Thief Sprites](https://robertpinero.itch.io/mv-thief-sprites) | 貼身深色皮衣、露前臂；單邊護肩；斜背帶掛小東西、護腕 | 盜賊皮甲（`top-rogue.js`） |
+| [Kitsune mask](https://opengameart.org/content/kitsune-mask-for-revolution)、[pixie.haus：kitsune maiden](https://pixie.haus/pixelart/494662/young-kitsune-maiden-temple-sakura)、[pixivision 狐面](https://www.pixivision.net/ms/a/7020) | 尖耳＋紅眼線＋鼻尖；戴在頭頂側邊、不蓋臉；綁繩繞後腦 | 狐狸面具（`acc-fox-mask.js`） |
+| [pixie.haus：scientist](https://pixie.haus/pixelart/288071/scientist-in-lab-coat-pockets-black-background)、[Elthen scientist](https://elthen.itch.io/2d-pixel-art-scientist-sprites)、[Doctor 48×48](https://tampg.itch.io/doctor) | 白袍敞開看得到裡面；白色靠淺灰陰影分出袖子；胸前插筆的小色點最好認 | 白大褂（`coat-lab.js`） |
+| [LPC expanded xlong hair](https://opengameart.org/content/lpc-expanded-xlong-hair)、[LPC curly hair](https://opengameart.org/node/18942)、[girl pixel art](https://easydrawingguides.com/how-to-draw-a-girl-pixel-art/) | 捲髮靠一團一團的外輪廓；凸出段上緣亮、凹進段下緣暗 | 大波浪（`hair-wavy.js`） |
+| [8-direction ninja pack](https://tiki-ted.itch.io/8-direction-pixel-art-ninja-character-pack)、[8bitheroes shinobi](https://sagak-art-pururu.itch.io/8bitheroes-shinobi)、[Stealth assassin](https://pompack.itch.io/stealth-assassin-sprite) | 深色一身＋露眼的一條縫；腰帶唯一亮色；面罩做成可拆的變體 | 忍者裝、忍者面罩（`suit-ninja.js`） |
+| [Mary Janes](https://www.wikiwand.com/en/articles/Mary_Janes)、[64 pixel female creator](https://pixelspriteshop.itch.io/64-pixel-female-character-creator)、[pixie.haus：boot side view](https://pixie.haus/pixelart/78324/brown-leather-boot-side-view-8bit) | 扣帶暗一階＋金扣；高跟鞋只在側面、斜向墊高腳跟 | 瑪莉珍鞋、高跟鞋（`shoes-girls.js`） |
+| [VisuStella Icon Balloons](https://www.yanfly.moe/wiki/Icon_Balloons_VisuStella_MZ)、[Emotion icons](https://paperpluto.itch.io/emotion-icons)、[LPC expanded expressions](https://opengameart.org/content/lpc-expanded-expressions) | RPG 最常用愛心、汗、怒、暈；8×8 愛心兩凸一尖；表情只改眼眉那幾格 | 暈眩、愛心眼、叉叉眼、緊閉眼（`face-more.js`） |
+| [Pixel flower icons](https://opengameart.org/content/pixel-flower-icons)、[戴花冠的頭像](https://opengameart.org/comment/69468)、[Stardew：Bridal Veil](https://stardewvalleywiki.com/Bridal_Veil)、[新娘行走圖](https://opengameart.org/node/83523) | 十字小花高低錯開、夾葉子；頭紗白色外緣＋隔格留空當半透明 | 花冠、頭紗（`acc-flower.js`） |
+| [Outfit cardigan](https://www.summerengine.com/asset-store/outfit-cardigan-e2400613)、[Pixel tweed pullover](https://www.ravelry.com/patterns/library/pixel-tweed-pullover)、[SkiFree Yeti sweater](https://www.instructables.com/SkiFree-Yeti-Knit-Sweater) | 開衫前襟分開、一排小釦；袖口下襬羅紋另一色、一亮一暗直條 | 開襟毛衣（`coat-cardigan.js`） |
+| [SLYNYRD Pixelblog 55](https://www.slynyrd.com/blog/2025/3/24/pixelblog-55-top-down-character-animation)、[GameDev Academy player sprite](https://gamedevacademy.org/player-pixelart-tutorial/)、[Top-down character base](https://ertylerex.itch.io/top-down-character-base) | 各方向長度一致；披風在肩上只交代兩格、主體在身後；披風超出素體輪廓 | 勇者披風（`coat-cape.js`） |
 
 ## 一路上的決定與原因
 
@@ -390,23 +505,51 @@ node tools/render.mjs out.png spec.json       依 spec 輸出總覽圖
 
 ## 已知問題與沒驗證的地方
 
-- 下載按鈕：2026-12-07、2026-12-08（兩次）在瀏覽器裡攔截 `a.click` 確認過六個下載檔的檔名和尺寸（兩頭身時也正確），沒有實際存檔，也沒有放進 RPG Maker 測過。
-- 2026-12-08 發現 `feat/diagonal-views` 合併後，主程式繪圖段新增的 `pick` 和介面段的 `pick` 同名，瀏覽器整段程式不執行、頁面一片空白；出圖工具只跑介面標記前的程式，所以沒抓到。繪圖段那個改名為 `pickPri`，並讓 `--check` 編譯整頁。
-- 2026-12-08 第二批是五個子任務並行改的（走路、面向右、頭髮配件、衣服體型、兩頭身），各自驗證過自己的部分（站姿逐像素不變、三頭身逐像素不變等），合併後主對話看過混搭總覽圖並在瀏覽器確認頁面正常；每種部件配每種走路格、每種下身配寬肩的走路沒有逐一看。
-- 收腰的明暗（2026-12-08 加了一欄亮面）仍然偏淡；兩頭半軀幹被抽列後腰只剩一兩列。2026-12-09 決定不再加強：Q 版教學建議不要明顯的腰身（會變成大頭娃娃），而且兩頭半的手臂貼著軀幹、預設長髮蓋住腰，往內縮輪廓也看不出來。深色牛仔褲的左後，近側腿緣的亮面偏亮偏寬。
-- 兩頭半的腿很短（站姿約 3–4 列腿加鞋），走路抬腳時鞋子和另一隻腳分得比較開；兩頭半只抽看過十幾套搭配。部件清單的縮圖共用目前角色的抽列（`build()` 的 `thumbTwo`、`state.two`）；縮圖裡的衣服長度可能跟實際穿上差一兩列。
-- 魔女帽在三頭身受畫布上緣（y=-2）限制，仍是彎鉤帽尖的矮版；兩頭半、兩頭身改用加高的版本（見「兩頭半」）。
-- 2026-12-09：正面的工作靴鞋帶在腿併攏、兩頭半時變成兩格寬的白槓，原因是 `plump()` 把接縫那欄複製一份。現在複製到細節字元（`DETAIL`：W、G、R、r、w）時，多出來那格改用旁邊一格的底色（往內，是描邊就往外），鞋帶回到細的斜鋸齒；金扣、紅領結剛好在接縫欄時也不會被拉寬。
-- 工作靴（2026-12-08 修，見下）：左前、右前遠側那隻的鞋帶轉完是一條直的白點，近側那隻才是鋸齒；背面看不到鞋帶，只畫了腳跟拉環。
-- 面向右時，沒有 r 版的手畫頭髮（瀏海、後髮的側面、左前、左後）由 `autoRelight()` 把頭頂（y5 以上、左後 y7 以上）的亮面換到頭的另一邊，翻轉後高光留在左上（2026-12-08）；左右對稱的頭髮也會經過 `mirrorPart(part, key)` 變成鏡像版才套得到。頭頂以下的直條亮面照原圖。四種偏男髮型有手畫的 r 版（`hair-more.js`）。皇冠沒有畫明暗，不需要 r 版。
-- 鮑伯頭配皇冠時，皇冠底座兩端和圓頭頂之間有一點空隙（看過，不明顯，沒改）。蓬蓬捲配耳機的側面、斜向頭箍比頭頂高一格已修（頭箍照它那幾欄的頭髮高度往下移）。
-- 2026-12-08 第三批修掉的：「想睡」半閉和全閉一樣（`REDRAW["face|想睡"]` 帶 `blinkLow`，`blinkFace()` 讓全閉的線落在最下面那列）；工作靴鞋帶看不到（正面改白色鋸齒、兩隻左右對稱，側面手畫前緣兩個白點，背面手畫腳跟）；狼尾左前後頸像小馬尾（改成接著後腦往脖子收的三撮髮尾）；蓬蓬捲配耳機頭箍凸到第 0 欄（`ACC_FIT["耳機"]` 的頭箍不超出耳罩外緣）；兩側推短配長髮背面的暗帶（背面髮尾改到 y11、左後 y12，推短那層整個在放下後髮的 `over` 範圍裡）；遮單眼面向右側面的臉頰（髮束斜蓋眼睛、停在 y14，不壓到嘴）與面向左側面的瀏海改短一列；魔女帽補 `rside`、`rdiag`、`rbdiag`（輪廓不變、明暗左右對調）。
-- 2026-12-08 第四批：四種偏男髮型的側面、左前、左後重畫並補 r 版（見「外掛檔案」的 `hair-more.js`）。三頭身、兩頭半的八方向、走路兩步、配長髮與及肩、配貓耳、皇冠、耳機、棒球帽、魔女帽都看過；亂翹兩側翹的那撮在戴棒球帽時會從帽簷下露出來（當成翹髮，沒改）。
-- 2026-12-08 第三輪（`fantasy.js`）：（配件只有一格、精靈耳沒有描邊這兩點已由「配件 2」與 `K` 解決。）兜帽與頭盔在兩頭身佔身體很大一塊；長髮、雙馬尾會從兜帽兩側與披肩下面露出來（當成頭髮從帽子裡垂下來，沒有藏）。（髮尖露出來已由 `maskHair()` 解決；神官帽側面已改成單一尖頂。）神官帽三頭身只有六列高；刺刺短髮配神官帽時髮尖會從帽子兩側露出來（神官帽不罩住整個頭，當成正常）。看過三頭身、兩頭半、兩頭身，八方向、站姿與走路兩步，鮑伯頭＋長髮、平頭、刺刺短髮、姬髮式＋雙馬尾、蓬蓬捲＋超長髮，深色與淺色配件；寬肩沒有逐一看；瀏覽器裡已開過，`window.__bad` 為空、主控台沒有錯誤。
+標「**要改主程式**」的，靠外掛檔案解決不了，要動 `index.html`。
+
+### 整體
+
+- 下載按鈕：2026-12-07、2026-12-08（兩次）在瀏覽器裡攔截 `a.click` 確認過行走圖等六個下載檔的檔名和尺寸（兩頭身時也正確），沒有實際存檔，也沒有放進 RPG Maker 測過。臉圖（`character_face.png`）沒有放進 RPG Maker 的「顯示文字」試過。
+- 2026-12-09 第五輪是六十幾個分支並行加的，每個分支只驗證自己的部件（`--check`、出圖看三種頭身的八方向與走路）。合併後只確認 `node tools/render.mjs --check` 為 OK；新部件彼此混搭（例如新帽子配新髮型、新外套配新全套、寬肩配新衣服、背後部位配長外套）沒有逐一看，瀏覽器裡整頁也還沒有在合併後重新開過確認 `window.__bad` 與主控台。
+- 2026-12-08 第二批（走路、面向右、頭髮配件、衣服體型、兩頭身）也是並行改的；每種部件配每種走路格、每種下身配寬肩的走路沒有逐一看。
 - 性別標籤是 Claude 照常見印象分的，使用者還沒有逐項確認。
+- 很多新部件要使用者自己選對顏色才像（預設色卡不會跟著部件換）：白大褂要把外套色選白（預設深藍）；騎士頭盔、角盔、輕甲、鐵靴、鎧甲裙選灰或銀才像金屬；吸血鬼斗篷、魔法學院袍、燕尾服選黑；太空衣、護士帽、廚師服、廚師帽、巫女服選白；斗笠、草帽選淺黃；動物帽兜要自己配成跟睡衣同色；城鎮衛兵的鎖子甲要把配色選灰。**要改主程式**才能做「部件帶建議顏色、選部件時自動換色卡」。
+- 預設角色（`presets.js`）都沒有用「背後」部位（例如狐娘沒有狐尾）；檔頭註解還寫「14 個部位」，現在是 15 個。套用時沒寫的部位回到 `DEFAULT`，背後是「無」，不會穿幫。
+
+### 比例、方向的規則（都要改主程式）
+
+- **兩頭半撐寬不搬配件**：`plump()` 只撐 `BODYK` 的圖層，畫在 y19 以下、蓋在身體上的配件旁邊那欄身體被搬走時會留洞或錯開。長白鬍子的解法是在兩頭半、兩頭身換成短版（垂到 y20），而且是借 `TALL` 的第一列當「現在不是三頭身」的記號、由 `ACC_FIT` 換圖（`acc-beards.js`）——主程式沒有把頭身比傳給配件，這是繞路；項鍊、頸圈只畫到 y21 也是為了這個。之後要讓配件知道頭身比，或讓 `plump()` 一起搬 y19 以下的配件。
+- **側面的手（`SIDE_HAND`）蓋在所有衣服上面**：太空衣的手套、魔法少女服的白手套、忍者裝的手甲、動物睡衣蓋住手的袖子，在側面都被膚色的手掌蓋掉（只有正面、背面、斜向看得到）。要讓全套或外套帶「側面不畫手」或自己的手。
+- **上衣只能畫到 y26**：下身從 y27 接、沒穿下身時補 `TOP_HEM`，所以輕甲的布裙擺、球衣、毛皮背心的下襬只有一列；要更長只能做成全套或外套。
+- **`maskHair()` 不擦 y12 以下的後髮**：長髮、雙馬尾照樣從兜帽、頭盔、頭巾兩側垂下來（當成從帽子裡垂下來）；但太空頭盔是玻璃罩，罩外垂下的長髮看起來像穿過玻璃；修女頭巾、沙漠頭巾、動物帽兜配長髮時，依這條規則頭髮也會從布的外面垂下來（沒有逐一看）。要讓 `MASK_HAIR` 可以指定「後髮也全擦」。
+- **帶 `x` 的部件跳過走路與體型規則**：吸血鬼斗篷為了不讓擺手在斗篷兩側清出洞，正面、背面、斜向掛 `x:1`，代價是這幾個方向下襬不晃、寬肩不外擴、收腰不加。應該改成部件帶旗標（例如 `noSwing`）而不是靠 `x`。
+- **外套圖層在下身上面**：吸血鬼斗篷其實在身後，但配蓬蓬裙這類比腿寬的下身時，y29 以下兩側會被斗篷蓋住一點。
+- **斜向沒有手畫的新衣服**：大部分新全套、外套只手畫了背面、側面，左前由正面套規則、左後由背面套規則；斜背帶、斜披的袍子（武僧袍）、單邊護肩（盜賊皮甲）在斜向沒有逐一確認方向是否合理。
+- 背後部位：翅膀在兩頭半不撐寬（身體撐寬了，翅膀根部被蓋住的比例會變）；尾巴的斜向是側面、背面平移一格，不是真的斜向；翅膀走路時不擺動。
+- 擺手規則：勇者披風走路時 y29 會空一列（擺手一定會清掉那列）。寬肩配兩頭半時，開襟毛衣、風衣的手掌大多被外擴的下襬蓋住。
+
+### 各部件（外掛檔案就能修）
+
+- 沒有手畫 r 版、靠 `autoRelight()` 的頭髮：高馬尾、披肩長髮、大波浪、主角刺頭、M 字瀏海（只換頭頂幾列的亮面，下面的直條亮面照原圖）。吸血鬼斗篷左右只差明暗，面向右也沿用原圖。
+- 護士帽的十字用 `R`（跟腰帶同色），帽身用配件色，配件色選紅時十字看不到。
+- 木屐走路往前踩的腳多伸一格時，鼻緒會拉長成兩列（跟其他鞋子同一條規則）。草鞋、木屐的腳趾留空露出素體，現有的短襪不包腳掌，穿短襪時腳趾仍是膚色。
+- 條紋過膝襪在兩頭身只剩四列腿，襪口會被抽掉、條紋剩一列一條；兩頭半是挑過排法才讀得出來。
+- 三頭身受畫布上緣 y=-2 限制的帽子（魔女帽、神官帽、禮帽、廚師帽、聖誕帽、獨角）只有矮版，兩頭半、兩頭身才換 `TALL` 的加高版；主角刺頭、爆炸頭、武士髻、包包頭也都頂到 y-2。
+- 耳環被側髮蓋到那格就整隻不畫（`ACC_FIT` 看目前方向的瀏海）；項鍊、頸圈在背面、左後不畫。
+- 城鎮衛兵的鎖子甲用配色的網點，配色不是灰色時看起來像花布。
+- 工作靴：左前、右前遠側那隻的鞋帶轉完是一條直的白點，近側那隻才是鋸齒；背面看不到鞋帶，只畫了腳跟拉環。
+- 鮑伯頭配皇冠時，皇冠底座兩端和圓頭頂之間有一點空隙（看過，不明顯，沒改）。亂翹兩側翹的那撮在戴棒球帽時會從帽簷下露出來（當成翹髮）。
+- 兜帽與頭盔在兩頭身佔身體很大一塊；神官帽三頭身只有六列高；刺刺短髮配神官帽時髮尖會從帽子兩側露出來（神官帽不罩整個頭，沒登記 `MASK_HAIR`）。
+
+### 之前的輪次留下的
+
+- 收腰的明暗（2026-12-08 加了一欄亮面）仍然偏淡；兩頭半軀幹被抽列後腰只剩一兩列。2026-12-09 決定不再加強：Q 版教學建議不要明顯的腰身（會變成大頭娃娃），而且兩頭半的手臂貼著軀幹、預設長髮蓋住腰，往內縮輪廓也看不出來。深色牛仔褲的左後，近側腿緣的亮面偏亮偏寬。
+- 兩頭半的腿很短（站姿約 3–4 列腿加鞋），走路抬腳時鞋子和另一隻腳分得比較開。部件清單的縮圖共用目前角色的抽列（`build()` 的 `thumbTwo`、`state.two`）；縮圖裡的衣服長度可能跟實際穿上差一兩列。
+- 面向右時，沒有 r 版的手畫頭髮（瀏海、後髮的側面、左前、左後）由 `autoRelight()` 把頭頂（y5 以上、左後 y7 以上）的亮面換到頭的另一邊，翻轉後高光留在左上；左右對稱的頭髮也會經過 `mirrorPart(part, key)` 變成鏡像版才套得到。頭頂以下的直條亮面照原圖。`autoRelight()` 不處理 `over`，所以畫在 `over` 的髻、蝴蝶結要自己給 r 版（包包頭、武士髻有）。
 - 新舊部件加起來很多，並沒有把每一種搭配都看過，只抽查了每次修改相關的組合。
 
 ## 還沒做的事
 
-- 上面「已知問題」與各節「限制」列的小缺點。
-- 八方向行走圖沒有放進 RPG Maker 或八方向外掛測過。
+- 上面「已知問題」與各節「限制」列的小缺點；標「要改主程式」的幾項（配件知道頭身比、側面的手可以不畫、部件帶建議顏色、`MASK_HAIR` 擦後髮、不靠 `x` 跳過走路規則）是下一步最值得做的。
+- 第五輪合併後在瀏覽器整頁開一次（`window.__bad`、主控台、搜尋、預設角色、臉圖、背後部位），並抽看新部件互相混搭的總覽圖。
+- 八方向行走圖、臉圖沒有放進 RPG Maker 或八方向外掛測過。
