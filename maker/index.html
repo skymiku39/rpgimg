@@ -2685,6 +2685,29 @@ function plump(img, dir, chub, close, col) {
   }
 }
 
+/* ---------- 帽子遮住頭髮 ----------
+   兜帽、頭盔這類整個罩住頭的配件（window.MASK_HAIR["名稱"]）：剛畫上的配件（meta.z === z）的輪廓外面、配件最下面一列以上的頭髮
+   （瀏海、後髮、頭頂底色）擦掉，呆毛、刺刺短髮的髮尖、蓬蓬捲的兩側就不會從帽緣冒出來（做法同 Starbound 每頂帽子帶的遮罩）。
+   輪廓：每一欄最上面那格以下，且在那一列最左到最右之間。側面、左前（face ≠ 0）臉那一半只擦帽頂以上的，臉的開口裡的瀏海留著。 */
+function maskHair(img, z, face) {
+  const m = img.meta, top = Array(48).fill(99), lo = Array(48).fill(99), hi = Array(48).fill(-1);
+  let y0 = 99, y1 = -1, x0 = 99, x1 = -1;
+  for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) {
+    const x = j % 48, y = (j / 48) | 0;
+    top[x] = Math.min(top[x], y); lo[y] = Math.min(lo[y], x); hi[y] = Math.max(hi[y], x);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+  }
+  if (y1 < 0) return;
+  for (let y = 0; y <= y1; y++) for (let x = 0; x < 48; x++) {
+    const j = y * 48 + x, k = m.key[j];
+    if (!m.ch[j] || (k !== "front" && k !== "back" && k !== "cap") || (k === "back" && y >= OY + 12)) continue;   // 眼睛以下的後髮（從兩側垂下來的長髮、馬尾）留著
+    const faceSide = x >= x0 && x <= x1 && face * (x - (x0 + x1) / 2) > 0;   // 臉那一半：帽緣下面是臉的開口，只擦帽頂以上
+    const out = faceSide ? y < (top[x] < 99 ? top[x] : y0) : (y < top[x] || x < lo[y] || x > hi[y]);
+    if (!out) continue;
+    m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0;
+  }
+}
+
 function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
@@ -2759,8 +2782,11 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
-    else if (key === "acc2") stamp(img, fitAcc(tallAcc(V("acc", it("acc2")), it("acc2"), dir, D.flip, state.heads), V("front", it("front")), dir), "acc2", state.col, null, "acc");
-    else if (key === "acc") stamp(img, fitAcc(tallAcc(V("acc", it("acc")), it("acc"), dir, D.flip, state.heads), V("front", it("front")), dir), "acc", state.col, null, "acc");
+    else if (key === "acc2" || key === "acc") {
+      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir), key, state.col, null, "acc");
+      const src = PARTS[key].items[state.part[key]];
+      if (src && (window.MASK_HAIR || {})[src.name]) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0);
+    }
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
       const hv = it("back").rows && (handOf("back", it("back")) || {})[dir];
