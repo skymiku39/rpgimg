@@ -3058,14 +3058,30 @@ function render(state) {
   }
   return img;
 }
+/* 畫好的 48×48 快取（2026-12-09 效能）：換一個部件時，大圖、方向、眨眼、說話、走路預覽和那個部位自己的縮圖都是同樣的輸入，
+   直接拿上次的結果；走路預覽每 190ms 重畫八格，循環四格以後也都是快取。
+   key 是 render() 會讀到的全部輸入（部件、顏色、頭身、腿縫、方向、走路、眨眼、說話、縮圖共用的抽列），輸出不變。
+   參考：https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas
+   （借鏡：重複出現的圖先畫在畫面外的 canvas，之後只複製；暫存 canvas 剛好跟圖一樣大） */
+const paintCache = new Map(), PAINT_CACHE_MAX = 1500;        // 一張 9KB，上限約 13MB；超過就丟最舊的
+const paintKey = s => JSON.stringify([s.part, s.col, s.heads, !!s.gap, s.dir || 0, s.walk || 0, s.blink || 0, s.talk || 0, s.two ? [[...s.two.del], s.two.bob] : 0]);
+function renderCached(state) {
+  const k = paintKey(state);
+  let img = paintCache.get(k);
+  if (img) { paintCache.delete(k); paintCache.set(k, img); return img; }   // 用到的移到最後面（最近用過）
+  img = render(state);
+  paintCache.set(k, img);
+  if (paintCache.size > PAINT_CACHE_MAX) paintCache.delete(paintCache.keys().next().value);
+  return img;
+}
+let paintTmp = null;                                         // 共用一張暫存 canvas，不要每畫一次就建一張
 function paint(canvas, state, bg) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 48, 48);
   if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, 48, 48); }
-  const tmp = document.createElement("canvas");
-  tmp.width = tmp.height = 48;
-  tmp.getContext("2d").putImageData(render(state), 0, 0);
-  ctx.drawImage(tmp, 0, 0);
+  if (!paintTmp) { paintTmp = document.createElement("canvas"); paintTmp.width = paintTmp.height = 48; }
+  paintTmp.getContext("2d").putImageData(renderCached(state), 0, 0);
+  ctx.drawImage(paintTmp, 0, 0);
 }
 
 /* ---------- 介面 ---------- */
@@ -3167,7 +3183,8 @@ function build() {
         if (!(it.cat === cat || (!it.cat && gi === 0)) || !shown(it, i)) return;
         const b = el("button", "opt" + (state.part[key] === i ? " on" : "")), cv = el("canvas");
         cv.width = cv.height = 48;
-        paint(cv, { part: { ...state.part, [key]: i }, col: state.col, heads: state.heads, gap: state.gap, two: thumbTwo, dir: key === "wing" ? 3 : 0 }, "");   // 背後的縮圖用左後，翅膀和尾巴才看得到
+        const ts = { part: { ...state.part, [key]: i }, col: { ...state.col }, heads: state.heads, gap: state.gap, two: thumbTwo, dir: key === "wing" ? 3 : 0 };   // 顏色先拷一份：晚點才畫時，自訂顏色拖到一半的值不會混進來   背後的縮圖用左後，翅膀和尾巴才看得到
+        thumbJobs.set(cv, () => { thumbJobs.delete(cv); paint(cv, ts, ""); });
         b.append(cv, document.createTextNode(it.name));
         b.onclick = () => { state.part[key] = i; refresh(); };
         box.append(b);
@@ -3177,6 +3194,30 @@ function build() {
     panels.append(outer);
   }
   if (q && !any) panels.append(el("p", "nohit", `沒有符合「${searchBox.value.trim()}」的部件。按 Esc 清空搜尋。`));
+  thumbLazy();
+}
+/* 縮圖延後畫（2026-12-09 效能）：「全部」有將近 300 張縮圖，換一次部件全部重畫約 0.15–0.25 秒。
+   build() 只登記每張要畫什麼（thumbJobs），畫面內（含上下 THUMB_MARGIN）的當場畫完，免得閃一下空白；
+   其他的等捲到附近時由 IntersectionObserver 畫，畫完就不再觀察。
+   參考：https://web.dev/articles/lazy-loading-best-practices （借鏡：留一段 rootMargin 提早開始、callback 只做必要的事、處理完就 unobserve）
+   https://medium.com/draftkings-engineering/lazy-rendering-web-uis-with-intersectionobserver-api-bc69a4b61325 （借鏡：清單只畫看得到的，其餘留空位） */
+const thumbJobs = new Map(), THUMB_MARGIN = 400;
+let thumbIO = null;
+function thumbLazy() {
+  if (thumbIO) thumbIO.disconnect();
+  for (const cv of [...thumbJobs.keys()]) if (!cv.isConnected) thumbJobs.delete(cv);   // 上一輪還沒畫、已經被換掉的
+  if (typeof IntersectionObserver !== "function") { for (const f of [...thumbJobs.values()]) f(); return; }
+  thumbIO = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    thumbIO.unobserve(e.target);
+    const f = thumbJobs.get(e.target);
+    if (f) f();
+  }), { rootMargin: THUMB_MARGIN + "px 0px" });
+  const top = -THUMB_MARGIN, bottom = innerHeight + THUMB_MARGIN;
+  for (const [cv, f] of [...thumbJobs]) {
+    const r = cv.getBoundingClientRect();                     // 版面只排一次，後面都是讀
+    if (r.bottom >= top && r.top <= bottom) f(); else thumbIO.observe(cv);
+  }
 }
 function colorGrid(slots) {
   const grid = el("div", "colors");
