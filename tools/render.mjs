@@ -11,9 +11,9 @@
 //   "bg": "#789f82",            背景色（預設綠色；"" 為透明）
 //   "crop": [8, 0, 32, 48],     每格只取畫布的 x, y, 寬, 高（預設整張 48×48）
 //   "base": { "part": {…}, "col": {…} },   所有格子共用的設定
-//   "cells": [ { "part": { "top": "水手服", "front": 11 }, "col": { "hair": "#a8744a" }, "dir": 2, "walk": 1, "blink": 0 }, … ]
+//   "cells": [ { "part": { "top": "水手服", "front": 11 }, "col": { "hair": "#a8744a" }, "dir": 2, "walk": 1, "blink": 0, "talk": 0 }, … ]
 // }
-// part 的值可以是索引或名稱。cell 或 base 可以加 "heads": 2 輸出兩頭身。dir：0 正面 1 左前 2 左 3 左後 4 背面 5 右後 6 右 7 右前。walk：0 站立，1、2 兩步。
+// part 的值可以是索引或名稱。cell 或 base 可以加 "heads": 2 輸出兩頭身。dir：0 正面 1 左前 2 左 3 左後 4 背面 5 右後 6 右 7 右前。walk：0 站立，1、2 兩步。blink、talk：0–2（眨眼、說話的三格）。
 // 也可以用 "grid" 代替 "cells"：{ "rows": [ {…cell…}, … ], "dirs": [0,2,4], "walks": [0] }，每個 row 展開成 dirs × walks 格。
 import fs from "node:fs";
 import path from "node:path";
@@ -121,7 +121,7 @@ if (args[0] === "--list") {
       const idx = (k, v) => { if (typeof v === "number") return v; const i = PARTS[k].items.findIndex(it => it.name === v); if (i < 0) throw new Error("找不到部件 " + k + "/" + v); return i; };
       const part = { ...state.part }, raw = { ...(__base.part || {}), ...(__cell.part || {}) };
       for (const k of Object.keys(raw)) part[k] = idx(k, raw[k]);
-      return render({ part, col: { ...state.col, ...(__base.col || {}), ...(__cell.col || {}) }, dir: __cell.dir || 0, walk: __cell.walk || 0, blink: __cell.blink || 0, heads: __cell.heads || __base.heads || 3 });
+      return render({ part, col: { ...state.col, ...(__base.col || {}), ...(__cell.col || {}) }, dir: __cell.dir || 0, walk: __cell.walk || 0, blink: __cell.blink || 0, talk: __cell.talk || 0, heads: __cell.heads || __base.heads || 3 });
     })()`);
     const ox = gap + (n % cols) * (cw + gap), oy = gap + Math.floor(n / cols) * (ch + gap);
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {

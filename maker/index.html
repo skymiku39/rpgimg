@@ -81,6 +81,11 @@
       <button id="dlb">下載眨眼 3 格</button>
     </div>
     <div class="row" id="frames"></div>
+    <div class="row">
+      <button id="talkT">說話動畫：開</button>
+      <button id="dlt" title="閉嘴、半開、張開，144×48">下載說話 3 格</button>
+    </div>
+    <div class="row" id="tframes"></div>
     <div class="row dirs" id="dirs"></div>
     <div class="row" id="dirstrip"></div>
     <div class="row">
@@ -1045,6 +1050,19 @@ PARTS.top.items.push(
 );
 PARTS.top.items.unshift({ name:"無" });      // 上衣、下身也能不穿，露出素體，方便換衣服
 PARTS.bottom.items.unshift({ name:"無" });
+/* 嘴巴：跟表情分開的部件（2026-12-08）。表情只畫眼睛、眉毛、腮紅，嘴巴另外選；「跟表情」用該表情原本畫的嘴（見 splitMouth）。
+   嘴巴只能畫在 y15–16，顏色由膚色算（m、M），所以沒有自己的色卡。開合由 talkMouth() 自動做，不用另外畫。 */
+PARTS.mouth = { label:"嘴巴", slot:"eye", items: [
+  { name:"跟表情", auto:true },
+  { name:"無" },
+  { name:"一般",   y:15, rows: ["...........mm..........."] },
+  { name:"開口笑", y:15, rows: ["..........mMMm.........."] },
+  { name:"貓嘴",   y:15, rows: ["..........m..m..........", "...........mm..........."] },
+  { name:"驚訝",   y:15, rows: ["...........MM...........", "...........MM..........."] },
+  { name:"一字嘴", y:15, rows: ["..........mmmm.........."] },
+  { name:"波浪嘴", y:15, rows: ["..........m.m...........", "...........m.m.........."] },
+  { name:"吐舌",   y:15, rows: ["..........mMMm..........", "...........PP..........."] },
+] };
 /* 內衣褲：畫在素體上、所有衣服底下。y19 起每列一格，N 是空列。 */
 const N = "........................";
 const TANK = L(`
@@ -1398,13 +1416,14 @@ PARTS.suit = { label:"全套", slot:"suit", items: [
   { name:"禮服", y:19, rows: rowsOf("top", "細肩帶").slice(0, 7).concat([".....OSO22222222OSO....."], rowsOf("bottom", "禮服長裙")) },
 ]};
 const LOCKED_BY_SUIT = ["top", "coat", "bottom"];
-const SHOW = ["front", "back", "face", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc"];
+const SHOW = ["front", "back", "face", "mouth", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc"];
 
 /* ---------- 分類 ---------- */
 const CATS = {
   front:  { "齊瀏海":["姬髮式","妹妹頭","眉上瀏海"], "分線・斜瀏海":["中分","斜瀏海","遮單眼"],
             "短髮・蓬鬆":["鮑伯頭","刺刺短髮","蓬蓬捲","後梳短髮","呆毛短髮","清爽短髮","側分短髮","平頭"] },
   back:   { "放下":["及肩","長髮","超長髮","外翹"], "綁起來":["雙馬尾","側馬尾","丸子頭","低雙馬尾","麻花辮"] },
+  mouth:  { "嘴巴":["一般","開口笑","貓嘴","驚訝","一字嘴","波浪嘴","吐舌"] },
   face:   { "平常":["一般","大眼","鳳眼","豆豆眼","貓嘴","閉眼"], "英氣":["帥氣","冷酷","粗眉"],
             "情緒":["想睡","開心","單眼眨眼","生氣","驚訝","哭哭","害羞"] },
   top:    { "制服":["水手服","短袖襯衫","立領制服","毛衣背心","襯衫領帶","西裝制服"],
@@ -1438,6 +1457,22 @@ for (const [id, r] of Object.entries(window.REDRAW || {})) {
   if (!it) { console.error("REDRAW 找不到部件：" + id); continue; }
   Object.assign(it, r, { rows: r.rows.map(x => x.trim()) });
 }
+/* 把表情裡的嘴（y15–16 的 m、M）拆出來存在 it.mouth，表情本身只留眼睛、眉毛、腮紅；手畫的方向（parts/*.js 的 VIEWS["face|…"]）一樣拿掉嘴，
+   嘴巴改由「嘴巴」部件照臉的規則轉方向（斜向的位置跟手畫的開心、哭哭一致） */
+(function splitMouth() {
+  const strip = rows => rows.map(r => r.replace(/[mM]/g, "."));
+  for (const it of PARTS.face.items) {
+    if (!it.rows) continue;
+    const rows = it.rows.map((r, i) => it.y + i >= 15 ? r.replace(/[^mM]/g, ".") : ".".repeat(r.length));
+    const keep = rows.map((r, i) => [r, it.y + i]).filter(([r]) => /[mM]/.test(r));
+    if (keep.length) it.mouth = { name: "表情嘴|" + it.name, y: keep[0][1], rows: keep.map(([r]) => r) };
+    it.rows = strip(it.rows);
+  }
+  for (const [id, v] of Object.entries(window.VIEWS || {})) {
+    if (!id.startsWith("face|") || !v) continue;
+    for (const d of Object.keys(v)) if (v[d] && v[d].rows) v[d] = { ...v[d], rows: strip(v[d].rows) };
+  }
+})();
 for (const k of Object.keys(CATS)) for (const [cat, names] of Object.entries(CATS[k]))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.cat = cat; }
 /* 性別只是篩選用的標籤（it.g），不鎖任何部件；沒標的是中性，兩邊都會出現 */
@@ -1453,9 +1488,9 @@ const GENDER = {
 };
 for (const [g, map] of Object.entries(GENDER)) for (const [k, names] of Object.entries(map))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.g = g; else console.error("性別標籤找不到部件：" + k + "/" + n); }
-const GROUPS = { "頭部":["front","back","face"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc"] };
+const GROUPS = { "頭部":["front","back","face","mouth"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc"] };
 /* 每個部位旁邊放它自己的色卡 */
-const PART_COLORS = { front:["hair"], back:["hair"], face:["eye","skin"], top:["top","accent","tie"],
+const PART_COLORS = { front:["hair"], back:["hair"], face:["eye","skin"], mouth:["skin"], top:["top","accent","tie"],
                       coat:["coat","accent","tie"], suit:["suit","accent","tie"],
                       bottom:["bottom","accent","tie"], socks:["socks","accent"], shoes:["shoes"], acc:["acc"],
                       under:["under","accent"], body:["skin"] };
@@ -1678,6 +1713,30 @@ function blinkFace(part, lvl, eyes = FRONT_EYES) {
   blinkCache.set(k, out);
   return out;
 }
+/* 說話：由嘴巴自動做出半開（1）和張開（2）兩格，0 是原本選的嘴。
+   窄的嘴（兩格以內）：半開是 y15 兩格 M；張開再往下多一列。寬的嘴：半開是 y15 兩端 m、中間 M；張開再往下多一列中間的 M。 */
+const talkCache = new Map();
+function talkMouth(m, lvl) {
+  if (!lvl || !m || !m.rows) return m;
+  const k = m.name + "|" + lvl;
+  if (talkCache.has(k)) return talkCache.get(k);
+  let a = 24, b = -1;
+  for (const r of m.rows) for (let c = 0; c < r.length; c++) if (r[c] !== ".") { a = Math.min(a, c); b = Math.max(b, c); }
+  let out = m;
+  if (b >= 0) {
+    const r1 = Array(24).fill("."), r2 = Array(24).fill(".");
+    if (b - a + 1 <= 2) { r1[11] = r1[12] = "M"; r2[11] = r2[12] = "M"; }
+    else { r1[a] = r1[b] = "m"; for (let c = a + 1; c < b; c++) r1[c] = r2[c] = "M"; }
+    out = { name: m.name + "|說話" + lvl, y: 15, rows: lvl === 1 ? [r1.join("")] : [r1.join(""), r2.join("")] };
+  }
+  talkCache.set(k, out);
+  return out;
+}
+/* 這個表情配這個嘴巴部件要畫的嘴（正面座標）：「跟表情」用表情原本的嘴，「無」不畫 */
+function mouthOf(face, mouth) {
+  if (!mouth || mouth.auto) return face && face.mouth || null;
+  return mouth.rows ? mouth : null;
+}
 const TOP_HEM = { name:"hem", y:27, rows: ["........22222222........", "........33333333........"] };
 
 /* ---------- 方向 ----------
@@ -1710,7 +1769,7 @@ function fillSpan(row, ch, min = -1) {                                          
 function faceSide(row) {                                                          // 側臉：留靠前的那隻眼，嘴靠到臉的前緣
   const o = Array(24).fill(".");
   for (let c = 5; c <= 9; c++) if (row[c] !== "." && !"mM".includes(row[c])) o[c + 1] = row[c];
-  const m = row.slice(8, 16).match(/[mM]/);
+  const m = row.slice(8, 16).match(/M/) || row.slice(8, 16).match(/m/);              // 張開的嘴（有 M）側面也是張開的
   if (m) o[6] = o[7] = m[0];
   return o.join("");
 }
@@ -2506,8 +2565,14 @@ function compose(state) {
     }
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
       stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 9 || x > 16) : dg ? (x < 7 || x > 14) : (x < 7 || x > 16)), "bottom");
-    else if (key === "face") stamp(img, dg ? blinkFace(V("face", it("face")), state.blink || 0, DIAG_EYES)   // 斜向先轉再眨眼
-      : V("face", blinkFace(it("face"), state.blink || 0)), "eye", state.col, null, "face");
+    else if (key === "face") {
+      stamp(img, dg ? blinkFace(V("face", it("face")), state.blink || 0, DIAG_EYES)   // 斜向先轉再眨眼
+        : V("face", blinkFace(it("face"), state.blink || 0)), "eye", state.col, null, "face");
+      // 嘴巴：跟表情分開的部件，照臉的規則轉方向（背面不畫）
+      let mo = talkMouth(mouthOf(PARTS.face.items[state.part.face], PARTS.mouth.items[state.part.mouth || 0]), state.talk || 0);
+      if (mo && D.flip) mo = mirrorPart(mo);
+      if (mo) stamp(img, V("face", mo), "eye", state.col, null, "face");
+    }
     else if (key === "shoes" && walk && !suited) {           // 抬起來的鞋子不可以畫到長裙上面
       const b = viewPart("bottom", it("bottom"), dg ? "front" : dir);              // 斜向的兩腿靠攏，用正面判斷哪幾列是裙襬
       let hem = 0;
@@ -2544,10 +2609,10 @@ const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方�
 const twoCache = new Map();
 function twoHeadRows(state) {
   /* 瀏海、表情、配件最低只到 y19，碰不到會抽的列：換成固定的值再算，縮圖換這三區時可以共用快取 */
-  const base = { ...state, part: { ...state.part, front: 0, face: 0, acc: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000" } };
+  const base = { ...state, part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000" } };
   const ck = JSON.stringify([base.part, base.col]);
   if (twoCache.has(ck)) return twoCache.get(ck);
-  const ds = TWO_VIEWS.map(dir => new Uint32Array(compose({ ...base, dir, walk: 0, blink: 0, heads: 3 }).data.buffer));
+  const ds = TWO_VIEWS.map(dir => new Uint32Array(compose({ ...base, dir, walk: 0, blink: 0, talk: 0, heads: 3 }).data.buffer));
   const del = new Set(), memo = new Map();
   const diff = (v, a, b) => {                                // 不一樣的格子越多、顏色差越大，越不該抽（金鈕釦、領結這種小細節才留得住）
     const k = (v * 48 + a) * 48 + b;
@@ -2620,7 +2685,7 @@ function paint(canvas, state, bg) {
 
 /* ---------- 介面 ---------- */
 const state = {
-  part: { front:0, back:2, face:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0 },
+  part: { front:0, back:2, face:0, mouth:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0 },
   col: { under:"#fafafc", suit:"#3c4a7c", coat:"#3c4a7c", hair:"#3c3446", skin:"#ffe6d4", eye:"#3a6fd8", top:"#fafafc", accent:"#3c4a7c", tie:"#d63442",
          bottom:"#34406e", socks:"#3c3a48", shoes:"#603834", acc:"#d63442" },
   bg: "#789f82",
@@ -2709,7 +2774,7 @@ function colorGrid(slots) {
   }
   return grid;
 }
-function refresh() { paint($("big"), state, state.bg); build(); frames(); dirs(); walkStrip(); headsBar(); save(); }
+function refresh() { paint($("big"), state, state.bg); build(); frames(); tframes(); dirs(); walkStrip(); headsBar(); save(); }
 
 /* ---------- 存檔 ----------
    部件用名稱存（不是索引），之後新增部件、順序變了也不會錯位；找不到的名稱用預設。
@@ -2779,7 +2844,7 @@ function walkStrip() {
     w.append(cv, document.createTextNode(DIRS[d].name));
     box.append(w);
   });
-  WALK_DIRS8.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
+  WALK_DIRS8.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, talk: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
 }
 setInterval(() => { if (walkOn) { walkTick++; walkStrip(); } }, 190);
 /* 方向：按鈕切換大圖的方向，下面一排是八個方向的縮圖 */
@@ -2793,7 +2858,7 @@ function dirs() {
     bar.append(b);
     const w = el("div", "frame"), cv = el("canvas");
     cv.width = cv.height = 48;
-    paint(cv, { ...state, dir: i, blink: 0 }, state.bg);
+    paint(cv, { ...state, dir: i, blink: 0, talk: 0 }, state.bg);
     w.append(cv, document.createTextNode(d.name));
     w.onclick = go;
     strip.append(w);
@@ -2808,7 +2873,7 @@ function frames() {
   FRAME_NAMES.forEach((name, lvl) => {
     const w = el("div", "frame"), cv = el("canvas");
     cv.width = cv.height = 48;
-    paint(cv, { ...state, blink: lvl }, state.bg);
+    paint(cv, { ...state, blink: lvl, talk: 0 }, state.bg);
     w.append(cv, document.createTextNode(name));
     box.append(w);
   });
@@ -2829,10 +2894,51 @@ $("blinkT").onclick = () => {
   paint($("big"), state, state.bg);
   if (blinkOn) blinkStep([1, 2, 1, 0]);
 };
+/* 說話：閉嘴 → 半開 → 張開，一段話開合幾次再停一下；跟眨眼各自計時，兩個可以同時進行 */
+const TALK_NAMES = ["閉嘴", "半開", "張開"];
+function tframes() {
+  const box = $("tframes");
+  box.innerHTML = "";
+  TALK_NAMES.forEach((name, lvl) => {
+    const w = el("div", "frame"), cv = el("canvas");
+    cv.width = cv.height = 48;
+    paint(cv, { ...state, blink: 0, talk: lvl }, state.bg);
+    w.append(cv, document.createTextNode(name));
+    box.append(w);
+  });
+}
+let talkOn = true, talkTimer = 0;
+function talkSeq() {                                         // 一段話：隨機開合 3–6 次
+  const seq = [];
+  for (let n = 3 + Math.floor(Math.random() * 4); n > 0; n--) seq.push(Math.random() < .5 ? 1 : 2, 0);
+  return seq;
+}
+function talkStep(seq) {
+  if (!talkOn) return;
+  if (!seq.length) { state.talk = 0; paint($("big"), state, state.bg); talkTimer = setTimeout(() => talkStep(talkSeq()), 1200 + Math.random() * 1600); return; }
+  state.talk = seq[0];
+  paint($("big"), state, state.bg);
+  talkTimer = setTimeout(() => talkStep(seq.slice(1)), 120);
+}
+$("talkT").onclick = () => {
+  talkOn = !talkOn;
+  $("talkT").textContent = "說話動畫：" + (talkOn ? "開" : "關");
+  clearTimeout(talkTimer);
+  state.talk = 0;
+  paint($("big"), state, state.bg);
+  if (talkOn) talkStep([]);
+};
+$("dlt").onclick = () => {
+  const out = document.createElement("canvas"); out.width = 144; out.height = 48;
+  const ctx = out.getContext("2d");
+  for (let lvl = 0; lvl < 3; lvl++) ctx.putImageData(render({ ...state, blink: 0, talk: lvl }), lvl * 48, 0);
+  const a = document.createElement("a");
+  a.download = "character_talk.png"; a.href = out.toDataURL("image/png"); a.click();
+};
 $("dlb").onclick = () => {
   const out = document.createElement("canvas"); out.width = 144; out.height = 48;
   const ctx = out.getContext("2d");
-  for (let lvl = 0; lvl < 3; lvl++) ctx.putImageData(render({ ...state, blink: lvl }), lvl * 48, 0);
+  for (let lvl = 0; lvl < 3; lvl++) ctx.putImageData(render({ ...state, blink: lvl, talk: 0 }), lvl * 48, 0);
   const a = document.createElement("a");
   a.download = "character_blink.png"; a.href = out.toDataURL("image/png"); a.click();
 };
@@ -2851,6 +2957,7 @@ $("rand").onclick = () => {
   }
   if (Math.random() > .25) state.part.suit = 0;              // 全套和外套不要每次都出現
   if (Math.random() > .4) state.part.coat = 0;
+  if (Math.random() > .3) state.part.mouth = 0;             // 嘴巴多半跟表情
   if (ui.gender === "偏男" && Math.random() > .25) state.part.back = 0;   // 偏男多半不留後面的長髮
   for (const s of Object.keys(SLOTS)) state.col[s] = SLOTS[s].colors[pick(SLOTS[s].colors.length)];
   refresh();
@@ -2875,7 +2982,7 @@ $("strip").onclick = () => {
 $("dl8dir").onclick = () => {
   const out = document.createElement("canvas"); out.width = 384; out.height = 48;
   const ctx = out.getContext("2d");
-  DIRS.forEach((d, i) => ctx.putImageData(render({ ...state, dir: i, blink: 0 }), i * 48, 0));
+  DIRS.forEach((d, i) => ctx.putImageData(render({ ...state, dir: i, blink: 0, talk: 0 }), i * 48, 0));
   const a = document.createElement("a");
   a.download = "character_8dir.png"; a.href = out.toDataURL("image/png"); a.click();
 };
@@ -2888,7 +2995,7 @@ $("walkT").onclick = () => {
 function walkSheet(dirList, name) {
   const out = document.createElement("canvas"); out.width = 144; out.height = 48 * dirList.length;
   const ctx = out.getContext("2d");
-  dirList.forEach((d, r) => [1, 0, 2].forEach((w, c) => ctx.putImageData(render({ ...state, dir: d, blink: 0, walk: w }), c * 48, r * 48)));
+  dirList.forEach((d, r) => [1, 0, 2].forEach((w, c) => ctx.putImageData(render({ ...state, dir: d, blink: 0, talk: 0, walk: w }), c * 48, r * 48)));
   const a = document.createElement("a");
   a.download = name; a.href = out.toDataURL("image/png"); a.click();
 }
@@ -2930,6 +3037,7 @@ $("importFile").onchange = async () => {
 load();
 refresh();
 blinkStep([]);
+talkStep([]);
 </script>
 </body>
 </html>
