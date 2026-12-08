@@ -1,6 +1,6 @@
 /* 預設角色（2026-12-09）：介面「預設角色」那一排按鈕用的整套設定。
    格式跟存檔（snapshot / restore）一樣：part 用部件名稱、col 用 #rrggbb；不含背景、頭身、方向，套用時保留目前的。
-   每個角色把 14 個部位都寫出來，沒寫的會回到 DEFAULT（例如過膝襪），容易穿幫。找不到名稱的部件由 restore 換成預設並顯示訊息。
+   每個角色把 14 個部位都寫出來（2026-12-09 加了「背後」wing 成 15 個，沒寫 wing 的角色是「無」），沒寫的會回到 DEFAULT（例如過膝襪），容易穿幫。找不到名稱的部件由 restore 換成預設並顯示訊息。
 
    參考：
    - Final Fantasy 的職業配色慣例 https://finalfantasy.fandom.com/wiki/White_Mage_(Final_Fantasy)
@@ -123,11 +123,11 @@ window.PRESETS = [
     col: { hair:"#3c3446", skin:"#e8b088", eye:"#2f9e6e", top:"#f2e6d0", accent:"#e8c040", tie:"#e8c040", coat:"#a02838",
            suit:"#a02838", bottom:"#2e2c38", under:"#fafafc", socks:"#3c3a48", shoes:"#2e2c38", acc:"#2e2c38", acc2:"#2e2c38" } },
 
-  { name: "狐娘", group: "冒險者", note: "金橘狐耳、紫和服、狐狸面具、木屐",
+  { name: "狐娘", group: "冒險者", note: "金橘狐耳、狐尾、紫和服、狐狸面具、木屐",
     part: { front:"姬髮式", back:"大波浪", face:"單眼眨眼", mouth:"跟表情", top:"無", coat:"無", suit:"和服全套", bottom:"無",
-            under:"襯裙", body:"收腰", socks:"短襪", shoes:"木屐", acc:"狐耳", acc2:"狐狸面具" },
+            under:"襯裙", body:"收腰", socks:"短襪", shoes:"木屐", acc:"狐耳", acc2:"狐狸面具", wing:"狐尾" },
     col: { hair:"#e8a040", skin:"#ffe6d4", eye:"#c8323c", top:"#5a3a8a", accent:"#d63442", tie:"#d63442", coat:"#5a3a8a",
-           suit:"#5a3a8a", bottom:"#5a3a8a", under:"#fafafc", socks:"#fafafc", shoes:"#6b4a3a", acc:"#e8a040", acc2:"#fafafc" } },
+           suit:"#5a3a8a", bottom:"#5a3a8a", under:"#fafafc", socks:"#fafafc", shoes:"#6b4a3a", acc:"#e8a040", acc2:"#fafafc", wing:"#e8a040" } },
 
   { name: "狼族戰士", group: "冒險者", note: "銀灰狼耳、皮甲、鎧甲裙",
     part: { front:"亂翹", back:"無", face:"生氣", mouth:"跟表情", top:"盜賊皮甲", coat:"無", suit:"無", bottom:"鎧甲裙",
