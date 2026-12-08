@@ -64,18 +64,17 @@
   const UNI_TALL = lay(7, [10, 0, SPIRAL]);
   add("獨角", { y:-2, rows: UNI }, withR({
     side: { y:-2, rows: lay(7, [4, 0, `OO..... O12O... .O31O.. .O23O.. ..O12O. ..O312O ...OOOO`]) },
-    diag: { y:-2, rows: lay(7, [9, 0, `..OO.. .O12O. .O31O. .O23O. .O12O. O1312O OOOOOO`]) },
+    diag: { y:-2, rows: lay(7, [8, 0, `..OO.. .O12O. .O31O. .O23O. .O12O. O1312O OOOOOO`]) },   // 左前：比正面往左一格，在臉的中線
     back: { y:-2, rows: lay(2, [10, 0, `.OO. O32O`]) },
     bdiag: { y:-2, rows: lay(2, [10, 0, `.OO. O32O`]) },
   }));
-  /* 兩頭半、兩頭身：角加長五格（y-7 起），換掉前兩列。
-     主程式 tallAcc() 面向右時會把 TALL 的列左右翻轉，再跟著整張圖翻一次，所以加高的列必須以第 11.5 欄左右對稱才不會跑位：
-     左前、左後、背面的角都放在第 10–13 欄（左前比額頭中線偏右一格）。側面的角是斜的、在額頭前緣，翻了會跑到後腦，
-     所以側面整支重畫（cut 6，每兩列往前一格），面向右被翻過去時由下面的 ACC_FIT 翻回來（見 unflipSide）。 */
+  /* 兩頭半、兩頭身：角加長五格（y-7 起），換掉前兩列；左前跟三頭身一樣往左一格（第 9–12 欄）。
+     側面的角是斜的、在額頭前緣，整支重畫（cut 7，每兩列往前一格）。
+     面向右時主程式 tallAcc() 不左右翻、只對調明暗（同 withR），整張圖翻轉後就在角色身上正確的位置。 */
   const BACK_TIP = `.OO. O32O O23O O32O O23O O32O O23O`;
   TALL["獨角"] = {
     front: { cut: 2, rows: UNI_TALL },
-    diag: { cut: 2, rows: UNI_TALL },
+    diag: { cut: 2, rows: lay(7, [9, 0, SPIRAL]) },
     side: { cut: 7, rows: lay(12, [2, 0, `
       OO.......
       O1O......
@@ -112,10 +111,5 @@
   };
   const sink = (acc, hair) => { const k = crownTop(hair); return k > 0 ? { ...acc, y: acc.y + k } : acc; };
   FIT["龍角"] = sink;
-  /* 獨角側面加高版（12 列）：tallAcc() 面向右時把它翻到後腦（尖端第 12 欄以後），這裡翻回額頭前緣，明暗也照 r 版對調 */
-  const unflipSide = (acc, dir) => {
-    if (dir !== "side" || acc.rows.length <= 7 || acc.rows[0].search(/[^.]/) < 12) return acc;
-    return { ...acc, rows: acc.rows.map(r => [...r].reverse().join("").replace(/[13]/g, c => c === "1" ? "3" : "1")) };
-  };
-  FIT["獨角"] = (acc, hair, dir) => sink(unflipSide(acc, dir), hair);
+  FIT["獨角"] = sink;
 })();

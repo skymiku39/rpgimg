@@ -2653,13 +2653,18 @@ function swayHem(part, dx, dy = 0, open) {
 /* 頭上配件貼合髮型（parts/hair-more.js）：window.ACC_FIT["配件名"](配件, 瀏海, 方向) 回傳調整過的配件，沒回傳就照原樣。
    配件和瀏海都已經轉成這個方向（還沒左右翻轉）。例如平頭的頭頂比較低，皇冠、光環跟著往下；耳機的頭箍沿著髮型的外框畫。 */
 /* 加高的帽子：兩頭半、兩頭身抽列後頭往下移，畫布上面空出好幾列，帽子可以畫得比三頭身高。
-   部件帶 tall（或 window.TALL["名稱"]，見 parts/tall.js）：{ 方向: { cut, rows } }，把該方向前 cut 列換成 rows（往上多出來的列 y 往上算），面向右時左右反過來。三頭身不套。 */
+   部件帶 tall（或 window.TALL["名稱"]，見 parts/tall.js）：{ 方向: { cut, rows } }，把該方向前 cut 列換成 rows（往上多出來的列 y 往上算）。三頭身不套。
+   面向右（flip）只會是右前、右、右後：part 已經是鏡像角色的左前、左、左後（V() 用 r 版手畫），整張圖最後還會翻一次，
+   所以加高的列不左右反過來（2026-12-09 修正：原本在這裡反一次、整張又翻一次，加高部分左右相反），只照 withR() 把亮面 1、暗面 3 對調；
+   部件可以另外給 rside、rdiag、rbdiag（照面向左的座標畫「鏡像後的角色」）。 */
+const relit13 = r => r.replace(/[13]/g, c => c === "1" ? "3" : "1");
 function tallAcc(part, src, dir, flip, heads) {
   const tall = src && heads < 3 && (src.tall || (window.TALL || {})[src.mir || src.name]);
   const t = tall && (tall[dir] || tall.front);
   if (!t || !part || !part.rows) return part;
-  const rows = flip ? t.rows.map(flipRow) : t.rows;
-  return { ...part, y: part.y - (rows.length - t.cut), rows: rows.concat(part.rows.slice(t.cut)) };
+  const r = flip && tall["r" + dir];
+  const rows = r ? r.rows : flip ? t.rows.map(relit13) : t.rows, cut = r ? r.cut : t.cut;
+  return { ...part, y: part.y - (rows.length - cut), rows: rows.concat(part.rows.slice(cut)) };
 }
 function fitAcc(acc, hair, dir) {
   const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];
