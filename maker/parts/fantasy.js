@@ -217,6 +217,15 @@
       ....s.`]) },
   });
 
+  /* 精靈耳的外圈：碰到透明格的 s 改成 K（膚色的描邊，主程式 colorOf 的 K），淺色頭髮上才分得出耳朵（2026-12-08） */
+  {
+    const ink = v => v && v.rows && { ...v, rows: v.rows.map((r, y) => [...r].map((ch, x) =>
+      ch === "s" && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => (v.rows[y + dy] || "")[x + dx] === ".") ? "K" : ch).join("")) };
+    const it = EXTRA.find(e => e.item.name === "精靈耳").item, v = V["acc|精靈耳"];
+    Object.assign(it, ink(it));
+    for (const d of ["side", "diag", "bdiag"]) v[d] = ink(v[d]);
+  }
+
   /* ================= 神官帽 =================
      參考：主教冠（mitre）在小圖裡靠「尖拱形的帽身＋正中一條金色直帶＋帽口一圈金帶」辨認；側面看得到前後兩片中間的 V 形缺口；
      背後垂兩條帶子（lappet），尾端金色流蘇。三頭身受畫布上緣 y=-2 限制，帽身只有六列；兩頭半、兩頭身用 TALL 換成十一列的高版本。 */

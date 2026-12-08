@@ -1585,6 +1585,7 @@ function colorOf(ch, slot, col) {
     case "m": return mix(skin[4], [190, 60, 70], .5);
     case "M": return [150, 44, 60];
     case "T": return [140, 200, 255];
+    case "K": return skin.O;                                  // 配件上的膚色描邊（精靈耳）：配件的 O 會用配件色
   }
   return [255, 0, 255];
 }

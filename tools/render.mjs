@@ -60,7 +60,7 @@ function check() {
       for (const it of P.items) {
         if (seen.has(it.name)) bad.push(k + "/" + it.name + " 名稱重複");
         seen.add(it.name);
-        if (it.rows) { const w = it.rows[0].length; it.rows.forEach((r, i) => { if (r.length !== w) bad.push(k + "/" + it.name + " 第 " + i + " 列寬 " + r.length + "（應為 " + w + "）"); if (/[^.O1234SsAaRrWGPTwelBmM]/.test(r)) bad.push(k + "/" + it.name + " 第 " + i + " 列有不認得的字元"); }); if (!it.mirror && !it.x && w !== 24) bad.push(k + "/" + it.name + " 寬 " + w + "，應為 24"); }
+        if (it.rows) { const w = it.rows[0].length; it.rows.forEach((r, i) => { if (r.length !== w) bad.push(k + "/" + it.name + " 第 " + i + " 列寬 " + r.length + "（應為 " + w + "）"); if (/[^.O1234SsAaRrWGPTwelBmMK]/.test(r)) bad.push(k + "/" + it.name + " 第 " + i + " 列有不認得的字元"); }); if (!it.mirror && !it.x && w !== 24) bad.push(k + "/" + it.name + " 寬 " + w + "，應為 24"); }
         if (it.rows && !it.cat && k !== "body") bad.push(k + "/" + it.name + " 沒有分類");
       }
     }
