@@ -33,7 +33,7 @@ if (!stateSrc) throw new Error("找不到預設的 state");
 class ImageData { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } }
 const ctx = vm.createContext({ console, ImageData });
 ctx.window = ctx;
-vm.runInContext("var EXTRA = []; var VIEWS = {};", ctx);
+vm.runInContext("var EXTRA = []; var VIEWS = {}; var REDRAW = {};", ctx);
 for (const m of html.matchAll(/<script src="(parts\/[^"]+)"><\/script>/g)) {
   const f = path.join(maker, m[1]);
   if (fs.existsSync(f)) vm.runInContext(fs.readFileSync(f, "utf8"), ctx, { filename: f });
