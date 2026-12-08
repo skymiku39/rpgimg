@@ -2385,7 +2385,7 @@ function sideWide(key, part) {
    穿上衣服也看得出腰身；直筒不加，腰線是平的（素體收腰的暗面也在 y24–25）。
    方向轉好、走路做完之後才套，各方向軀幹兩側的欄不同（WAIST_COLS：[左, 右]，往內是往中間）。 */
 const WAIST_KEYS = ["under", "top", "suit", "coat"];
-const WAIST_COLS = { front:[8, 15], back:[8, 15], diag:[8, 13], bdiag:[7, 13], side:[9, 16] };
+const WAIST_COLS = { front:[8, 15], back:[8, 15], diag:[8, 14], bdiag:[7, 13], side:[9, 16] };   // 左前的軀幹右緣是第 14 欄（diagTorso 插的側面那欄）
 const darkN = (ch, n) => /[1-4]/.test(ch) ? String(Math.min(4, +ch + n)) : ({ S:"s", A:"a" })[ch] || ch;   // R（領結・腰帶色）的暗面 r 是最暗那階，跳太多，不動
 const waistCache = new WeakMap();
 function waistPart(key, on, dir, part) {
@@ -2400,9 +2400,8 @@ function waistPart(key, on, dir, part) {
     const o = row.split(""), mid = y === 24 || y === 25;
     o[l] = darkN(o[l], mid ? 2 : 1);
     if (mid) { o[l + 1] = darkN(o[l + 1], 1); o[r] = darkN(o[r], 2); o[r - 1] = darkN(o[r - 1], 1); }
-    /* 腰側暗面裡面再一欄提亮（2026-12-08）：深色衣服暗面拉不開，靠這條亮線才看得出往內彎 */
+    /* 亮面那側（左）的腰側暗面裡面再一欄提亮（2026-12-08）：深色衣服暗面拉不開，靠這條亮線才看得出往內彎 */
     if (mid && o[l + 2] === "2") o[l + 2] = "1";
-    if (mid && o[r - 2] === "2" && o[r - 3] === "2") o[r - 2] = "1";
     return o.join("");
   }) };
   if (!m) waistCache.set(part, m = new Map());
@@ -2580,11 +2579,32 @@ function legSeam(img, col) {
    - close（腿併攏，預設）：正面、背面中間第 11–12 欄空著的列（兩腿之間），兩條腿各往內長一格把縫補起來，外緣不動；
      中間兩條描邊挨在一起時，右腿那條改成右腿的暗面，看起來是一條線。
    每一格只留 z（stamp 的順序）最高的那個，所以撐開的身體會蓋住後髮、被瀏海和配件蓋住，跟原本的上下層一樣。 */
-const PLUMP = { front:{ t:[9, 14], l:[9, 14] }, back:{ t:[9, 14], l:[9, 14] }, diag:{ t:[8, 13], l:[9, 12] },
-                bdiag:{ t:[8, 12], l:[8, 12] }, side:{ t:[9, 16], l:[9, 12] } };
+/* 斜向的軀幹接縫由 tc 的候選欄自動挑（seamPick）：挑複製了看不出來的那欄（跟左右其中一格同色的列最多），避開胸前的十字、領巾和腰側暗面 */
+const PLUMP = { front:{ t:[9, 14], l:[9, 14] }, back:{ t:[9, 14], l:[9, 14] }, diag:{ t:[11, 12], tc:[[8, 9, 10, 11], [11, 12, 13]], l:[9, 12] },
+                bdiag:{ t:[10, 11], tc:[[9, 10, 11], [10, 11, 12]], l:[8, 12] }, side:{ t:[9, 16], l:[9, 12] } };
+function seamPick(m, cands, other, left) {
+  let best = null, bs = Infinity;
+  for (const c of cands) {
+    if (left ? c >= other : c <= other) continue;          // 左右接縫不能同一欄，不然中間會空一欄
+    let sc = 0;
+    for (let y = 19; y <= 33; y++) {
+      const j = (y + OY) * 48 + OX + c, k = x => m.ch[j + x] ? m.key[j + x] + m.ch[j + x] : "";
+      if (!m.ch[j] || !BODYK.includes(m.key[j])) { sc += 3; continue; }
+      if (k(0) !== k(-1) && k(0) !== k(1)) sc += 2;            // 一欄寬的細節（十字的直槓、領巾），複製了會變兩欄
+      else if (k(0) !== (left ? k(-1) : k(1))) sc += 1;         // 色塊的邊，複製了邊會往外移一格，還算自然
+    }
+    if (sc < bs) { bs = sc; best = c; }
+  }
+  return best;
+}
 function plump(img, dir, chub, close, col) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
-  const m = img.meta, d = img.data, P = PLUMP[dir], fb = dir === "front" || dir === "back";
+  const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
+  let P = PLUMP[dir];
+  if (chub && P.tc) {
+    const a = seamPick(m, P.tc[0], 99, true), b = seamPick(m, P.tc[1], a ?? P.t[0], false);
+    P = { ...P, t: [a ?? P.t[0], b ?? P.t[1]] };
+  }
   const body = j => !!m.ch[j] && (BODYK.includes(m.key[j]) || chub && m.key[j] === "back");   // 兩頭半：垂到身上的後髮跟著撐開，背面才不會露出撐寬的裙襬
   for (let y = 19; y + OY < 48; y++) {
     const Y = y + OY, row = Y * 48;
