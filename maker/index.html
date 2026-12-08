@@ -2630,6 +2630,7 @@ function seamPick(m, cands, other, left) {
   }
   return best;
 }
+const DETAIL = ["W", "G", "R", "r", "w"];
 function plump(img, dir, chub, close, col) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
@@ -2665,7 +2666,16 @@ function plump(img, dir, chub, close, col) {
       const j = row + x;
       if (!m.ch[j]) continue;
       const px = [...d.subarray(j * 4, j * 4 + 4)], e = { ch: m.ch[j], slot: m.slot[j], key: m.key[j], z: m.z[j], px };
-      if (body(j)) for (const c of map(x - OX)) src.push({ ...e, x: c + OX }); else src.push({ ...e, x });
+      if (!body(j)) { src.push({ ...e, x }); continue; }
+      for (const c of map(x - OX)) {
+        /* 腿併攏、兩頭半撐寬時接縫那欄會複製一份：鞋帶、金扣這類細節（DETAIL）複製出來會變成兩格寬的槓，多出來那格改用旁邊（往內，是描邊就往外）一格的底色 */
+        const extra = c !== x - OX && map(x - OX).length > 1, sd = c > x - OX ? 1 : -1;
+        const plain = k => m.ch[k] && !DETAIL.includes(m.ch[k]) && m.ch[k] !== "O";
+        const k = plain(j + sd) ? j + sd : j - sd;                 // 先找往內一格，是描邊就用往外一格
+        if (extra && DETAIL.includes(e.ch) && plain(k))
+          src.push({ ch: m.ch[k], slot: m.slot[k], key: m.key[k], z: e.z, px: [...d.subarray(k * 4, k * 4 + 4)], x: c + OX });
+        else src.push({ ...e, x: c + OX });
+      }
     }
     for (let x = 0; x < 48; x++) { const j = row + x; m.ch[j] = ""; m.z[j] = -1; d.fill(0, j * 4, j * 4 + 4); }
     for (const e of src) {
