@@ -255,7 +255,7 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 | 部位 | 選項數 | 分類 |
 |---|---|---|
 | 瀏海與髮型 | 18 | 齊瀏海、分線・斜瀏海、短髮・蓬鬆 |
-| 後面的頭髮 | 10 | 放下、綁起來 |
+| 後面的頭髮 | 11 | 放下、綁起來 |
 | 表情 | 16 | 平常、英氣、情緒 |
 | 嘴巴 | 9 | 嘴巴（加「跟表情」「無」） |
 | 全套 | 14 | 日常、奇幻・傳統 |
@@ -269,7 +269,7 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 | 配件 | 23 | 頭上、臉上 |
 | 配件 2 | （同配件） | 跟配件共用同一份清單，可以同時戴兩件（例如帽子＋精靈耳、貓耳＋眼鏡） |
 
-數量包含「無」與嘴巴的「跟表情」，共 182 個選項。其中 14 件在 `maker/parts/male.js`：西裝褲、工作褲、牛仔褲、及膝短褲、西裝全套、學蘭、連身工作服、騎士服、POLO衫、無袖帽T、開領襯衫、棒球帽、頭帶、耳機。2026-12-08 再加 10 件偏男：`hair-more.js` 的兩側推短、中分短髮、狼尾、亂翹；`cloth-more.js` 的飛行夾克、軍裝外套、連帽外套（短外套）、皮鞋、運動鞋（鞋子）、工作靴（靴子）。
+數量包含「無」與嘴巴的「跟表情」，共 183 個選項。其中 14 件在 `maker/parts/male.js`：西裝褲、工作褲、牛仔褲、及膝短褲、西裝全套、學蘭、連身工作服、騎士服、POLO衫、無袖帽T、開領襯衫、棒球帽、頭帶、耳機。2026-12-08 再加 10 件偏男：`hair-more.js` 的兩側推短、中分短髮、狼尾、亂翹；`cloth-more.js` 的飛行夾克、軍裝外套、連帽外套（短外套）、皮鞋、運動鞋（鞋子）、工作靴（靴子）。
 
 ### 介面功能
 
@@ -308,8 +308,9 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
   - 兜帽：圓頂蓋住頭頂與兩側頭髮，臉的開口沿頭的外框，開口兩側一欄是帽子內側的影子（`4`）；下巴到後頸往內收，肩上張開成一小片披肩，喉嚨一個金釦；背面披肩往下收成尖，長髮從兩邊露出來。
   - 騎士頭盔：圓頂（頭頂一條稜線、y9 帽緣兩顆金鉚釘）、開口 y11–17、護鼻垂到 y13、兩頰護片包到下巴；側面是前緣往前伸的頭盔簷。顏色用配件色，選灰或銀最像金屬。
   - 精靈耳：配件的描邊 `O` 會用配件色，所以只用膚色（`S` 底、`s` 影子），外圈碰到透明格的 `s` 在載入時換成 `K`（膚色描邊，2026-12-08），從頭的外框 y12–14 往外上方伸，畫在頭髮上面；正面、背面 `mirror:"both"`，側面一隻往後上翹，斜向近側完整、遠側只露尖端。
-  - 神官帽：尖拱形帽身、正中金色直帶、帽口金帶，背面與斜後垂兩條帶子（尾端金色），側面頂上一個淺 V 缺口。三頭身受 y=-2 限制只有六列高；`window.TALL["神官帽"]` 在兩頭半、兩頭身換成十一列（y-7 起）。
+  - 神官帽：尖拱形帽身、正中金色直帶、帽口金帶，背面與斜後垂兩條帶子（尾端金色），側面是單一個稍微往後偏的尖頂（2026-12-09 改，原本的 V 缺口像貓耳）。三頭身受 y=-2 限制只有六列高；`window.TALL["神官帽"]` 在兩頭半、兩頭身換成十一列（y-7 起）。
   - `ACC_FIT`：神官帽照頭頂高度整頂往下移（同魔女帽）。兜帽、頭盔要對齊臉不能整件移，頭頂低兩列以上（平頭）時 `squeeze()` 從圓頂最長一段相同的列抽掉那幾列，上面往下、下面不動；刺刺短髮只低一列、尖刺又會露出帽頂，所以不動。
+- `parts/hair-tail.js`（2026-12-09）：後髮「高馬尾」（綁起來、偏女）。正面只看得到從頸側甩出來的一小段（後髮圖層、暗一階）；背面、左後髮圈在後腦 y4，整束垂到 y23，畫在 `over`（蓋在頭髮上面）；側面、左前髮圈在頭頂後側，往後翹出頭的輪廓再垂下來，也畫在 `over`。部件最多到第 23 欄，所以側面髮束有兩欄疊在頭髮上。面向右沒有 r 版，靠 `autoRelight()`。
 - `blinkFace()`：沒有睫毛、只有兩列的眼睛（豆豆眼）半閉時只留下面那列。
 - `parts/male.js` 的 `openBack()` 是照 `makeView()` 的背面規則抄的；之後改背面規則時要一起改。
 
@@ -352,6 +353,8 @@ node tools/render.mjs out.png spec.json       依 spec 輸出總覽圖
 | [Final Fantasy Wiki：White Mage](https://finalfantasy.fandom.com/wiki/White_Mage)（頁面付費牆，只看到搜尋摘要）、[itch.io：pixel tutorial wraith](https://itch.io/t/1836676/pixel-tutorial-wraith) | 兜帽靠圓頂輪廓加臉周圍一圈暗色辨認；整片布料光從上方來、先單色再加一階暗面 | 兜帽：開口兩側一欄內側影子 `4`、圓頂只用 1/2/3 三階 |
 | [GandalfHardcore 的精靈耳更新](https://gandalfhardcore.itch.io/2d-pixel-art-male-and-female-character/devlog/693412/added-10x-elven-ears-for-the-characters-)、[OpenGameArt：LPC long ears](https://opengameart.org/content/lpc-long-ears)（403，只看到搜尋摘要） | 精靈耳做成獨立一層、蓋在任何髮型上面；LPC 曾修正耳朵位置；耳朵細長往外上方斜 | 精靈耳畫在頭髮上面、從耳朵高度（y12–14）往外上方伸 |
 | [pixie.haus：Bishop's Blessing](https://pixie.haus/pixelart/171524/cleric-offering-blessing-gold-crozier-green) | 主教冠高而華麗、金白色細節 | 神官帽正中金色直帶與帽口金帶，兩頭半以下換加高版 |
+| [OpenGameArt：LPC ponytail](https://opengameart.org/comment/100452)、[LPC XLong Ponytail 分層](https://opengameart.org/comment/107361)、[8-Direction Pixel Character Base](https://mediart.itch.io/8-direction-pixel-character-base) | 馬尾分成獨立一層才能跟頭分開擺動；八方向素材的背面、側面另外手畫，不靠翻轉 | 高馬尾背面、側面、斜向都手畫成 `over`，走路時跟著 `swayHair` 擺（2026-12-09 第五輪） |
+| [Kandi Runner 教學](https://design.tutsplus.com/tutorials/kandi-runner-create-a-pixel-art-sprite-from-scratch--cms-21705)、[FF2 風格 sprite 教學](https://www.moddb.com/tutorials/through-the-magnifying-glass-part-three) | 腰身靠輪廓（窄腰、寬臀）而不是明暗；直筒的腰會僵硬 | 評估後不改：兩頭半看不到腰，見「已知問題」 |
 | [Pixel-Art People（Stardew、Starbound 的帽子規則）](https://blakecrosley.com/blog/pixel-art-characters-on-iphone)、[CAST devlog：Small Improvements](https://olberg.itch.io/cast/devlog/1140494/small-improvements)、[Petixel hats 的圖層順序](https://ardonie.itch.io/petixel-characters-hats) | 帽子不跟每種髮型各畫一份，而是每頂帽子帶一條規則：Stardew 標「要不要露出頭髮」、Starbound 帽子帶遮罩；CAST 讓頭髮藏在帽子、頭盔下面，皇冠、緞帶這種裝飾不遮 | 兜帽、頭盔帶 `MASK_HAIR`，輪廓外的頭髮擦掉（`maskHair()`，2026-12-09 第四輪）；皇冠、魔女帽等不遮 |
 
 ## 一路上的決定與原因
@@ -378,7 +381,7 @@ node tools/render.mjs out.png spec.json       依 spec 輸出總覽圖
 - 下載按鈕：2026-12-07、2026-12-08（兩次）在瀏覽器裡攔截 `a.click` 確認過六個下載檔的檔名和尺寸（兩頭身時也正確），沒有實際存檔，也沒有放進 RPG Maker 測過。
 - 2026-12-08 發現 `feat/diagonal-views` 合併後，主程式繪圖段新增的 `pick` 和介面段的 `pick` 同名，瀏覽器整段程式不執行、頁面一片空白；出圖工具只跑介面標記前的程式，所以沒抓到。繪圖段那個改名為 `pickPri`，並讓 `--check` 編譯整頁。
 - 2026-12-08 第二批是五個子任務並行改的（走路、面向右、頭髮配件、衣服體型、兩頭身），各自驗證過自己的部分（站姿逐像素不變、三頭身逐像素不變等），合併後主對話看過混搭總覽圖並在瀏覽器確認頁面正常；每種部件配每種走路格、每種下身配寬肩的走路沒有逐一看。
-- 收腰的明暗（2026-12-08 加了一欄亮面）仍然偏淡；兩頭半軀幹被抽列後腰只剩一兩列。深色牛仔褲的左後，近側腿緣的亮面偏亮偏寬。
+- 收腰的明暗（2026-12-08 加了一欄亮面）仍然偏淡；兩頭半軀幹被抽列後腰只剩一兩列。2026-12-09 決定不再加強：Q 版教學建議不要明顯的腰身（會變成大頭娃娃），而且兩頭半的手臂貼著軀幹、預設長髮蓋住腰，往內縮輪廓也看不出來。深色牛仔褲的左後，近側腿緣的亮面偏亮偏寬。
 - 兩頭半的腿很短（站姿約 3–4 列腿加鞋），走路抬腳時鞋子和另一隻腳分得比較開；兩頭半只抽看過十幾套搭配。部件清單的縮圖共用目前角色的抽列（`build()` 的 `thumbTwo`、`state.two`），換部件約 0.15 秒；縮圖裡的衣服長度可能跟實際穿上差一兩列。
 - 魔女帽在三頭身受畫布上緣（y=-2）限制，仍是彎鉤帽尖的矮版；兩頭半、兩頭身改用加高的版本（見「兩頭半」）。
 - 工作靴（2026-12-08 修，見下）：左前、右前遠側那隻的鞋帶轉完是一條直的白點，近側那隻才是鋸齒；背面看不到鞋帶，只畫了腳跟拉環。
