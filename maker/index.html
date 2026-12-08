@@ -2595,8 +2595,8 @@ function legSeam(img, col) {
      中間兩條描邊挨在一起時，右腿那條改成右腿的暗面，看起來是一條線。
    每一格只留 z（stamp 的順序）最高的那個，所以撐開的身體會蓋住後髮、被瀏海和配件蓋住，跟原本的上下層一樣。 */
 /* 斜向的軀幹接縫由 tc 的候選欄自動挑（seamPick）：挑複製了看不出來的那欄（跟左右其中一格同色的列最多），避開胸前的十字、領巾和腰側暗面 */
-const PLUMP = { front:{ t:[9, 14], l:[9, 14] }, back:{ t:[9, 14], l:[9, 14] }, diag:{ t:[11, 12], tc:[[8, 9, 10, 11], [11, 12, 13]], l:[9, 12] },
-                bdiag:{ t:[10, 11], tc:[[9, 10, 11], [10, 11, 12]], l:[8, 12] }, side:{ t:[2, 16], l:[2, 12] } };   // 側面前後只厚一格（左接縫在透明處）：正面寬、側面薄，轉向時才不會像一個箱子
+const PLUMP = { front:{ t:[9, 14], arm:[6, 17], l:[9, 14] }, back:{ t:[9, 14], arm:[6, 17], l:[9, 14] }, diag:{ t:[11, 12], arm:[-1, 16], tc:[[8, 9, 10, 11], [11, 12, 13]], l:[9, 12] },
+                bdiag:{ t:[10, 11], arm:[5, 99], tc:[[9, 10, 11], [10, 11, 12]], l:[8, 12] }, side:{ t:[2, 16], l:[2, 12] } };   // 側面前後只厚一格（左接縫在透明處）：正面寬、側面薄，轉向時才不會像一個箱子
 function seamPick(m, cands, other, left) {
   let best = null, bs = Infinity;
   for (const c of cands) {
@@ -2633,7 +2633,14 @@ function plump(img, dir, chub, close, col) {
       map = c => c < a || c > b ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
     } else if (chub) {
       const [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
-      map = c => c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
+      /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
+         y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
+      const arm = P.arm;
+      map = c => {
+        if (arm && c <= arm[0]) return c === arm[0] ? [c - 2, c - 1] : [c - 2];
+        if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
+        return c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
+      };
     } else continue;
     const src = [];
     for (let x = 0; x < 48; x++) {
