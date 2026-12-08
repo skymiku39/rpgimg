@@ -15,7 +15,7 @@
 //   "base": { "part": {…}, "col": {…} },   所有格子共用的設定
 //   "cells": [ { "part": { "top": "水手服", "front": 11 }, "col": { "hair": "#a8744a" }, "dir": 2, "walk": 1, "blink": 0, "talk": 0 }, … ]
 // }
-// part 的值可以是索引或名稱。cell 或 base 可以加 "heads": 3、2.5、2（預設跟換裝頁一樣是 2.5）與 "gap": true（正面、背面兩腿之間留空隙）。dir：0 正面 1 左前 2 左 3 左後 4 背面 5 右後 6 右 7 右前。walk：0 站立，1、2 兩步。blink、talk：0–2（眨眼、說話的三格）。
+// part 的值可以是索引或名稱，部位鍵見 --list（背後是 "wing"，例如 "wing": "天使翅膀"，顏色鍵也是 "wing"）。cell 或 base 可以加 "heads": 3、2.5、2（預設跟換裝頁一樣是 2.5）與 "gap": true（正面、背面兩腿之間留空隙）。dir：0 正面 1 左前 2 左 3 左後 4 背面 5 右後 6 右 7 右前。walk：0 站立，1、2 兩步。blink、talk：0–2（眨眼、說話的三格）。
 // 也可以用 "grid" 代替 "cells"：{ "rows": [ {…cell…}, … ], "dirs": [0,2,4], "walks": [0] }，每個 row 展開成 dirs × walks 格。
 import fs from "node:fs";
 import path from "node:path";
@@ -63,8 +63,14 @@ function check() {
         if (seen.has(it.name)) bad.push(k + "/" + it.name + " 名稱重複");
         seen.add(it.name);
         if (it.over) it.over.rows.forEach((r, i) => { if (r.trim().length !== 24) bad.push(k + "/" + it.name + " over 第 " + i + " 列寬 " + r.trim().length); });   // 正面的 over（後髮蓋在瀏海上面那層）
-        if (it.rows) { const w = it.rows[0].length; it.rows.forEach((r, i) => { if (r.length !== w) bad.push(k + "/" + it.name + " 第 " + i + " 列寬 " + r.length + "（應為 " + w + "）"); if (/[^.O1234SsAaRrWGPTwelBmMKVvYyH]/.test(r)) bad.push(k + "/" + it.name + " 第 " + i + " 列有不認得的字元"); }); if (!it.mirror && !it.x && w !== 24) bad.push(k + "/" + it.name + " 寬 " + w + "，應為 24"); }
+        if (it.rows) { const w = it.rows[0].length; it.rows.forEach((r, i) => { if (r.length !== w) bad.push(k + "/" + it.name + " 第 " + i + " 列寬 " + r.length + "（應為 " + w + "）"); if (/[^.O1234SsAaRrWGPTwelBmMKVvYyH]/.test(r)) bad.push(k + "/" + it.name + " 第 " + i + " 列有不認得的字元"); }); if (!it.mirror && !it.x && !it.views && w !== 24) bad.push(k + "/" + it.name + " 寬 " + w + "，應為 24"); }
         if (it.rows && !it.cat && k !== "body") bad.push(k + "/" + it.name + " 沒有分類");
+        for (const [dir, v] of Object.entries(it.views || {})) {   // 背後（翅膀、尾巴）每個方向的手畫圖：列寬一致、字元認得
+          if (!["back", "side", "diag", "bdiag"].includes(dir)) bad.push(k + "/" + it.name + " 的方向 " + dir + " 不認得");
+          if (!v || !v.rows || !v.rows.length) { bad.push(k + "/" + it.name + " " + dir + " 沒有 rows"); continue; }
+          v.rows.forEach((r, i) => { if (r.length !== v.rows[0].length) bad.push(k + "/" + it.name + " " + dir + " 第 " + i + " 列寬 " + r.length + "（應為 " + v.rows[0].length + "）"); if (/[^.O1234SsAaRrWGPTwelBmMKVvYyH]/.test(r)) bad.push(k + "/" + it.name + " " + dir + " 第 " + i + " 列有不認得的字元"); });
+          if (!v.mirror && (v.x || 0) + v.rows[0].length > 36) bad.push(k + "/" + it.name + " " + dir + " 超出畫布右緣");
+        }
       }
     }
     for (const [id, v] of Object.entries(VIEWS)) {
