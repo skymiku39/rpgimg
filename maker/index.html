@@ -1590,6 +1590,20 @@ function ramp(h, skin) {
   return out;
 }
 const skinRamp = col => ramp(col.skin, true);
+/* 固定色字元（2026-12-09）：部件裡有些顏色不該跟著色卡變（花冠的葉子、頭紗的灰、金屬、愛心眼），之前只能借配色 A 或領結色 R，
+   預設配色是深藍，葉子看起來像藍點。
+   - V／v：葉綠（亮／暗）。Y／y：中性灰（亮／暗，給金屬、紗的陰影）。兩組都是同一條 ramp() 的第 2、3 階，
+     所以在自動明暗裡當「底色」（列在 TONE 裡）：被下襬、頭蓋住時暗一階（V→v、Y→y），描邊與色塊判斷跟一般材質一樣。
+   - H：愛心紅，單一格的細節色，不加明暗（不在 TONE 裡），接縫複製時不拉寬（DETAIL）。
+   顏色挑在淺色（#e9e4da）、深色（#2c2433）背景與黑髮、金髮上都分得出來的中間亮度。
+   參考：
+   - https://code.tutsplus.com/how-to-use-a-shader-to-dynamically-swap-a-sprites-colors--cms-25129t
+     palette swap 用查表換色，查表裡留空（透明）的那一格就保持原色。借鏡：一張圖同時有「可換的索引色」和「不換的固定色」，
+     這裡可換的是 1234／A／R，固定的是 W／G／V／Y／H。
+   - https://opengameart.org/forumtopic/lpc-recoloring-question
+     LPC 的換色腳本用「來源調色盤 → 目標調色盤」逐色對應，金屬那組顏色（6 色）跟布料分開排在前面；亮的反光另外存，免得換色時被混掉。
+     借鏡：金屬／灰用自己固定的一條色階，不跟衣服的色卡混。 */
+const LEAF = "#5aa850", GRAY = "#b4b8c6", HEART = [238, 64, 104];
 function colorOf(ch, slot, col) {
   if ("1234O".includes(ch)) {
     if (slot === "skin") return skinRamp(col)[ch];
@@ -1615,6 +1629,11 @@ function colorOf(ch, slot, col) {
     case "M": return [150, 44, 60];
     case "T": return [140, 200, 255];
     case "K": return skin.O;                                  // 配件上的膚色描邊（精靈耳）：配件的 O 會用配件色
+    case "V": return ramp(LEAF)[2];                           // 固定色（不跟色卡）：葉綠、中性灰、愛心紅，見下面 FIXED 的說明
+    case "v": return ramp(LEAF)[3];
+    case "Y": return ramp(GRAY)[2];
+    case "y": return ramp(GRAY)[3];
+    case "H": return HEART;
   }
   return [255, 0, 255];
 }
@@ -1663,7 +1682,8 @@ function stamp(img, part, slot, col, clip, key) {
      正下方一列的腿、襪子、鞋子與下身暗一階。
    - 亮面那一側（左、上）的外框淺一點。 */
 const TONE = { "1":[0, 1], "2":[0, 2], "3":[0, 3], "4":[0, 4], S:["skin", 2], s:["skin", 3],
-               A:["accent", 2], a:["accent", 3], R:["tie", 2], r:["tie", 4], W:["#fafafc", 2], G:["#f0c846", 2] };
+               A:["accent", 2], a:["accent", 3], R:["tie", 2], r:["tie", 4], W:["#fafafc", 2], G:["#f0c846", 2],
+               V:[LEAF, 2], v:[LEAF, 3], Y:[GRAY, 2], y:[GRAY, 3] };
 function toneRGB(ch, slot, col, d) {
   const t = TONE[ch], sl = (t[0] || slot), lv = Math.max(1, Math.min(4, t[1] + d));
   if (sl === "skin") return skinRamp(col)[lv];
@@ -2026,7 +2046,7 @@ function makeView(key, part, dir) {
     }
     if (key === "back") return side ? ".".repeat(12) + row.slice(12) : row;
     if (back && CLOTH.includes(key)) {
-      row = row.replace(/[RrGP]/g, "2");
+      row = row.replace(/[RrGPH]/g, "2");                                         // 胸前的小飾品（領結、扣子、愛心）背面看不到
       if (y > 20) row = row.replace(/W/g, "2");
       if (y > 21) row = row.replace(/[Aa]+/g, m => m.length < 5 ? "2".repeat(m.length) : m);   // 胸前的印花、拉鍊邊
       if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
@@ -2447,7 +2467,7 @@ function sideWide(key, part) {
    方向轉好、走路做完之後才套，各方向軀幹兩側的欄不同（WAIST_COLS：[左, 右]，往內是往中間）。 */
 const WAIST_KEYS = ["under", "top", "suit", "coat"];
 const WAIST_COLS = { front:[8, 15], back:[8, 15], diag:[8, 14], bdiag:[7, 13], side:[9, 16] };   // 左前的軀幹右緣是第 14 欄（diagTorso 插的側面那欄）
-const darkN = (ch, n) => /[1-4]/.test(ch) ? String(Math.min(4, +ch + n)) : ({ S:"s", A:"a" })[ch] || ch;   // R（領結・腰帶色）的暗面 r 是最暗那階，跳太多，不動
+const darkN = (ch, n) => /[1-4]/.test(ch) ? String(Math.min(4, +ch + n)) : ({ S:"s", A:"a", V:"v", Y:"y" })[ch] || ch;   // R（領結・腰帶色）的暗面 r 是最暗那階，跳太多，不動
 const waistCache = new WeakMap();
 function waistPart(key, on, dir, part) {
   if (!on || !WAIST_KEYS.includes(key) || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
@@ -2658,7 +2678,7 @@ function seamPick(m, cands, other, left) {
   }
   return best;
 }
-const DETAIL = ["W", "G", "R", "r", "w"];
+const DETAIL = ["W", "G", "R", "r", "w", "H"];
 function plump(img, dir, chub, close, col) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
