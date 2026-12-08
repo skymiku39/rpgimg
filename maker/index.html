@@ -1713,7 +1713,8 @@ function blinkFace(part, lvl, eyes = FRONT_EYES) {
     if (top > 0 && has(top - 1, "O")) top--;                 // 連睫毛一起算
     const cols = [];
     for (let c = a; c <= b; c++) if ("Owel".includes(g[top][c])) cols.push(c);
-    const line = lvl === 1 ? Math.min(top + 1, bot) : (bot - top >= 2 ? bot - 1 : bot);
+    // part.blinkLow（想睡）：全閉的線落在最下面那列，半閉（中間那列）和全閉才分得出來
+    const line = lvl === 1 ? Math.min(top + 1, bot) : (bot - top >= 2 && !part.blinkLow ? bot - 1 : bot);
     for (let r = top; r <= (lvl === 1 ? line : bot); r++)
       for (let c = a; c <= b; c++) if ("Owel".includes(g[r][c])) g[r][c] = ".";
     for (const c of cols) g[line][c] = "O";
