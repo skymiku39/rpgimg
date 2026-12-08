@@ -2802,7 +2802,7 @@ function render(state) {
   const two = state.heads !== 3;
   const img = compose(state);                                // 兩頭身、兩頭半先照三頭身的規則疊（走路也照三頭身抬腳；兩頭半另外撐寬），再抽列
   if (two) {
-    const t = twoHeadRows(state);
+    const t = state.two || twoHeadRows(state);              // 部件清單的縮圖共用目前角色的抽列（state.two），換一套就不用每個選項各算一次
     const del = walk ? new Set([...t.del, t.bob]) : t.del;   // 踏步下沉：多抽一列腿
     squash(img, del);
     for (let r = 0; r < 12; r++) {                           // 畫布上緣以上的部分（例如加高的魔女帽）跟著頭往下移進來
@@ -2856,6 +2856,7 @@ function chips(cls, list, cur, onPick) {
   return box;
 }
 function build() {
+  const thumbTwo = state.heads !== 3 ? twoHeadRows(state) : null;   // 縮圖用目前角色的抽列，比每個選項各算一次快很多（縮圖裡衣服長度差一兩列看不出來）
   const panels = $("panels");
   panels.innerHTML = "";
   panels.append(chips("groups", [["全部"], ...Object.keys(GROUPS).map(g => [g])], ui.group, g => { ui.group = g; build(); }));
@@ -2893,7 +2894,7 @@ function build() {
         if (!(it.cat === cat || (!it.cat && gi === 0)) || !shown(it, i)) return;
         const b = el("button", "opt" + (state.part[key] === i ? " on" : "")), cv = el("canvas");
         cv.width = cv.height = 48;
-        paint(cv, { part: { ...state.part, [key]: i }, col: state.col, heads: state.heads, gap: state.gap }, "");
+        paint(cv, { part: { ...state.part, [key]: i }, col: state.col, heads: state.heads, gap: state.gap, two: thumbTwo }, "");
         b.append(cv, document.createTextNode(it.name));
         b.onclick = () => { state.part[key] = i; refresh(); };
         box.append(b);
