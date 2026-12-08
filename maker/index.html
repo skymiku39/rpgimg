@@ -1881,13 +1881,14 @@ function flipPart(part) {
    沒有的話用原本的 side、diag、bdiag（左右對稱、只差明暗的部件）；背面是原本的背面左右反過來。 */
 const MIR = "（鏡像）";
 const mirCache = new WeakMap();
-function mirrorPart(part) {
+function mirrorPart(part, key) {
   if (!part || !part.rows || part.mirror === "both") return part;
   if (mirCache.has(part)) return mirCache.get(part);
   let out = part;
   if (part.mirror || part.x || part.rows[0].length !== 24) out = flipPart(part);    // 只畫一邊的小部件：換邊
   else if (part.rows.some(r => r !== flipRow(r))) out = { ...part, rows: part.rows.map(flipRow) };
-  if (out !== part) out = { ...out, name: part.name + MIR, mir: part.name };
+  /* 左右對稱、但有手畫方向的頭髮也當成鏡像版，handOf() 才會替它的手畫圖換高光（autoRelight） */
+  if (out !== part || HAIR_KEYS.includes(key) && (window.VIEWS || {})[key + "|" + part.name]) out = { ...out, name: part.name + MIR, mir: part.name };
   mirCache.set(part, out);
   return out;
 }
@@ -1899,9 +1900,23 @@ function handOf(key, part) {
   if (handCache.has(h)) return handCache.get(h);
   const o = {};
   if ("back" in h) o.back = flipView(h.back);
-  for (const d of ["side", "diag", "bdiag"]) if ("r" + d in h) o[d] = h["r" + d]; else if (d in h) o[d] = h[d];
+  for (const d of ["side", "diag", "bdiag"]) if ("r" + d in h) o[d] = h["r" + d]; else if (d in h) o[d] = HAIR_KEYS.includes(key) ? autoRelight(h[d], d) : h[d];
   handCache.set(h, o);
   return o;
+}
+/* 沒有 r 版的手畫頭髮，面向右時頭頂（側面、左前 y5 以上，左後 y7 以上）的亮面 1 換到頭的另一邊，翻轉後高光才留在左上
+   （照 parts/hair-more.js 的 relight()：側面以第 23−c 欄、斜向以 24−c 欄對調；目標格是 2、3 才換，暗線和描邊不動） */
+const HAIR_KEYS = ["front", "back"];
+function autoRelight(v, d) {
+  if (!v || !v.rows) return v;
+  const axis = d === "side" ? 23 : 24, ymax = d === "bdiag" ? 7 : 5, y0 = v.y || 0;
+  return { ...v, rows: v.rows.map((r, i) => {
+    if (y0 + i > ymax || r.length !== 24) return r;
+    const a = [...r], ones = [];
+    a.forEach((ch, c) => { if (ch === "1") { ones.push(c); a[c] = "2"; } });
+    for (const c of ones) { const t = axis - c; if (a[t] === "2" || a[t] === "3") a[t] = "1"; else a[c] = "1"; }
+    return a.join("");
+  }) };
 }
 const FRONT_ONLY = ["髮夾"];                                                      // 別在瀏海上的配件，從背後看不到
 /* 背面的瀏海：補成整片後腦，瀏海的髮絲、下緣描邊不留（只留最外圈和頭頂的亮部） */
@@ -2652,7 +2667,7 @@ function compose(state) {
   img.over = new Uint8ClampedArray(12 * 48 * 4);            // 畫布上緣以上 12 列（render() 抽列後用）
   img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304), z: Array(2304).fill(0), leg: Array(2304).fill(0), n: 0 };   // 每一格是哪個圖層、哪個字元畫的（自動明暗、矮胖用）
   const walk = state.walk || 0;
-  const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]]) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
+  const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]], k) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
   const wide = !side && !!it("body").wide, W = (key, part) => wide ? widePart(key, part) : part;
   const SW = (key, part) => side && it("body").wide ? sideWide(key, part) : part;   // 寬肩的側面：胸背各厚一格
   /* 頭髮、裙襬、長外套下襬的晃動：正面、背面左右；側面前後；斜向沿前後軸（左前是右上↔左下，左後是右下↔左上） */
