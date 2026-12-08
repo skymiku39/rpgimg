@@ -133,6 +133,7 @@
 <script src="parts/hair-more.js"></script>
 <script src="parts/fantasy.js"></script>
 <script src="parts/hair-tail.js"></script>
+<script src="parts/bottom-more.js"></script>
 <script src="parts/presets.js"></script>
 <script src="parts/tall.js"></script>
 <script>
@@ -1917,7 +1918,7 @@ function mirrorPart(part, key) {
 const flipView = v => v && { ...v, rows: v.rows.map(r => flipRow(r.trim())), ...(v.over ? { over: flipView(v.over) } : {}) };
 const handCache = new WeakMap();
 function handOf(key, part) {
-  const h = (window.VIEWS || {})[key + "|" + (part.mir || part.name)];
+  const h = part.hand || (window.VIEWS || {})[key + "|" + (part.mir || part.name)];   // part.hand：部件自己帶的手畫方向（下身的 over，見 compose()）
   if (!h || !part.mir) return h;
   if (handCache.has(h)) return handCache.get(h);
   const o = {};
@@ -2777,6 +2778,13 @@ function compose(state) {
       stamp(img, top, "top", state.col, coat.rows ? coatClip(coat) : null, "top");
       // 上衣都只畫到腰（y26），下身從 y27 接上。沒穿下身時補兩列下襬，肚子才不會露出來
       if (top.rows && !it("bottom").rows) stamp(img, V("hem", TOP_HEM), "top", state.col, null, "top");
+      // 下身帶 over（吊帶短褲的吊帶）：下身圖層在上衣下面，帶子另外照上衣的規則轉方向，畫在上衣上面、外套下面（parts/bottom-more.js）
+      const bp = it("bottom");
+      if (bp.over) {
+        const { y, rows, ...hand } = bp.over, nm = (bp.mir || bp.name) + "｜over";
+        stamp(img, V("top", { name: bp.mir ? nm + MIR : nm, ...(bp.mir ? { mir: nm } : {}), y, rows: bp.mir ? rows.map(flipRow) : rows, hand }),
+          "bottom", state.col, coat.rows ? coatClip(coat) : null, "bottom");
+      }
     }
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
       stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 9 || x > 16) : dg ? (x < 7 || x > 14) : (x < 7 || x > 16)), "bottom");
