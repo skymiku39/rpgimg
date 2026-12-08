@@ -36,6 +36,8 @@
   #dirstrip { gap:2px; }
   #dirstrip .frame { font-size:10px; cursor:pointer; }
   #walkstrip .frame { flex:0 0 calc(25% - 6px); }
+  #map { width:100%; max-width:480px; image-rendering:pixelated; border-radius:6px; outline:none; display:block; }
+  #map:focus { box-shadow:0 0 0 2px var(--accent); }
   .note { font-size:13px; color:var(--mute); margin-top:8px; min-height:1.5em; }
   .note.err { color:var(--accent); }
   .frame { flex:1; text-align:center; font-size:12px; color:var(--mute); }
@@ -97,6 +99,14 @@
       <button id="dlwalk" title="3 格 × 4 方向（下、左、右、上），檔名開頭的 $ 代表單一角色">下載行走圖（RPG Maker，144×192）</button>
       <button id="dlwalk8" title="3 格 × 8 方向：下、左、右、上、左下、右下、左上、右上；前四列跟四方向行走圖相同">下載八方向行走圖（144×384）</button>
     </div>
+    <div class="row mapbox">
+      <canvas id="map" width="240" height="192" tabindex="0" title="點一下後可以用方向鍵走（同時按兩個是斜走）"></canvas>
+    </div>
+    <div class="row">
+      <button id="mapT">地圖預覽：自動繞圈</button>
+      <button id="map8">路線：四方向</button>
+    </div>
+    <div class="note">地圖預覽照 RPG Maker MV/MZ 的預設：移動速度 4（每格 16 幀）、動畫每 15 幀換一格（站、踏、站、踏另一腳）、角色往上移 6px。點地圖後可用方向鍵走。</div>
     <div class="row">
       <button id="reset" title="回到剛打開頁面時的預設角色">重設成預設角色</button>
       <button id="export">匯出設定</button>
@@ -3043,6 +3053,81 @@ function walkStrip() {
   WALK_DIRS8.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, talk: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
 }
 setInterval(() => { if (walkOn) { walkTick++; walkStrip(); } }, 190);
+
+/* ---------- 地圖預覽：模擬角色在 RPG Maker 地圖上走 ----------
+   照 MV/MZ 的預設值：移動速度 4 → 每幀走 1/16 格；動畫等待 (9 − 4) × 3 = 15 幀換一個 pattern；
+   pattern 依序 1、2、1、0（1 是站立的中間欄，0、2 是兩隻腳；停下來回到 1）；角色往上移 6px（shiftY）。
+   行走圖的第 0 欄是本頁的 walk 1、第 2 欄是 walk 2。八方向用本頁的斜向圖（RPG Maker 本身要外掛）。 */
+const MAP_W = 5, MAP_H = 4, MAP_DIR = { "0,1":0, "-1,0":2, "1,0":6, "0,-1":4, "-1,1":1, "1,1":7, "-1,-1":3, "1,-1":5 };
+const ROUTE4 = [[1,0],[1,0],[1,0],[0,1],[0,1],[-1,0],[-1,0],[-1,0],[0,-1],[0,-1]];
+const ROUTE8 = [[1,1],[1,1],[1,0],[1,-1],[-1,-1],[-1,0],[-1,1],[-1,-1],[0,1],[0,-1]];
+const mapS = { x: 0, y: 0, tx: 0, ty: 0, dir: 0, pattern: 1, anim: 0, step: 0, auto: true, eight: false, keys: new Set(), frames: null, fkey: "" };
+function mapFrames() {
+  const k = JSON.stringify([state.part, state.col, state.heads, state.gap]);
+  if (mapS.fkey === k) return mapS.frames;
+  const out = {};
+  for (let d = 0; d < 8; d++) for (const w of [0, 1, 2]) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 48;
+    c.getContext("2d").putImageData(render({ ...state, dir: d, walk: w, blink: 0, talk: 0 }), 0, 0);
+    out[d + "|" + w] = c;
+  }
+  mapS.fkey = k; mapS.frames = out;
+  return out;
+}
+function mapNext() {
+  if (mapS.auto) { const r = mapS.eight ? ROUTE8 : ROUTE4; const m = r[mapS.step++ % r.length]; return m; }
+  const k = mapS.keys, dx = (k.has("ArrowRight") ? 1 : 0) - (k.has("ArrowLeft") ? 1 : 0), dy = (k.has("ArrowDown") ? 1 : 0) - (k.has("ArrowUp") ? 1 : 0);
+  return dx || dy ? [dx, dy] : null;
+}
+function mapTick() {
+  const moving = mapS.x !== mapS.tx || mapS.y !== mapS.ty;
+  if (!moving) {
+    const m = mapNext();
+    if (m) {
+      mapS.dir = MAP_DIR[m[0] + "," + m[1]];
+      const nx = mapS.x + m[0], ny = mapS.y + m[1];
+      if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) { mapS.tx = nx; mapS.ty = ny; }
+    }
+  }
+  const step = 1 / 16;
+  for (const a of ["x", "y"]) { const t = "t" + a; if (mapS[a] !== mapS[t]) mapS[a] = Math.abs(mapS[t] - mapS[a]) <= step ? mapS[t] : mapS[a] + Math.sign(mapS[t] - mapS[a]) * step; }
+  if (mapS.x !== mapS.tx || mapS.y !== mapS.ty || moving) {
+    if (++mapS.anim >= 15) { mapS.anim = 0; mapS.pattern = (mapS.pattern + 1) % 4; }
+  } else if (mapS.pattern !== 1 && ++mapS.anim >= 15) { mapS.anim = 0; mapS.pattern = 1; }
+}
+function mapDraw() {
+  const cv = $("map");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    ctx.fillStyle = (x + y) % 2 ? "#7fa86a" : "#86ae70";
+    ctx.fillRect(x * 48, y * 48, 48, 48);
+    ctx.fillStyle = "rgba(0,0,0,.06)";
+    ctx.fillRect(x * 48, y * 48 + 47, 48, 1); ctx.fillRect(x * 48 + 47, y * 48, 1, 48);
+  }
+  const fr = mapFrames(), col = [0, 1, 2, 1][mapS.pattern];            // pattern 0、1、2、3 → 行走圖的欄 0、1、2、1（RPG Maker 的 pattern()）
+  const walk = col === 0 ? 1 : col === 2 ? 2 : 0;
+  ctx.fillStyle = "rgba(0,0,0,.18)";                                   // 腳下的影子
+  ctx.beginPath(); ctx.ellipse(mapS.x * 48 + 24, mapS.y * 48 + 43, 11, 3, 0, 0, 7); ctx.fill();
+  ctx.drawImage(fr[mapS.dir + "|" + walk], Math.round(mapS.x * 48), Math.round(mapS.y * 48) - 6);
+}
+function mapLoop() { mapTick(); mapDraw(); requestAnimationFrame(mapLoop); }
+function mapInit() {
+  const cv = $("map");
+  if (!cv) return;
+  cv.addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) { e.preventDefault(); mapS.keys.add(e.key); if (mapS.auto) { mapS.auto = false; mapBtns(); } } });
+  cv.addEventListener("keyup", e => mapS.keys.delete(e.key));
+  cv.addEventListener("blur", () => mapS.keys.clear());
+  $("mapT").onclick = () => { mapS.auto = !mapS.auto; if (mapS.auto) Object.assign(mapS, { step: 0, x: 0, y: 0, tx: 0, ty: 0 }); mapBtns(); };
+  $("map8").onclick = () => { mapS.eight = !mapS.eight; Object.assign(mapS, { step: 0, x: 0, y: 0, tx: 0, ty: 0, auto: true }); mapBtns(); };   // 換路線從左上角重新走
+  mapBtns();
+  requestAnimationFrame(mapLoop);
+}
+function mapBtns() {
+  $("mapT").textContent = mapS.auto ? "地圖預覽：自動繞圈" : "地圖預覽：方向鍵操作";
+  $("map8").textContent = mapS.eight ? "路線：八方向（含斜走）" : "路線：四方向";
+}
 /* 方向：按鈕切換大圖的方向，下面一排是八個方向的縮圖 */
 function dirs() {
   const bar = $("dirs"), strip = $("dirstrip");
@@ -3234,6 +3319,7 @@ load();
 refresh();
 blinkStep([]);
 talkStep([]);
+mapInit();
 </script>
 </body>
 </html>
