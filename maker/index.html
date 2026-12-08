@@ -2849,8 +2849,8 @@ function compose(state) {
       if (src && (window.MASK_HAIR || {})[src.name]) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0);
     }
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
-    if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
-      const hv = it("back").rows && (handOf("back", it("back")) || {})[dir];
+    if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
+      const bp = it("back"), hv = bp.rows && (dir === "front" ? bp : (handOf("back", bp) || {})[dir]);
       if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, null, "back");
     }
   }
