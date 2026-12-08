@@ -3,6 +3,8 @@
 //   node tools/render.mjs --list                 列出每個部位的選項（索引與名稱）
 //   node tools/render.mjs out.png spec.json      依 spec 輸出一張總覽圖
 //   node tools/render.mjs --check                檢查每個部件、每個手畫方向的列寬
+//   node tools/render.mjs --faceset out.png spec.json   每個 cell 出一張 RPG Maker 臉圖（576×288），由上往下接成一張
+//                                                （cell 的 dir、walk、blink、talk 不用；spec.bg 為臉圖背景，預設透明）
 //
 // spec.json：
 // {
@@ -99,6 +101,33 @@ if (args[0] === "--list") {
   const bad = check();
   console.log(bad.length ? bad.join("\n") : "OK");
   process.exit(bad.length ? 1 : 0);
+} else if (args[0] === "--faceset") {
+  const [, out, specFile] = args;
+  if (!out || !specFile) { console.error("用法：node tools/render.mjs --faceset out.png spec.json"); process.exit(2); }
+  const spec = JSON.parse(fs.readFileSync(specFile, "utf8"));
+  const cells = spec.cells || [], gap = 4, W = 576, H = cells.length * (288 + gap) - gap;
+  const buf = Buffer.alloc(W * H * 4);
+  for (let i = 0; i < W * H; i++) buf.set([40, 40, 48, 255], i * 4);
+  ctx.__base = spec.base || {};
+  cells.forEach((cell, n) => {
+    ctx.__cell = cell; ctx.__bg = spec.bg || "";
+    const r = run(`(() => {
+      const idx = (k, v) => { if (typeof v === "number") return v; const i = PARTS[k].items.findIndex(it => it.name === v); if (i < 0) throw new Error("找不到部件 " + k + "/" + v); return i; };
+      const part = { ...state.part }, raw = { ...(__base.part || {}), ...(__cell.part || {}) };
+      for (const k of Object.keys(raw)) part[k] = idx(k, raw[k]);
+      return faceSheet({ ...state, part, col: { ...state.col, ...(__base.col || {}), ...(__cell.col || {}) }, heads: __cell.heads || __base.heads || state.heads, gap: !!(__cell.gap ?? __base.gap) }, __bg);
+    })()`);
+    const oy = n * (288 + gap);
+    for (let y = 0; y < 288; y++) for (let x = 0; x < W; x++) {
+      const si = (y * W + x) * 4, o = ((oy + y) * W + x) * 4;
+      if (r.img.data[si + 3]) buf.set(r.img.data.subarray(si, si + 4), o);
+      else buf.set(((x >> 3) + (y >> 3)) & 1 ? [70, 70, 80, 255] : [55, 55, 65, 255], o);
+      if (x % 144 === 0 || y % 144 === 0) buf.set([200, 60, 60, 255], o);   // 格線（只畫在總覽圖上）
+    }
+    console.log(`第 ${n + 1} 張：放大 ${r.scale} 倍，${r.cells.join("、")}`);
+  });
+  fs.writeFileSync(out, png(W, H, buf));
+  console.log(`${out}  ${W}×${H}  ${cells.length} 張臉圖`);
 } else {
   const [out, specFile] = args;
   if (!out || !specFile) { console.error("用法：node tools/render.mjs out.png spec.json"); process.exit(2); }

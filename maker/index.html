@@ -37,6 +37,9 @@
   #dirstrip .frame { font-size:10px; cursor:pointer; }
   #walkstrip .frame { flex:0 0 calc(25% - 6px); }
   #map { width:100%; max-width:480px; image-rendering:pixelated; border-radius:6px; outline:none; display:block; }
+  #faceprev { width:100%; max-width:480px; aspect-ratio:2; image-rendering:pixelated; border-radius:6px; display:block;
+    background:repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0/16px 16px; }
+  .chk { font-size:13px; color:var(--mute); display:flex; align-items:center; gap:4px; }
   #map:focus { box-shadow:0 0 0 2px var(--accent); }
   .note { font-size:13px; color:var(--mute); margin-top:8px; min-height:1.5em; }
   .note.err { color:var(--accent); }
@@ -102,6 +105,13 @@
       <button id="dlwalk" title="3 格 × 4 方向（下、左、右、上），檔名開頭的 $ 代表單一角色">下載行走圖（RPG Maker，144×192）</button>
       <button id="dlwalk8" title="3 格 × 8 方向：下、左、右、上、左下、右下、左上、右上；前四列跟四方向行走圖相同">下載八方向行走圖（144×384）</button>
     </div>
+    <div class="row">
+      <canvas id="faceprev" width="576" height="288" title="臉圖：第一格是目前的表情，其他格是常用表情"></canvas>
+    </div>
+    <div class="row">
+      <button id="dlface" title="RPG Maker MV/MZ 的臉圖（img/faces）：每格 144×144、4 欄 × 2 列，第一格是目前的表情">下載臉圖（576×288）</button>
+      <label class="chk"><input type="checkbox" id="faceBg">臉圖用目前背景色（不勾是透明）</label>
+    </div>
     <div class="row mapbox">
       <canvas id="map" width="240" height="192" tabindex="0" title="點一下後可以用方向鍵走（同時按兩個是斜走）"></canvas>
     </div>
@@ -133,6 +143,7 @@
 <script src="parts/hair-more.js"></script>
 <script src="parts/fantasy.js"></script>
 <script src="parts/hair-tail.js"></script>
+<script src="parts/faceset.js"></script>
 <script src="parts/presets.js"></script>
 <script src="parts/tall.js"></script>
 <script>
@@ -3023,7 +3034,7 @@ function colorGrid(slots) {
   }
   return grid;
 }
-function refresh() { paint($("big"), state, state.bg); build(); frames(); tframes(); dirs(); walkStrip(); headsBar(); save(); }
+function refresh() { paint($("big"), state, state.bg); build(); frames(); tframes(); dirs(); walkStrip(); headsBar(); facePreview(); save(); }
 
 /* ---------- 存檔 ----------
    部件用名稱存（不是索引），之後新增部件、順序變了也不會錯位；找不到的名稱用預設。
@@ -3276,7 +3287,7 @@ $("dlb").onclick = () => {
 BGS.forEach(c => {
   const b = el("button"); b.title = c || "透明";
   b.style.background = c || "repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px";
-  b.onclick = () => { state.bg = c; paint($("big"), state, state.bg); save(); };
+  b.onclick = () => { state.bg = c; paint($("big"), state, state.bg); if (faceOpt.bg) facePreview(); save(); };
   $("bgs").append(b);
 });
 const pick = n => Math.floor(Math.random() * n);
@@ -3345,6 +3356,22 @@ function walkSheet(dirList, name) {
 }
 $("dlwalk").onclick = () => walkSheet(WALK_DIRS, "$character.png");
 $("dlwalk8").onclick = () => walkSheet(WALK_DIRS8, "$character_8dir.png");
+/* 臉圖（parts/faceset.js 的 faceSheet）：預覽整張，背景照勾選 */
+const faceOpt = { bg: false };
+function facePreview() {
+  const c = $("faceprev");
+  if (!c || !window.faceSheet) return;
+  const r = faceSheet(state, faceOpt.bg ? state.bg : "");
+  c.getContext("2d").putImageData(r.img, 0, 0);
+  c.title = "臉圖（放大 " + r.scale + " 倍）：" + r.cells.map((n, i) => (i + 1) + " " + n).join("、");
+}
+$("faceBg").onchange = e => { faceOpt.bg = e.target.checked; facePreview(); };
+$("dlface").onclick = () => {
+  const out = document.createElement("canvas"); out.width = 576; out.height = 288;
+  out.getContext("2d").putImageData(faceSheet(state, faceOpt.bg ? state.bg : "").img, 0, 0);
+  const a = document.createElement("a");
+  a.download = "character_face.png"; a.href = out.toDataURL("image/png"); a.click();
+};
 $("dl1").onclick = () => download(1);
 $("dl8").onclick = () => download(8);
 $("reset").onclick = () => { resetState(); note("已重設成預設角色。"); refresh(); };
