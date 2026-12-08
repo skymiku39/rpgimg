@@ -110,6 +110,7 @@
 <script src="parts/diag-hair.js"></script>
 <script src="parts/diag-acc.js"></script>
 <script src="parts/hair-detail.js"></script>
+<script src="parts/hair-more.js"></script>
 <script>
 "use strict";
 const R = (row, n) => Array(n).fill(row);
@@ -1657,6 +1658,10 @@ function blinkFace(part, lvl, eyes = FRONT_EYES) {
     if (!open.length) continue;                              // 這隻眼本來就閉著
     let top = open[0];
     const bot = open[open.length - 1];
+    if (lvl === 1 && bot - top === 1 && !(top > 0 && has(top - 1, "O"))) {   // 豆豆眼這種沒有睫毛、只有兩列的眼睛：半閉只留下面那列
+      for (let c = a; c <= b; c++) if ("wel".includes(g[top][c])) g[top][c] = ".";
+      continue;
+    }
     if (top > 0 && has(top - 1, "O")) top--;                 // 連睫毛一起算
     const cols = [];
     for (let c = a; c <= b; c++) if ("Owel".includes(g[top][c])) cols.push(c);
@@ -2227,6 +2232,13 @@ function swayHem(part, dx) {
   return h ? { ...part, shift: { from: h[0], to: h[1], dx } } : part;
 }
 
+/* 頭上配件貼合髮型（parts/hair-more.js）：window.ACC_FIT["配件名"](配件, 瀏海, 方向) 回傳調整過的配件，沒回傳就照原樣。
+   配件和瀏海都已經轉成這個方向（還沒左右翻轉）。例如平頭的頭頂比較低，皇冠、光環跟著往下；耳機的頭箍沿著髮型的外框畫。 */
+function fitAcc(acc, hair, dir) {
+  const f = acc && acc.rows && (window.ACC_FIT || {})[acc.name];
+  return f && hair && hair.rows ? f(acc, hair, dir) || acc : acc;
+}
+
 /* 把各圖層疊成一張 48×48（還沒做踏步下沉、兩頭身、左右翻轉） */
 function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
@@ -2290,6 +2302,7 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
+    else if (key === "acc") stamp(img, fitAcc(V("acc", it("acc")), V("front", it("front")), dir), "acc", state.col, null, "acc");
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
       const hv = ((window.VIEWS || {})["back|" + it("back").name] || {})[dir];
