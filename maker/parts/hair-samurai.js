@@ -9,9 +9,7 @@
    借鏡：剪影優先（側面是往前折的一條、正面背面是頭頂一顆）、根部一圈白繩、髻本身只用 1/2/3 三階。
    畫法：
    - 後髮圖層本身只有一列透明（短髮，後面沒有頭髮），髻全部畫在 over（蓋在瀏海上面），各方向手畫。
-   - 正面也要畫在瀏海上面，但 tools/render.mjs --check 不認得 VIEWS 的 front 方向（會報「方向 front 不認得」），
-     主程式 compose() 卻是用 handOf()[dir] 取 over、dir 可以是 "front"。所以 front 用 Object.defineProperty 設成
-     不可列舉：主程式讀得到，--check 的 Object.entries() 跳過它。之後若有人用 { ...V[id] } 合併這一項，front 會掉，要重設。
+   - 正面也畫在瀏海上面：正面不走 VIEWS，部件本身帶 over（compose() 正面讀部件的 over）。
    - 三頭身 y < -2 會被裁掉，所以髻最高到 y-2，只有兩三列高。
    - 面向右：rside、rdiag、rbdiag 由 relit() 把每列髻的明暗左右反過來（翻轉後高光仍在左上），輪廓不變。 */
 (function () {
@@ -55,7 +53,7 @@
   const relit = rows => rows.map(r => r.replace(/[123]+/g, s => [...s].reverse().join("")));
   const ov = (y, rows) => ({ ...none, over: { y, rows } });
 
-  window.EXTRA.push({ key: "back", cat: "綁起來", g: "偏男", item: { name: "武士髻", y: 8, rows: none.rows } });
+  window.EXTRA.push({ key: "back", cat: "綁起來", g: "偏男", item: { ...none, name: "武士髻", over: { y: -2, rows: FRONT } } });
   const h = {
     back: ov(-2, BACK),
     side: ov(-2, SIDE),
@@ -65,6 +63,5 @@
     rdiag: ov(-2, relit(DIAG)),
     rbdiag: ov(-2, relit(BDIAG)),
   };
-  Object.defineProperty(h, "front", { value: ov(-2, FRONT), enumerable: false });
   V["back|武士髻"] = h;
 })();
