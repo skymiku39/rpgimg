@@ -152,6 +152,7 @@
 <script src="parts/suit-guard.js"></script>
 <script src="parts/acc-goggles.js"></script>
 <script src="parts/suit-academy.js"></script>
+<script src="parts/coat-scarf.js"></script>
 <script src="parts/suit-dirndl.js"></script>
 <script src="parts/hair-low-tail.js"></script>
 <script src="parts/shoes-boots-more.js"></script>
@@ -2656,7 +2657,7 @@ function hemRange(part, open) {
 }
 function swayHem(part, dx, dy = 0, open) {
   if (!dx || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
-  const h = hemRange(part, open);
+  const h = part.sway || hemRange(part, open);              // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   return h ? { ...part, shift: { from: h[0], to: h[1], dx, dy } } : part;
 }
 
@@ -2879,7 +2880,7 @@ function compose(state) {
       : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
-      const hv = !suited && it("coat").rows && (handOf("coat", it("coat")) || {}).side;
+      const hv = !suited && it("coat").rows && !it("coat").sleeveless && (handOf("coat", it("coat")) || {}).side;
       const h = hv && !hv.rows.some(r => r.trim()[10] === "O" && r.trim()[13] === "O") ? { ...SIDE_HAND, y: 28, rows: SIDE_HAND.rows.slice(1) } : SIDE_HAND;
       stamp(img, walk ? { ...h, x: walk === 1 ? 2 : -2 } : h, "skin", state.col, null, "hand");
     }
