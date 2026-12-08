@@ -1916,7 +1916,7 @@ const DIAG_CAP = { name:"cap-diag", y:3, rows: DIAG_HEAD.slice(0, 14).map((r, i)
 const BDIAG_CAP = { name:"cap-bdiag", y:3, rows: BDIAG_HEAD.slice(0, 14).map((r, i) => capRow(r, i, (y, c) => y >= 12 && c <= 8)) };
 /* 兩欄併成一欄時留哪一格：細節（領結、印花、白、金…）＞描邊＞暗面＞亮面＞底色＞透明，同分留靠中線的那格 */
 const PRI = ch => ch === "." ? 0 : "2S".includes(ch) ? 1 : ch === "1" ? 2 : "3s4".includes(ch) ? 3 : ch === "O" ? 4 : 5;
-const pick = (a, b, tie) => PRI(a) > PRI(b) ? a : PRI(b) > PRI(a) ? b : tie;
+const pickPri = (a, b, tie) => PRI(a) > PRI(b) ? a : PRI(b) > PRI(a) ? b : tie;
 const SHADE = { "1":"2", "2":"3", "S":"s" };
 const shade = ch => SHADE[ch] || ch;
 /* 軀幹：左前是遠側（左）第 8–9、10–11 欄各併成一欄，近側在第 14 欄後面多插一欄暗面（身體的側面），近側手臂往外一格；
@@ -1925,8 +1925,8 @@ const shade = ch => SHADE[ch] || ch;
 function diagTorso(row, b, y, wide, key) {
   /* 插進去的身體側面：素體只在 y20–25 用暗面，其他列照原色，免得跟腰側的暗點連成一條 */
   const ins = ch => (key === "base" || key === "body") && (y < 20 || y > 25) ? ch : shade(ch);
-  const o = (!b ? row.slice(0, 8) + pick(row[8], row[9], row[9]) + pick(row[10], row[11], row[11]) + row.slice(12, 15) + ins(row[14]) + row.slice(15, 23)
-                : row.slice(1, 9) + ins(row[9]) + row.slice(9, 12) + pick(row[12], row[13], row[12]) + pick(row[14], row[15], row[14]) + row.slice(16)).padEnd(24, ".").split("");
+  const o = (!b ? row.slice(0, 8) + pickPri(row[8], row[9], row[9]) + pickPri(row[10], row[11], row[11]) + row.slice(12, 15) + ins(row[14]) + row.slice(15, 23)
+                : row.slice(1, 9) + ins(row[9]) + row.slice(9, 12) + pickPri(row[12], row[13], row[12]) + pickPri(row[14], row[15], row[14]) + row.slice(16)).padEnd(24, ".").split("");
   /* 遠側的手臂（外緣描邊在第 e 欄；左後在右邊）：
      y20–21 肩膀收到身體後面；y22–25 只露出手臂外緣一欄（內側那欄改成身體邊緣的描邊）；y22–29 露出來的部分塗暗一階。
      比手臂寬的袖子、披掛（邊緣在第 e 欄外面）：y21–28 收窄一格、塗暗一階 */

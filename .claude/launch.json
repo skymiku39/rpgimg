@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "maker",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--no-project", "python", "-m", "http.server", "4317", "--bind", "127.0.0.1", "--directory", "maker"],
+      "port": 4317
+    }
+  ]
+}

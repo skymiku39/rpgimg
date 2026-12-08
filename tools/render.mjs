@@ -30,6 +30,16 @@ if (end < 0) throw new Error("找不到「介面」標記，index.html 的結構
 const stateSrc = html.slice(end).match(/const state = \{[\s\S]*?\n\};/);
 if (!stateSrc) throw new Error("找不到預設的 state");
 
+// 下面只執行「介面」標記之前的程式，介面段的錯誤（例如和繪圖段同名的頂層變數）會漏掉。
+// 瀏覽器裡外掛檔案和主程式共用同一個頂層範圍，所以把它們接成一段整個編譯一次，不執行。
+{
+  const scriptEnd = html.indexOf("</script>", start);
+  const plugins = [...html.matchAll(/<script src="(parts\/[^"]+)"><\/script>/g)]
+    .map(m => path.join(maker, m[1])).filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, "utf8"));
+  try { new vm.Script([...plugins, html.slice(start, scriptEnd)].join("\n;\n"), { filename: "index.html（整頁）" }); }
+  catch (e) { console.error("整頁編譯失敗，瀏覽器裡會整段不執行：" + e.message); process.exit(1); }
+}
+
 class ImageData { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } }
 const ctx = vm.createContext({ console, ImageData });
 ctx.window = ctx;
