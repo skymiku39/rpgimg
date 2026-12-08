@@ -3578,7 +3578,7 @@ $("importFile").onchange = async () => {
   const bad = [];
   const test = (name, p, w) => p.rows && p.rows.forEach((r, i) => { if (r.length !== w) bad.push(`${name} 第 ${i} 列寬 ${r.length}`); });
   test("身體", BASE, 24);
-  for (const k of Object.keys(PARTS)) PARTS[k].items.forEach(it => test(`${PARTS[k].label}/${it.name}`, it, it.mirror ? it.rows[0].length : 24));
+  for (const k of Object.keys(PARTS)) PARTS[k].items.forEach(it => test(`${PARTS[k].label}/${it.name}`, it, it.mirror || it.x || it.views ? it.rows[0].length : 24));   // 小部件、背後部位（手畫 views，可超過 24 欄）以第一列為準，同 render.mjs --check
   for (const k of Object.keys(PARTS)) PARTS[k].items.forEach(it => { if (it.rows && !it.cat) bad.push(`${PARTS[k].label}/${it.name} 沒有分類`); });
   window.__bad = bad;
   if (bad.length) console.error("部件列寬有誤：\n" + bad.join("\n"));
