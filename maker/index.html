@@ -2445,7 +2445,7 @@ function swayHem(part, dx, dy = 0, open) {
 /* 頭上配件貼合髮型（parts/hair-more.js）：window.ACC_FIT["配件名"](配件, 瀏海, 方向) 回傳調整過的配件，沒回傳就照原樣。
    配件和瀏海都已經轉成這個方向（還沒左右翻轉）。例如平頭的頭頂比較低，皇冠、光環跟著往下；耳機的頭箍沿著髮型的外框畫。 */
 function fitAcc(acc, hair, dir) {
-  const f = acc && acc.rows && (window.ACC_FIT || {})[acc.name];
+  const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];
   return f && hair && hair.rows ? f(acc, hair, dir) || acc : acc;
 }
 
