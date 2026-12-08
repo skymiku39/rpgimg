@@ -53,6 +53,8 @@
   .chips.groups button { font-size:14px; padding:6px 16px; }
   .chips.gender { align-items:center; }
   .chips .glabel { font-size:12px; opacity:.7; }
+  .chips input.search { margin-left:auto; min-width:14em; padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font:inherit; font-size:13px; }
+  .nohit { color:var(--mute); padding:12px 0; }
   #presets { flex-direction:column; align-items:stretch; gap:6px; }
   #presets .pgroup { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
   #presets .pgroup button { padding:3px 8px; font-size:13px; }
@@ -3011,6 +3013,33 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 const ui = { group:"全部", tab:{}, gender:"全部" };
 const vis = it => ui.gender === "全部" || !it.g || it.g === ui.gender;
+/* 搜尋部件（2026-12-09）：比對部件名稱、分類（例如「奇幻・傳統」）、部位名稱（例如「鞋子」）與風格標籤，跟 vis() 疊加。
+   搜尋時各部位不分分頁、只列符合的部件，沒有符合的部位整區收起；全部都沒有就顯示「沒有符合的部件」。
+   「隨機一個」不看搜尋，照舊只看風格篩選——搜尋常讓某些部位一件都不剩，拿來抽會抽不到東西。
+   參考：https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
+   借鏡：LPC 產生器的使用者要的是「最上面一個搜尋框，打 bow 就在對應的分頁裡看到弓」，而且它本來就會把不適用目前體型的部件藏起來——
+   所以這裡把搜尋框放在分組鈕／風格那一列、結果留在原本部位區塊裡，並和風格篩選疊加，而不是另開一個結果清單。 */
+const searchBox = el("input");
+searchBox.type = "search"; searchBox.placeholder = "搜尋部件（例如：帽、靴、奇幻）"; searchBox.className = "search";
+searchBox.setAttribute("aria-label", "搜尋部件");
+const query = () => searchBox.value.trim().toLowerCase();
+const hit = (key, it) => { const q = query(); return !q || [it.name, it.cat, PARTS[key].label, it.g].some(s => s && s.toLowerCase().includes(q)); };
+let composing = false, searchTimer = 0;
+function rebuildKeepFocus() {
+  const focused = document.activeElement === searchBox, a = searchBox.selectionStart, b = searchBox.selectionEnd;
+  build();
+  if (focused) { searchBox.focus(); try { searchBox.setSelectionRange(a, b); } catch (e) {} }
+}
+searchBox.addEventListener("compositionstart", () => { composing = true; });   // 注音、倉頡選字中不重建，免得打斷輸入法
+searchBox.addEventListener("compositionend", () => { composing = false; searchBox.dispatchEvent(new Event("input")); });
+searchBox.addEventListener("input", () => {
+  if (composing) return;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(rebuildKeepFocus, 120);           // 縮圖要重畫，打字時稍微等一下
+});
+searchBox.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !composing && searchBox.value) { e.preventDefault(); searchBox.value = ""; clearTimeout(searchTimer); rebuildKeepFocus(); }
+});
 function chips(cls, list, cur, onPick) {
   const box = el("div", "chips " + cls);
   for (const [name, n] of list) {
@@ -3029,10 +3058,14 @@ function build() {
   const gbar = chips("gender", [["全部"], ["偏女"], ["偏男"]], ui.gender, g => { ui.gender = g; build(); });
   gbar.prepend(el("span", "glabel", "風格："));
   gbar.append(el("span", "glabel", "只是篩選清單，不鎖部件；中性的兩邊都會出現。"));
+  gbar.append(searchBox);
   panels.append(gbar);
-  const suit = PARTS.suit.items[state.part.suit];
+  const suit = PARTS.suit.items[state.part.suit], q = query();
+  let any = false;
   for (const key of ui.group === "全部" ? SHOW : GROUPS[ui.group]) {
-    const P = PARTS[key], cats = Object.keys(CATS[key]), tab = ui.tab[key] || "全部";
+    const P = PARTS[key], cats = Object.keys(CATS[key]), tab = q ? "全部" : ui.tab[key] || "全部";   // 搜尋時不分分頁
+    if (q && !P.items.some(it => vis(it) && hit(key, it))) continue;   // 沒有符合的部位整區收起
+    any = true;
     const outer = el("section"), h = el("h2", "", P.label);
     let sec = outer;
     if (suit.rows && LOCKED_BY_SUIT.includes(key)) {         // 穿全套時鎖住
@@ -3046,14 +3079,17 @@ function build() {
       continue;
     }
     h.append(el("small", "", "目前：" + P.items[state.part[key]].name));
-    const shown = (it, i) => vis(it) || state.part[key] === i;   // 正在穿的那件不管篩選都留著
-    sec.append(h, chips("", [["全部", P.items.filter(shown).length], ...cats.map(c => [c, P.items.filter((it, i) => it.cat === c && shown(it, i)).length])],
+    const shown = q ? (it => vis(it) && hit(key, it))            // 搜尋時只列符合的
+                    : ((it, i) => vis(it) || state.part[key] === i);   // 正在穿的那件不管篩選都留著
+    if (q) sec.append(h);
+    else sec.append(h, chips("", [["全部", P.items.filter(shown).length], ...cats.map(c => [c, P.items.filter((it, i) => it.cat === c && shown(it, i)).length])],
       tab, t => { ui.tab[key] = t; build(); }));
     const body = el("div", "body"), list = el("div", "list");
     body.append(list, colorGrid(PART_COLORS[key]));
     sec.append(body);
     sec = list;
     (tab === "全部" ? cats : [tab]).forEach((cat, gi) => {
+      if (q && !P.items.some((it, i) => (it.cat === cat || (!it.cat && gi === 0)) && shown(it, i))) return;   // 搜尋時空的分類不列標題
       if (tab === "全部") sec.append(el("div", "cat", cat));
       const box = el("div", "opts");
       P.items.forEach((it, i) => {
@@ -3069,6 +3105,7 @@ function build() {
     });
     panels.append(outer);
   }
+  if (q && !any) panels.append(el("p", "nohit", `沒有符合「${searchBox.value.trim()}」的部件。按 Esc 清空搜尋。`));
 }
 function colorGrid(slots) {
   const grid = el("div", "colors");
