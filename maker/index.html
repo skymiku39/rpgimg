@@ -1428,7 +1428,7 @@ PARTS.suit = { label:"全套", slot:"suit", items: [
   { name:"禮服", y:19, rows: rowsOf("top", "細肩帶").slice(0, 7).concat([".....OSO22222222OSO....."], rowsOf("bottom", "禮服長裙")) },
 ]};
 const LOCKED_BY_SUIT = ["top", "coat", "bottom"];
-const SHOW = ["front", "back", "face", "mouth", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc"];
+const SHOW = ["front", "back", "face", "mouth", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc", "acc2"];
 
 /* ---------- 分類 ---------- */
 const CATS = {
@@ -1500,14 +1500,18 @@ const GENDER = {
 };
 for (const [g, map] of Object.entries(GENDER)) for (const [k, names] of Object.entries(map))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.g = g; else console.error("性別標籤找不到部件：" + k + "/" + n); }
-const GROUPS = { "頭部":["front","back","face","mouth"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc"] };
+/* 配件 2（2026-12-08）：RPG Maker 官方角色產生器的配件分兩格（AccA、AccB），精靈耳才能跟帽子一起戴。配件 2 畫在配件下面（頭盔、兜帽蓋住耳朵，只露耳尖）。
+   跟配件共用同一份清單（items 是同一個陣列），轉方向、貼合髮型都照配件的規則（compose 裡用 "acc" 的鍵），只有色卡分開 */
+PARTS.acc2 = { label:"配件 2", slot:"acc2", items: PARTS.acc.items };
+CATS.acc2 = CATS.acc;
+const GROUPS = { "頭部":["front","back","face","mouth"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc","acc2"] };
 /* 每個部位旁邊放它自己的色卡 */
 const PART_COLORS = { front:["hair"], back:["hair"], face:["eye","skin"], mouth:["skin"], top:["top","accent","tie"],
                       coat:["coat","accent","tie"], suit:["suit","accent","tie"],
-                      bottom:["bottom","accent","tie"], socks:["socks","accent"], shoes:["shoes"], acc:["acc"],
+                      bottom:["bottom","accent","tie"], socks:["socks","accent"], shoes:["shoes"], acc:["acc"], acc2:["acc2"],
                       under:["under","accent"], body:["skin"] };
 
-const ORDER = ["back", "base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "face", "front", "acc"];
+const ORDER = ["back", "base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "face", "front", "acc2", "acc"];
 
 /* ---------- 色卡 ---------- */
 const SLOTS = {
@@ -1524,6 +1528,7 @@ const SLOTS = {
   under:  { label:"內衣褲", colors:["#fafafc","#f8d8e0","#cfe0f4","#f2e6d0","#9aa0b0","#2e2c38","#34406e","#e87896"] },
   shoes:  { label:"鞋子", colors:["#603834","#2e2c38","#aa2c34","#fafafc","#34406e","#c9a060"] },
   acc:    { label:"配件", colors:["#d63442","#f8e070","#2e2c38","#fafafc","#f08ab0","#3a6fd8","#7cc49a"] },
+  acc2:   { label:"配件 2", colors:["#f8e070","#d63442","#2e2c38","#fafafc","#f08ab0","#3a6fd8","#7cc49a"] },
 };
 
 /* ---------- 換色 ---------- */
@@ -2711,9 +2716,9 @@ function compose(state) {
   const waist = !!it("body").waist;                       // 收腰：衣服腰側暗一階（waistPart）
   const V = (key, part) => waistPart(key, waist, dir, sway(key, dg ? diagView(key, W(key, part), dir, walk, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), walk, dir, two, lf)));
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
-  const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "back", "cap", "front", "acc"]
-    : side ? ["back", "base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc"]
-    : dg ? ORDER.slice(0, -2).concat(["cap", "front", "acc"]) : ORDER;
+  const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "back", "cap", "front", "acc2", "acc"]
+    : side ? ["back", "base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc2", "acc"]
+    : dg ? ORDER.slice(0, -3).concat(["cap", "front", "acc2", "acc"]) : ORDER;
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
       : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
@@ -2753,6 +2758,7 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
+    else if (key === "acc2") stamp(img, fitAcc(tallAcc(V("acc", it("acc2")), it("acc2"), dir, D.flip, state.heads), V("front", it("front")), dir), "acc2", state.col, null, "acc");
     else if (key === "acc") stamp(img, fitAcc(tallAcc(V("acc", it("acc")), it("acc"), dir, D.flip, state.heads), V("front", it("front")), dir), "acc", state.col, null, "acc");
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
@@ -2783,7 +2789,7 @@ const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方�
 const twoCache = new Map();
 function twoHeadRows(state) {
   /* 瀏海、表情、配件最低只到 y19，碰不到會抽的列：換成固定的值再算，縮圖換這三區時可以共用快取 */
-  const base = { ...state, part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000" } };
+  const base = { ...state, part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0, acc2: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000", acc2: "#000000" } };
   const CUT = TWO_CUTS[state.heads];
   const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col]);
   if (twoCache.has(ck)) return twoCache.get(ck);
@@ -2884,9 +2890,9 @@ function paint(canvas, state, bg) {
 
 /* ---------- 介面 ---------- */
 const state = {
-  part: { front:0, back:2, face:0, mouth:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0 },
+  part: { front:0, back:2, face:0, mouth:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0, acc2:0 },
   col: { under:"#fafafc", suit:"#3c4a7c", coat:"#3c4a7c", hair:"#3c3446", skin:"#ffe6d4", eye:"#3a6fd8", top:"#fafafc", accent:"#3c4a7c", tie:"#d63442",
-         bottom:"#34406e", socks:"#3c3a48", shoes:"#603834", acc:"#d63442" },
+         bottom:"#34406e", socks:"#3c3a48", shoes:"#603834", acc:"#d63442", acc2:"#f8e070" },
   bg: "#789f82",
   heads: 2.5,                                                // 3 三頭身、2.5 兩頭半（矮胖）、2 兩頭身（後兩種由三頭身撐寬、抽列做出來）
   gap: false,                                                // true：正面、背面兩腿之間留空隙；false：併攏
@@ -3240,6 +3246,7 @@ $("rand").onclick = () => {
   if (Math.random() > .25) state.part.suit = 0;              // 全套和外套不要每次都出現
   if (Math.random() > .4) state.part.coat = 0;
   if (Math.random() > .3) state.part.mouth = 0;             // 嘴巴多半跟表情
+  if (Math.random() > .25 || state.part.acc2 === state.part.acc) state.part.acc2 = 0;   // 配件 2 偶爾才戴
   if (ui.gender === "偏男" && Math.random() > .25) state.part.back = 0;   // 偏男多半不留後面的長髮
   /* 配色：相鄰的兩塊（頭髮和上衣、上衣和下身、外套和上衣、下身和襪子、鞋子…）明暗太接近，縮小後會糊成一團。
      抽 40 組，留「相鄰兩塊明度差的最小值」最大的那組（2026-12-08，參考 SLYNYRD 的 value balance） */

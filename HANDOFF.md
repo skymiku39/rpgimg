@@ -10,7 +10,7 @@
 
 ## 目前狀態一句話
 
-三頭身站姿的換裝頁可以用，共 13 個部位、182 個選項，八個方向都看得到，有三頭身／兩頭半（矮胖，2026-12-08 起是預設）／兩頭身、三種體型、走路兩步；正面、背面預設兩腿併攏（可切成分開）。正面全部是手畫的；左前、左後（45 度）在 2026-12-08 重做成真正的四分之三視角：頭、臉、頭髮、頭上配件是手畫的，身體與衣服用斜向專用的規則轉；側面與背面大多是規則轉的，一部分配件、後髮、外套另外手畫（見「外掛檔案」）。2026-12-08 第二批：斜向走路改成沿斜線跨步擺手、面向右時不對稱部件留在原本那側、兩頭身腿加長、寬肩側面變寬，並補了 4 種偏男髮型、3 件偏男外套、3 雙偏男鞋（見各節）；第三輪加了 4 件奇幻的頭上配件：兜帽、騎士頭盔、精靈耳、神官帽（`parts/fantasy.js`）。可以下載 RPG Maker MV/MZ 的行走圖（四方向 `$character.png` 144×192、八方向 `$character_8dir.png` 144×384），但還沒有放進 RPG Maker 實際測過。
+三頭身站姿的換裝頁可以用，共 14 個部位（含配件 2）、182 個選項，八個方向都看得到，有三頭身／兩頭半（矮胖，2026-12-08 起是預設）／兩頭身、三種體型、走路兩步；正面、背面預設兩腿併攏（可切成分開）。正面全部是手畫的；左前、左後（45 度）在 2026-12-08 重做成真正的四分之三視角：頭、臉、頭髮、頭上配件是手畫的，身體與衣服用斜向專用的規則轉；側面與背面大多是規則轉的，一部分配件、後髮、外套另外手畫（見「外掛檔案」）。2026-12-08 第二批：斜向走路改成沿斜線跨步擺手、面向右時不對稱部件留在原本那側、兩頭身腿加長、寬肩側面變寬，並補了 4 種偏男髮型、3 件偏男外套、3 雙偏男鞋（見各節）；第三輪加了 4 件奇幻的頭上配件：兜帽、騎士頭盔、精靈耳、神官帽（`parts/fantasy.js`）。可以下載 RPG Maker MV/MZ 的行走圖（四方向 `$character.png` 144×192、八方向 `$character_8dir.png` 144×384），但還沒有放進 RPG Maker 實際測過。
 
 ## 資料夾
 
@@ -265,6 +265,7 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 | 襪子 | 8 | 短襪、長襪 |
 | 鞋子 | 11 | 鞋子、靴子 |
 | 配件 | 23 | 頭上、臉上 |
+| 配件 2 | （同配件） | 跟配件共用同一份清單，可以同時戴兩件（例如帽子＋精靈耳、貓耳＋眼鏡） |
 
 數量包含「無」與嘴巴的「跟表情」，共 182 個選項。其中 14 件在 `maker/parts/male.js`：西裝褲、工作褲、牛仔褲、及膝短褲、西裝全套、學蘭、連身工作服、騎士服、POLO衫、無袖帽T、開領襯衫、棒球帽、頭帶、耳機。2026-12-08 再加 10 件偏男：`hair-more.js` 的兩側推短、中分短髮、狼尾、亂翹；`cloth-more.js` 的飛行夾克、軍裝外套、連帽外套（短外套）、皮鞋、運動鞋（鞋子）、工作靴（靴子）。
 
@@ -278,6 +279,7 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 - 方向：大圖下方八個方向按鈕和一排縮圖，點了切換大圖的方向。
 - 頭身：大圖下方「三頭身／兩頭身」切換。
 - 走路：方向縮圖下方有八個方向的走路預覽（第一列下、左、右、上，第二列四個斜向），可以關掉動畫。
+- 配件 2（2026-12-08）：`PARTS.acc2` 跟配件共用 `items`，有自己的色卡（`acc2`）。`compose()` 用配件的規則轉方向、貼合髮型（`V("acc", …)`、`fitAcc`、`tallAcc`），畫在配件下面，所以頭盔、兜帽會蓋住精靈耳，只露耳尖。存檔多存 `acc2`，舊存檔沒有就是「無」。隨機時 75% 不戴。
 - 地圖預覽（2026-12-08，`mapInit()` 等）：行走圖下方一張 5×4 格的草地，角色照 RPG Maker MV/MZ 的預設在上面走：移動速度 4（每幀 1/16 格）、動畫等待 (9 − 4) × 3 = 15 幀換一個 pattern、pattern 0–3 對應行走圖的欄 0、1、2、1、停下來回到中間欄、角色往上移 6px，腳下畫一個橢圓影子。可自動繞圈（四方向或含斜走的八方向路線），點地圖後也可以用方向鍵走（同時按兩個是斜走）。這是在沒有 RPG Maker 的情況下最接近實機的檢查，但仍然不是實機。
 - 說話：大圖下方「說話動畫」開關與閉嘴、半開、張開三格預覽；動畫是一段開合 3–6 次再停 1–3 秒，跟眨眼各自計時。
 - 下載：48×48、放大 8 倍、眨眼三格（144×48）、說話三格（`character_talk.png`，144×48）、八方向一排（384×48）、RPG Maker 行走圖（144×192）、八方向行走圖（144×384）。
@@ -341,6 +343,7 @@ node tools/render.mjs out.png spec.json       依 spec 輸出總覽圖
 | [SLYNYRD Pixelblog 22](https://www.slynyrd.com/blog/2019/10/21/pixelblog-22-top-down-character-sprites)、[Pixelblog 55](https://slynyrd.com/blog/2025/3/24/pixelblog-55-top-down-character-animation) | 小尺寸角色頭佔身高 1/3–1/2；各方向排成一圈比對，四肢粗細長度要一致（一格差很多）；手和前臂的顏色在各姿勢都要分得出來；頭髮高光隨方向穩定移動；走路靠頭的上下起伏表現 | 兩頭半的手臂加粗、側面不撐太厚；面向右的高光（`autoRelight`） |
 | [RPG Maker 官方部落格：charsets structure](https://rpgmakerweb.com/blog/charsets-structure-and-avoiding-traps)、[BF Project sprite tutorial](https://bfproject.neocities.org/en/tutorials_and_plugins/sprites) | 3 欄×4 列，列序下、左、右、上，中間欄是站立；`$` 開頭是單一角色；角色預設往上移 6px（`!` 取消）；寬度不要超過一格 | 確認下載的行走圖格式正確（`WALK_DIRS`、`[1,0,2]`）；撐寬後最寬約 22 格，仍在 48 以內 |
 | [itch.io 的 walk cycle 討論](https://itch.io/blog/526535/pixel-art-walk-cycle-animation) | 兩腳都著地的那格比較高一格（bob） | 跟現有做法一致：踏步兩格下沉一格 |
+| [Steam：MZ Hero Character Generator](https://store.steampowered.com/app/3364430/RPG_Maker_MZ__Hero_Character_Generator_for_MZ) 等官方角色產生器的部件表 | 配件分 AccA、AccB 兩格，另外有獸耳、眼鏡 | 加「配件 2」（`PARTS.acc2`），共用配件清單 |
 | [RPG Maker MV 的 animationWait 討論](https://galvs-scripts.com/2020/08/31/mz-character-frames/)、[Steam 討論](https://steamcommunity.com/app/363890/discussions/0/3767857092593470238) | 預設 pattern 順序 1-2-3-2、動畫等待 (9 − 移動速度) × 3 幀 | 地圖預覽的速度與 pattern |
 | [Clip Studio chibi 指南](https://tips.clip-studio.com/en-us/articles/4863) 等 Q 版教學 | Q 版四肢是短而粗的管子、手像連指手套；明顯的腰身或長軀幹會變成「大頭娃娃」 | 兩頭半加粗手臂；收腰在兩頭半只剩一兩列、維持很淡 |
 | [itch.io：pixel tutorial medieval helmets](https://itch.io/t/2191186/pixel-tutorial-medieval-helmets) | 先抓輪廓再開臉的洞；barbute 是圓頂圓柱、T 字開口；頭頂一條稜線（comb）、鉚釘；同一片金屬亮暗要有變化 | 騎士頭盔的圓頂、稜線、金鉚釘、護鼻（2026-12-08 第三輪） |
