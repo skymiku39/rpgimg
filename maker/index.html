@@ -81,6 +81,11 @@
       <button id="dlb">下載眨眼 3 格</button>
     </div>
     <div class="row" id="frames"></div>
+    <div class="row">
+      <button id="talkT">說話動畫：開</button>
+      <button id="dlt" title="閉嘴、半開、張開，144×48">下載說話 3 格</button>
+    </div>
+    <div class="row" id="tframes"></div>
     <div class="row dirs" id="dirs"></div>
     <div class="row" id="dirstrip"></div>
     <div class="row">
@@ -110,6 +115,9 @@
 <script src="parts/diag-hair.js"></script>
 <script src="parts/diag-acc.js"></script>
 <script src="parts/hair-detail.js"></script>
+<script src="parts/facing.js"></script>
+<script src="parts/cloth-more.js"></script>
+<script src="parts/hair-more.js"></script>
 <script>
 "use strict";
 const R = (row, n) => Array(n).fill(row);
@@ -1042,6 +1050,19 @@ PARTS.top.items.push(
 );
 PARTS.top.items.unshift({ name:"無" });      // 上衣、下身也能不穿，露出素體，方便換衣服
 PARTS.bottom.items.unshift({ name:"無" });
+/* 嘴巴：跟表情分開的部件（2026-12-08）。表情只畫眼睛、眉毛、腮紅，嘴巴另外選；「跟表情」用該表情原本畫的嘴（見 splitMouth）。
+   嘴巴只能畫在 y15–16，顏色由膚色算（m、M），所以沒有自己的色卡。開合由 talkMouth() 自動做，不用另外畫。 */
+PARTS.mouth = { label:"嘴巴", slot:"eye", items: [
+  { name:"跟表情", auto:true },
+  { name:"無" },
+  { name:"一般",   y:15, rows: ["...........mm..........."] },
+  { name:"開口笑", y:15, rows: ["..........mMMm.........."] },
+  { name:"貓嘴",   y:15, rows: ["..........m..m..........", "...........mm..........."] },
+  { name:"驚訝",   y:15, rows: ["...........MM...........", "...........MM..........."] },
+  { name:"一字嘴", y:15, rows: ["..........mmmm.........."] },
+  { name:"波浪嘴", y:15, rows: ["..........m.m...........", "...........m.m.........."] },
+  { name:"吐舌",   y:15, rows: ["..........mMMm..........", "...........PP..........."] },
+] };
 /* 內衣褲：畫在素體上、所有衣服底下。y19 起每列一格，N 是空列。 */
 const N = "........................";
 const TANK = L(`
@@ -1079,9 +1100,9 @@ const BLOOMERS = L(`
   .......O23222232O.......
   .......O22OOOO22O.......
   .......OAAO..OAAO.......`);   // 從 y29 起
-/* 體型：只改素體的明暗，輪廓不變，所以所有衣服兩種體型都能穿 */
+/* 體型：只改明暗，輪廓不變，所以所有衣服兩種體型都能穿。收腰另外讓上衣、全套、外套、內衣的腰側暗一階（waistPart），穿上衣服也看得出來 */
 PARTS.body = { label:"體型", slot:"skin", items: [
-  { name:"收腰" },
+  { name:"收腰", waist:true },   // 素體不另外畫；穿上衣時衣服的腰側暗一階（waistPart）
   { name:"直筒", y:20, rows: L(`
     ......OSSSSSSSSSSO......
     .....OSSSSSSSSSSSSO.....
@@ -1395,13 +1416,14 @@ PARTS.suit = { label:"全套", slot:"suit", items: [
   { name:"禮服", y:19, rows: rowsOf("top", "細肩帶").slice(0, 7).concat([".....OSO22222222OSO....."], rowsOf("bottom", "禮服長裙")) },
 ]};
 const LOCKED_BY_SUIT = ["top", "coat", "bottom"];
-const SHOW = ["front", "back", "face", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc"];
+const SHOW = ["front", "back", "face", "mouth", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc"];
 
 /* ---------- 分類 ---------- */
 const CATS = {
   front:  { "齊瀏海":["姬髮式","妹妹頭","眉上瀏海"], "分線・斜瀏海":["中分","斜瀏海","遮單眼"],
             "短髮・蓬鬆":["鮑伯頭","刺刺短髮","蓬蓬捲","後梳短髮","呆毛短髮","清爽短髮","側分短髮","平頭"] },
   back:   { "放下":["及肩","長髮","超長髮","外翹"], "綁起來":["雙馬尾","側馬尾","丸子頭","低雙馬尾","麻花辮"] },
+  mouth:  { "嘴巴":["一般","開口笑","貓嘴","驚訝","一字嘴","波浪嘴","吐舌"] },
   face:   { "平常":["一般","大眼","鳳眼","豆豆眼","貓嘴","閉眼"], "英氣":["帥氣","冷酷","粗眉"],
             "情緒":["想睡","開心","單眼眨眼","生氣","驚訝","哭哭","害羞"] },
   top:    { "制服":["水手服","短袖襯衫","立領制服","毛衣背心","襯衫領帶","西裝制服"],
@@ -1435,6 +1457,22 @@ for (const [id, r] of Object.entries(window.REDRAW || {})) {
   if (!it) { console.error("REDRAW 找不到部件：" + id); continue; }
   Object.assign(it, r, { rows: r.rows.map(x => x.trim()) });
 }
+/* 把表情裡的嘴（y15–16 的 m、M）拆出來存在 it.mouth，表情本身只留眼睛、眉毛、腮紅；手畫的方向（parts/*.js 的 VIEWS["face|…"]）一樣拿掉嘴，
+   嘴巴改由「嘴巴」部件照臉的規則轉方向（斜向的位置跟手畫的開心、哭哭一致） */
+(function splitMouth() {
+  const strip = rows => rows.map(r => r.replace(/[mM]/g, "."));
+  for (const it of PARTS.face.items) {
+    if (!it.rows) continue;
+    const rows = it.rows.map((r, i) => it.y + i >= 15 ? r.replace(/[^mM]/g, ".") : ".".repeat(r.length));
+    const keep = rows.map((r, i) => [r, it.y + i]).filter(([r]) => /[mM]/.test(r));
+    if (keep.length) it.mouth = { name: "表情嘴|" + it.name, y: keep[0][1], rows: keep.map(([r]) => r) };
+    it.rows = strip(it.rows);
+  }
+  for (const [id, v] of Object.entries(window.VIEWS || {})) {
+    if (!id.startsWith("face|") || !v) continue;
+    for (const d of Object.keys(v)) if (v[d] && v[d].rows) v[d] = { ...v[d], rows: strip(v[d].rows) };
+  }
+})();
 for (const k of Object.keys(CATS)) for (const [cat, names] of Object.entries(CATS[k]))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.cat = cat; }
 /* 性別只是篩選用的標籤（it.g），不鎖任何部件；沒標的是中性，兩邊都會出現 */
@@ -1450,9 +1488,9 @@ const GENDER = {
 };
 for (const [g, map] of Object.entries(GENDER)) for (const [k, names] of Object.entries(map))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.g = g; else console.error("性別標籤找不到部件：" + k + "/" + n); }
-const GROUPS = { "頭部":["front","back","face"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc"] };
+const GROUPS = { "頭部":["front","back","face","mouth"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc"] };
 /* 每個部位旁邊放它自己的色卡 */
-const PART_COLORS = { front:["hair"], back:["hair"], face:["eye","skin"], top:["top","accent","tie"],
+const PART_COLORS = { front:["hair"], back:["hair"], face:["eye","skin"], mouth:["skin"], top:["top","accent","tie"],
                       coat:["coat","accent","tie"], suit:["suit","accent","tie"],
                       bottom:["bottom","accent","tie"], socks:["socks","accent"], shoes:["shoes"], acc:["acc"],
                       under:["under","accent"], body:["skin"] };
@@ -1542,13 +1580,15 @@ function stamp(img, part, slot, col, clip, key) {
   const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
   part.rows.forEach((row, r) => {
     // 走路晃動的平移（見「走路的晃動」）；ox 是鏡像之後整個部件的平移（斜向的後髮往右偏）
-    const dx = (sh && part.y + r >= sh.from && part.y + r <= sh.to ? sh.dx : 0) + (part.ox || 0);
+    // dy：斜向的晃動也上下偏一格；往下偏時最上面那列留在原處補空隙
+    const inS = sh && part.y + r >= sh.from && part.y + r <= sh.to;
+    const dx = (inS ? sh.dx : 0) + (part.ox || 0), dys = inS && sh.dy ? (sh.dy > 0 && part.y + r === sh.from ? [0, sh.dy] : [sh.dy]) : [0];
     for (let c = 0; c < row.length; c++) {
       const ch = row[c];
       if (ch === ".") continue;
       const rgb = colorOf(ch, slot, col);
-      for (const flip of sides) {
-        const gx = (flip ? 23 - (x0 + c) : x0 + c) + dx, px = OX + gx, py = OY + part.y + r;
+      for (const flip of sides) for (const dy of dys) {
+        const gx = (flip ? 23 - (x0 + c) : x0 + c) + dx, px = OX + gx, py = OY + part.y + r + dy;
         if (px < 0 || px > 47 || py < 0 || py > 47) continue;
         if (clip && clip(gx, part.y + r)) continue;
         const i = (py * 48 + px) * 4;
@@ -1657,6 +1697,10 @@ function blinkFace(part, lvl, eyes = FRONT_EYES) {
     if (!open.length) continue;                              // 這隻眼本來就閉著
     let top = open[0];
     const bot = open[open.length - 1];
+    if (lvl === 1 && bot - top === 1 && !(top > 0 && has(top - 1, "O"))) {   // 豆豆眼這種沒有睫毛、只有兩列的眼睛：半閉只留下面那列
+      for (let c = a; c <= b; c++) if ("wel".includes(g[top][c])) g[top][c] = ".";
+      continue;
+    }
     if (top > 0 && has(top - 1, "O")) top--;                 // 連睫毛一起算
     const cols = [];
     for (let c = a; c <= b; c++) if ("Owel".includes(g[top][c])) cols.push(c);
@@ -1668,6 +1712,30 @@ function blinkFace(part, lvl, eyes = FRONT_EYES) {
   const out = { ...part, rows: g.map(r => r.join("")) };
   blinkCache.set(k, out);
   return out;
+}
+/* 說話：由嘴巴自動做出半開（1）和張開（2）兩格，0 是原本選的嘴。
+   窄的嘴（兩格以內）：半開是 y15 兩格 M；張開再往下多一列。寬的嘴：半開是 y15 兩端 m、中間 M；張開再往下多一列中間的 M。 */
+const talkCache = new Map();
+function talkMouth(m, lvl) {
+  if (!lvl || !m || !m.rows) return m;
+  const k = m.name + "|" + lvl;
+  if (talkCache.has(k)) return talkCache.get(k);
+  let a = 24, b = -1;
+  for (const r of m.rows) for (let c = 0; c < r.length; c++) if (r[c] !== ".") { a = Math.min(a, c); b = Math.max(b, c); }
+  let out = m;
+  if (b >= 0) {
+    const r1 = Array(24).fill("."), r2 = Array(24).fill(".");
+    if (b - a + 1 <= 2) { r1[11] = r1[12] = "M"; r2[11] = r2[12] = "M"; }
+    else { r1[a] = r1[b] = "m"; for (let c = a + 1; c < b; c++) r1[c] = r2[c] = "M"; }
+    out = { name: m.name + "|說話" + lvl, y: 15, rows: lvl === 1 ? [r1.join("")] : [r1.join(""), r2.join("")] };
+  }
+  talkCache.set(k, out);
+  return out;
+}
+/* 這個表情配這個嘴巴部件要畫的嘴（正面座標）：「跟表情」用表情原本的嘴，「無」不畫 */
+function mouthOf(face, mouth) {
+  if (!mouth || mouth.auto) return face && face.mouth || null;
+  return mouth.rows ? mouth : null;
 }
 const TOP_HEM = { name:"hem", y:27, rows: ["........22222222........", "........33333333........"] };
 
@@ -1701,7 +1769,7 @@ function fillSpan(row, ch, min = -1) {                                          
 function faceSide(row) {                                                          // 側臉：留靠前的那隻眼，嘴靠到臉的前緣
   const o = Array(24).fill(".");
   for (let c = 5; c <= 9; c++) if (row[c] !== "." && !"mM".includes(row[c])) o[c + 1] = row[c];
-  const m = row.slice(8, 16).match(/[mM]/);
+  const m = row.slice(8, 16).match(/M/) || row.slice(8, 16).match(/m/);              // 張開的嘴（有 M）側面也是張開的
   if (m) o[6] = o[7] = m[0];
   return o.join("");
 }
@@ -1731,6 +1799,9 @@ function sideUpper(row, y) {
   }
   const a1 = ok(row[6]) ? row[6] : null, a2 = ok(row[7]) ? row[7] : a1;
   if (a1) { o[11] = "O"; o[12] = a1; o[13] = a2; o[14] = "O"; }
+  /* 寬袖（和服、長袍）的袖口那列：正面第 6、7 欄都是描邊。留空的話會看到下面素體的手臂，跟手掌連成一長條膚色，
+     所以畫成袖口的描邊，手掌（SIDE_HAND）從袖口下面伸出來 */
+  else if (row[6] === "O" && row[7] === "O") for (let c = 11; c <= 14; c++) o[c] = "O";
   return o.join("");
 }
 function sideRow(row, y) {
@@ -1791,6 +1862,37 @@ function flipPart(part) {
   if (part.x || part.rows[0].length !== 24) return { ...part, mirror:"right" };
   return lopsided(part.rows) ? { ...part, rows: part.rows.map(flipRow) } : part;
 }
+/* ---------- 面向右 ----------
+   右前、右、右後是「把角色左右鏡像，套左前、左、左後的規則，最後整張翻轉（render()）」：
+   right(角色) = 翻轉(left(鏡像的角色))。只在一邊的部件（側馬尾、斜瀏海、花、單眼眨眼…）鏡像後換到另一邊，
+   翻轉回來後就還在角色身上原本那一側；在側面、斜向是近側還是遠側也跟著對。
+   mirrorPart()：部件左右反過來，名稱加 MIR（快取的鍵才不會跟原本的混在一起），part.mir 記原本的名稱。左右完全對稱的部件不動。
+   handOf()：手畫的方向（VIEWS）。鏡像版用 rside、rdiag、rbdiag（照面向左的座標畫「鏡像後的角色」，見 parts/facing.js），
+   沒有的話用原本的 side、diag、bdiag（左右對稱、只差明暗的部件）；背面是原本的背面左右反過來。 */
+const MIR = "（鏡像）";
+const mirCache = new WeakMap();
+function mirrorPart(part) {
+  if (!part || !part.rows || part.mirror === "both") return part;
+  if (mirCache.has(part)) return mirCache.get(part);
+  let out = part;
+  if (part.mirror || part.x || part.rows[0].length !== 24) out = flipPart(part);    // 只畫一邊的小部件：換邊
+  else if (part.rows.some(r => r !== flipRow(r))) out = { ...part, rows: part.rows.map(flipRow) };
+  if (out !== part) out = { ...out, name: part.name + MIR, mir: part.name };
+  mirCache.set(part, out);
+  return out;
+}
+const flipView = v => v && { ...v, rows: v.rows.map(r => flipRow(r.trim())), ...(v.over ? { over: flipView(v.over) } : {}) };
+const handCache = new WeakMap();
+function handOf(key, part) {
+  const h = (window.VIEWS || {})[key + "|" + (part.mir || part.name)];
+  if (!h || !part.mir) return h;
+  if (handCache.has(h)) return handCache.get(h);
+  const o = {};
+  if ("back" in h) o.back = flipView(h.back);
+  for (const d of ["side", "diag", "bdiag"]) if ("r" + d in h) o[d] = h["r" + d]; else if (d in h) o[d] = h[d];
+  handCache.set(h, o);
+  return o;
+}
 const FRONT_ONLY = ["髮夾"];                                                      // 別在瀏海上的配件，從背後看不到
 /* 背面的瀏海：補成整片後腦，瀏海的髮絲、下緣描邊不留（只留最外圈和頭頂的亮部） */
 function hairBack(part) {
@@ -1811,14 +1913,17 @@ function hairBack(part) {
 }
 function makeView(key, part, dir) {
   /* 手畫的特定方向：VIEWS["部位|名稱"] = { side:{ y, rows }, back:…, diag:…, bdiag:… }，有就直接用，null 代表該方向不畫 */
-  const hand = (window.VIEWS || {})[key + "|" + part.name];
+  const hand = handOf(key, part);
   if (hand && dir in hand) {
     if (!hand[dir]) return null;
     const { x, mirror, ...rest } = part, y0 = hand[dir].y;
     let rows = hand[dir].rows.map(r => r.trim());
-    if (part.wide && dir !== "side") rows = wideRows(key, rows, y0, dir === "back" ? 15 : 14);   // 手畫的方向也一起外擴
-    if (dir === "side" && CLOTH.includes(key)) rows = sideFix(rows, y0);                          // 舊的窄版側面撐開成新的寬度
-    return { ...rest, ...hand[dir], rows };
+    const wideY = new Set();
+    /* 手畫的方向也一起外擴；斜向只擴近側（左前是右邊、左後是左邊），遠側的手臂才不會比一般體型外面一格 */
+    if (part.wide && dir !== "side") rows = wideRows(key, rows, y0, dir === "back" ? 15 : 14, y => wideY.add(y),
+      dir === "diag" ? row => row.slice(0, 14) + row.slice(13, 23) : dir === "bdiag" ? row => row.slice(1, 10) + row.slice(9) : null);
+    if (dir === "side" && CLOTH.includes(key) && !hand[dir].fit) rows = sideFix(rows, y0);     // 舊的窄版側面撐開成新的寬度（fit：已經照新座標畫）
+    return { ...rest, ...hand[dir], rows, wideY: dir === "back" ? wideY : new Set() };
   }
   /* 斜向（diag、bdiag）的規則在 diagView()，這裡只處理背面和側面 */
   const back = dir === "back", side = dir === "side";
@@ -1826,11 +1931,13 @@ function makeView(key, part, dir) {
   if (key === "face" || (key === "acc" && part.cat === "臉上")) {
     if (back) return null;
     const w = widen(part);
-    return { ...w, rows: w.rows.map(faceSide) };
+    /* faceSide() 留畫面左邊那隻眼（正面第 5–9 欄）；面向左時近側是角色的左眼（畫面右邊），左右不一樣的表情和配件
+       （單眼眨眼、眼罩）先反過來再取，看到的才是近側那隻 */
+    return { ...w, rows: (lopsided(w.rows) ? w.rows.map(flipRow) : w.rows).map(faceSide) };
   }
   if (key === "acc") {
     if (back) {                                                                   // 從背後看，左右相反
-      if (FRONT_ONLY.includes(part.name)) return null;
+      if (FRONT_ONLY.includes(part.mir || part.name)) return null;
       return flipPart(part);
     }
     return !wide && side && part.mirror === "both" ? { ...part, mirror:"right" } : part;
@@ -1925,12 +2032,14 @@ const shade = ch => SHADE[ch] || ch;
 function diagTorso(row, b, y, wide, key) {
   /* 插進去的身體側面：素體只在 y20–25 用暗面，其他列照原色，免得跟腰側的暗點連成一條 */
   const ins = ch => (key === "base" || key === "body") && (y < 20 || y > 25) ? ch : shade(ch);
+  /* 寬肩外擴過的列：遠側收回一般體型的位置（拿掉外擴時複製的那一欄），只有近側比較寬；遠側的手臂才會貼著身體 */
+  if (wide) row = !b ? "." + row.slice(0, 9) + row.slice(10) : row.slice(0, 15) + row.slice(16) + ".";
   const o = (!b ? row.slice(0, 8) + pickPri(row[8], row[9], row[9]) + pickPri(row[10], row[11], row[11]) + row.slice(12, 15) + ins(row[14]) + row.slice(15, 23)
                 : row.slice(1, 9) + ins(row[9]) + row.slice(9, 12) + pickPri(row[12], row[13], row[12]) + pickPri(row[14], row[15], row[14]) + row.slice(16)).padEnd(24, ".").split("");
   /* 遠側的手臂（外緣描邊在第 e 欄；左後在右邊）：
      y20–21 肩膀收到身體後面；y22–25 只露出手臂外緣一欄（內側那欄改成身體邊緣的描邊）；y22–29 露出來的部分塗暗一階。
      比手臂寬的袖子、披掛（邊緣在第 e 欄外面）：y21–28 收窄一格、塗暗一階 */
-  const e = !b ? (wide ? 4 : 5) : (wide ? 17 : 16), d = !b ? 1 : -1;
+  const e = !b ? 5 : 16, d = !b ? 1 : -1;
   const s = d > 0 ? o.findIndex(ch => ch !== ".") : 23 - [...o].reverse().findIndex(ch => ch !== ".");
   if (s < 0 || s > 23) return o.join("");
   if (y >= 21 && y <= 28 && (d > 0 ? s < e : s > e) && o[s] === "O") {
@@ -1948,6 +2057,7 @@ function diagTorso(row, b, y, wide, key) {
 /* 有腿縫（第 11、12 欄空著，或胯下那列的兩格描邊）的列：兩腿靠攏，回傳 { near, far } 兩層（不是這種列回傳 null）。
    左前：近側是右腿，往左兩格（鞋子和腳掌往左三格，鞋尖朝左）；遠側的左腿往右一格、塗暗一階，右緣的描邊被近側的腿蓋住。
    左後：近側是左腿不動，遠側的右腿往左三格、被擋住一欄、塗暗。兩腿合起來跟臀部差不多寬。遠側那層由 diagRules() 再往上移一列（腳比較遠）；胯下那列不分前後 */
+const LEG_LIT = { "2":"1", "3":"2", "4":"3" }, LEG_DARK = { "1":"3", "2":"4", "3":"4", S:"s" };
 function diagLegs(row, b, key) {
   const gap = row[11] === "." && row[12] === ".";
   const crotch = row[11] === "O" && row[12] === "O" && !".O".includes(row[10]) && !".O".includes(row[13]);
@@ -1958,6 +2068,13 @@ function diagLegs(row, b, key) {
   const L = lay(left, 0, b ? 0 : 1, b ? false : !crotch), Rr = lay(right, 13, b ? -3 : dR, b ? !crotch : false);
   const near = b ? L : Rr, far = b ? Rr : L;
   if (crotch) { for (let c = 0; c < 24; c++) if (near[c] === ".") near[c] = far[c]; return { near: near.join(""), far: N, crotch: true }; }
+  /* 兩腿的分界：近側的腿靠分界那一格亮一階、遠側緊貼分界那一格暗到最暗，深色褲子也分得開 */
+  const ns = span(near.join(""));
+  if (ns && span(far.join("")) && key !== "shoes") {                         // 鞋子前後錯開，不用另外分
+    const e = b ? ns[1] : ns[0], d = b ? -1 : 1;
+    if (near[e] === "O" && LEG_LIT[near[e + d]]) near[e + d] = b ? "1" : LEG_LIT[near[e + d]];   // 左後那一格在腿的右緣，會被自動明暗壓暗，直接用亮面
+    if (LEG_DARK[far[e - d]]) far[e - d] = LEG_DARK[far[e - d]];
+  }
   return { near: near.join(""), far: far.join("") };
 }
 /* 臉：遠側的眼睛抽掉一欄 d（通常是第 7 欄；眼珠只在第 7 欄的表情改抽別欄），中間（嘴）往左兩欄，近側往左四欄 */
@@ -2015,7 +2132,7 @@ function diagAcc(part, b) {
     return o.join("");
   }) };
 }
-function diagRules(key, a, orig, b) {
+function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   if (key === "face" || (key === "acc" && a.cat === "臉上")) {
     const w = widen(a), d = key === "face" ? faceDrop(w.rows) : 7;
     return { ...w, rows: w.rows.map(r => diagFaceRow(r, d, key !== "face")) };
@@ -2034,15 +2151,56 @@ function diagRules(key, a, orig, b) {
     }) };
   }
   const legs = LEGS.includes(key), far = a.rows.map(() => N);
+  let farTop = null;                                                               // 部件第一列就有腿縫時（例如從 y41 畫起的鞋子），遠側往上一列會超出部件，另外補一列
+  const nearL = new Map(), farL = new Map();                                     // 走路：兩腿分層，各自跨步（diagStride()）
   const rows = a.rows.map((row, i) => {
     const y = a.y + i;
     if (y < 19) return key === "base" && y >= 3 ? (b ? BDIAG_HEAD : DIAG_HEAD)[y - 3] : row;
     const lg = legs && y >= 30 && diagLegs(row, b, key);
-    if (!lg) return diagTorso(row, b, y, a.wide, key);
-    if (i > 0 && !lg.crotch) far[i - 1] = lg.far;                                // 遠側的腿往上一列
+    if (!lg) return diagTorso(row, b, y, !!(a.wide && a.wideY && a.wideY.has(y)), key);
+    if (f && !lg.crotch) { nearL.set(y, lg.near); farL.set(y - 1, lg.far); return N; }
+    if (!lg.crotch) { if (i > 0) far[i - 1] = lg.far; else farTop = lg.far; }   // 遠側的腿往上一列
     return lg.near;
   });
-  return { ...a, rows: rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => ch === "." ? far[i][c] : ch).join("")) };
+  if (!f || !nearL.size) {
+    const merged = rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => ch === "." ? far[i][c] : ch).join(""));
+    return farTop && farTop !== N ? { ...a, y: a.y - 1, rows: [farTop, ...merged] } : { ...a, rows: merged };
+  }
+  /* 走路：f = 1 近側的腳往前、遠側的往後；f = 2 相反。往前的腳沿前後軸往畫面左下（左後是左上），往後的往右上（左後是右下） */
+  /* 兩腿交叉（遠側的腳往近側那邊跨：左前遠側往後、左後遠側往前）時，近側的腳跨兩格、遠側的跨到三格，從近側腳的另一邊露出來；
+     沒交叉時兩腳各偏一格就分得開 */
+  const fwdNear = f === 1, cross = fwdNear !== b;
+  const nl = diagStride(nearL, fwdNear, true, b, two, lf, cross), fl = diagStride(farL, !fwdNear, false, b, two, lf, cross);
+  const ys = [...nl.keys(), ...fl.keys()], y0 = Math.min(a.y, ...ys), y1 = Math.max(a.y + a.rows.length - 1, ...ys);
+  const out = [];
+  for (let y = y0; y <= y1; y++) {
+    const o = (rows[y - a.y] || N).split(""), n = nl.get(y), fr = fl.get(y);
+    for (let c = 0; c < 24; c++) { if (n && n[c] !== ".") o[c] = n[c]; else if (fr && o[c] === "." && fr[c] !== ".") o[c] = fr[c]; }
+    out.push(o.join(""));
+  }
+  while (out.length > 1 && out[out.length - 1] === N) out.pop();
+  return { ...a, y: y0, rows: out };
+}
+/* 斜向走路的一條腿（一層，y → 列）。往前的腳：y34–35 往左一格、y36 以下往左兩格，左前腳底往下伸一格（y40 以下多一列），
+   左後是往上收（近側兩格、遠側一格）。往後的腳：y36 以下往右一格，左前往上收（近側兩格、遠側一格）、塗暗一階，左後往下伸一格。
+   左右的位移從臀部往下一格一格加大，所以兩腿張開成斜的人字，腳、小腿、鞋子不會斷開。
+   lf：長裙、長袍蓋住腿的最下面那列；那列以上的腿不張開（張開會從下襬兩側凸出來），兩頭身的收腳只收一格 */
+function diagStride(layer, fwd, near, b, two, lf, cross) {
+  const lift = (fwd ? b : !b) ? -(near && !two ? 2 : 1) : 1;                    // 負的是往上收，正的是往下伸
+  const moved = new Map(), p = near ? 39 : 38;                                   // 遠側那層本來就高一列
+  for (const [y, row] of layer) {
+    if (lift < 0) { if (y >= p) moved.set(y + lift, row); else if (y < p + lift) moved.set(y, row); }
+    else { moved.set(y > p ? y + lift : y, row); if (y === p + 1) moved.set(p + 1, row); }
+  }
+  const out = new Map();
+  for (const [y, row] of moved) {
+    const k = y <= lf || y < 34 ? 0 : !cross ? (y < 36 ? 0 : 1) : near ? (y < 36 ? 1 : 2) : y < 38 ? 2 : 3;
+    const dx = fwd ? -k : k;
+    const o = Array(24).fill(".");
+    for (let c = 0; c < 24; c++) if (row[c] !== "." && c + dx >= 0 && c + dx < 24) o[c + dx] = !fwd && near && !b ? FAR[row[c]] || row[c] : row[c];
+    out.set(y, o.join(""));
+  }
+  return out;
 }
 /* 左後的外套：背面規則把前襟開口補滿後，開口兩邊的翻領亮面、暗面（第 9–14 欄）會變成背上的直條；
    上下連著三列以上都是 1、3、G 的欄改回底色（下襬那種橫的暗邊不動） */
@@ -2057,18 +2215,66 @@ function coatSeams(rows, y0) {
   }
   return g.map(r => r.join(""));
 }
+/* 斜向走路的手臂（在斜向座標做）：沿前後軸擺，跟往後（抬起）的腳反向，所以 f = 1 近側的手往後、遠側的往前。
+   每隻手臂以它跟身體共用的那欄描邊（edge）為界，y24 到手掌下緣（衣服只算到 y26，y27 以下只有跟身體分開的袖口）一起動：
+   - 往身體前面擺（左前近側往前、左後近側往後）：往身體那邊一格、往下一格，蓋到軀幹一格。
+   - 往身體外面擺且看得到（左前遠側往前、左後遠側往後）：往外一格、往下一格，空出來那欄補手臂的顏色，多露一點手掌。
+   - 藏到身體後面（左前近側往後、左後近側往前）：往外一格、往上一格、塗暗一階，靠身體那欄留給身體的描邊。
+   - 遠側往身體那邊（左前遠側往後、左後遠側往前）：往上收兩格，手掌幾乎藏起來。
+   lf < 0（裙襬蓋到手掌那幾列）時不往下伸。 */
+function diagArms(key, part, f, b, lf) {
+  if (!f || !ARMS.includes(key) || !part || !part.rows || part.rows[0].length !== 24) return part;
+  const ws = part.wide ? 1 : 0, y0 = part.y;
+  const g = part.rows.concat([N]).map(r => r.split("")), src = part.rows.map(r => r.split(""));
+  const at = y => g[y - y0], was = y => src[y - y0];
+  const nearBack = f === 1;
+  /* [手臂在身體的哪一邊（1 右、-1 左）, 共用描邊的欄, 往前擺嗎, 是近側嗎] */
+  const arms = !b ? [[1, 15 + ws, !nearBack, true], [-1, 7 - ws, nearBack, false]]
+                  : [[-1, 6 - ws, !nearBack, true], [1, 14 + ws, nearBack, false]];
+  for (const [s, edge, fwd, near] of arms) {
+    const inArm = c => s > 0 ? c >= edge : c <= edge;
+    const isArm = y => y <= 26 || key === "base" || (was(y) && was(y)[edge] === ".");
+    let end = Math.min(29, y0 + part.rows.length - 1);
+    while (end >= 24 && !isArm(end)) end--;
+    if (end < 24) continue;
+    const toBody = fwd === (s > 0);                                            // 左前、左後往前都是往畫面左邊
+    let dx, dy, mode;
+    if (near) { if (toBody) { dx = -s; dy = 1; mode = "over"; } else { dx = 0; dy = -1; mode = "hide"; } }
+    else { if (toBody) { dx = 0; dy = -2; mode = "tuck"; } else { dx = s; dy = 1; mode = "show"; } }
+    if (dy > 0 && lf < 0) dy = 0;
+    /* 先把手臂那幾欄清掉，再整塊畫到新位置 */
+    const blk = [];
+    for (let y = 24; y <= end; y++) { const r = was(y); if (!r) continue; blk.push([y, r.slice()]); for (let c = 0; c < 24; c++) if (inArm(c) && (mode === "over" || c !== edge)) at(y)[c] = "."; }
+    if (dy > 0) blk.unshift([24, blk[0][1]]);                                    // 往下伸：最上面那列多一列
+    blk.forEach(([y, r], k) => {
+      const ty = dy > 0 ? 24 + k : y + dy, d = at(ty);
+      if (!d) return;
+      for (let c = 0; c < 24; c++) {
+        if (!inArm(c) || r[c] === ".") continue;
+        if (mode !== "over" && c === edge) continue;                            // 身體的描邊留在原處
+        const tc = c + dx;
+        if (tc < 0 || tc > 23) continue;
+        d[tc] = mode === "hide" ? FAR[r[c]] || r[c] : r[c];
+      }
+      if (mode === "show") { const gc = edge + s; if (r[gc] !== "." && d[gc] === ".") d[gc] = mode === "hide" ? FAR[r[gc]] || r[gc] : r[gc]; }   // 空出來那欄補手臂的顏色
+    });
+  }
+  const out = g.map(r => r.join(""));
+  while (out.length > 1 && out[out.length - 1] === N) out.pop();
+  return { ...part, rows: out };
+}
 const diagCache = new Map();
 function diagView(key, part, dir, walk, two, lf = 0) {
   if (!part || !part.rows) return part;
   const ck = key + "|" + part.name + "|" + dir + "|" + (walk || 0) + (part.wide ? "|wide" : "") + (two ? "|two" : "") + "|" + lf;
   if (key !== "face" && diagCache.has(ck)) return diagCache.get(ck);
-  const b = dir === "bdiag", hand = (window.VIEWS || {})[key + "|" + part.name] || {};
+  const b = dir === "bdiag", hand = handOf(key, part) || {};
   let out;
   if (dir in hand) out = walkPart(key, makeView(key, part, dir), walk, dir, two, lf);   // 手畫的斜向
   else {
     let a = b ? viewPart(key, part, "back") : part;                              // 先轉成正面（左後是背面）的排法、做走路，再轉斜向
     if (b && key === "coat" && a && a.rows && !hand.back) a = { ...a, rows: coatSeams(a.rows, a.y) };
-    out = a && a.rows ? diagRules(key, walkPart(key, a, walk, b ? "back" : "front", two, lf), part, b) : a;
+    out = a && a.rows ? diagArms(key, diagRules(key, a, part, b, walk, two, lf), walk, b, lf) : a;
   }
   if (key !== "face") diagCache.set(ck, out);
   return out;
@@ -2078,25 +2284,36 @@ function diagView(key, part, dir, walk, two, lf = 0) {
    體型「寬肩」時，上半身 y19–28 左邊的手臂欄整塊往左移一格、右邊往右移一格，
    軀幹邊緣那一欄（正面第 8、15 欄）也跟著往外移，空出來的位置複製它內側那一欄（第 9、14 欄）補上。
    直接複製邊緣那欄的話，鎧甲這類邊緣是暗面的衣服會變成兩格寬的暗帶，所以改成撐開軀幹內側。
-   素體、內衣褲、上衣、全套、外套、上衣下襬都套同一條規則，所以每件衣服自動有寬肩版。側面不變寬。
+   素體、內衣褲、上衣、全套、外套、上衣下襬、下身都套同一條規則，所以每件衣服自動有寬肩版（下身只擴腰頭與比臀部寬的裙襬，見 wideRows）。
+   斜向在 diagTorso() 把遠側收回一般體型的位置，只有近側寬；側面不套這條，另外用 sideWide() 讓胸背各厚一格。
    素體另外做（BASE_WIDE）：腰側不畫內縮的暗面，y29 的腰不收。r 是右邊的軀幹邊緣欄（斜向抽掉第 8 欄後是 14）。 */
-const WIDE_KEYS = ["base", "body", "under", "top", "suit", "coat", "hem"];
+const WIDE_KEYS = ["base", "body", "under", "top", "suit", "coat", "hem", "bottom"];
 const wideCols = (row, r = 15) => row.slice(1, 10) + row.slice(9, r) + row.slice(r - 1, 23);
 const wideRow = (row, y, r = 15) => y < 19 || y > 28 ? row : wideCols(row, r);
-/* 全套和外套的下襬：y29 以後，從 y28 一路連續比軀幹寬（伸到第 7 欄以外）的列也跟著外擴，
-   和服、長袍、洋裝、長外套的下襬才不會在腰下內縮一格。全套遇到腿縫（褲管）就停，外套的前襟開口不算腿縫。 */
-function wideRows(key, rows, y0, r = 15) {
-  let go = key === "suit" || key === "coat";
+/* 外套裡本來就比手臂寬的列（斗篷、披肩、羽織：兩邊都伸到手臂外緣描邊以外）不再外擴，寬肩的手臂收在裡面。
+   上衣、全套（和服、法師袍的寬袖、鎧甲的護肩）照常外擴 */
+const overArm = (row, r = 15) => { const s = span(row); return !!s && s[0] <= 4 && s[1] >= r + 4; };
+const legGap = row => row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11));
+/* y19–28 每列外擴（比手臂寬的列除外）。y29 以後：
+   全套、外套、下身的下襬從 y28 一路連續比臀部寬的列也跟著外擴，和服、長袍、洋裝、長外套、長裙的下襬才不會在腰下內縮一格。
+   有褲管（y30 以後有腿縫）的全套和下身，y29 以後只有比臀部還寬的列（伸到第 6 欄以外，例如鎧甲的裙甲）才外擴，
+   褲頭在 y29 跟素體一樣收回臀部的寬度，褲管不擴（以前一路擴到胯下，在 y33→y34 內縮一格）。外套的前襟開口不算腿縫。
+   hit(y)：那一列有外擴（斜向用它把遠側收回來）；cols：手畫斜向只擴近側用的換欄函式 */
+function wideRows(key, rows, y0, r = 15, hit, cols) {
+  const legs = (key === "suit" || key === "bottom") && rows.some((row, i) => y0 + i >= 30 && legGap(row));
+  const grow = (row, y) => { if (key === "coat" && overArm(row, r)) return row; const w = cols ? cols(row) : wideCols(row, r); if (hit && w !== row) hit(y); return w; };
+  let go = key === "suit" || key === "coat" || key === "bottom";
   return rows.map((row, i) => {
     const y = y0 + i;
-    if (y <= 28) return wideRow(row, y, r);
+    if (y < 19) return row;
+    if (y <= 28) return grow(row, y);
     if (!go) return row;
-    const s = span(row), gap = key === "suit" && y >= 33 && row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11));
-    if (!s || s[0] > 7 || gap) { go = false; return row; }
-    return wideCols(row, r);
+    const s = span(row), gap = legs && legGap(row);
+    if (!s || s[0] > (legs ? 6 : 7) || gap) { go = false; return row; }
+    return grow(row, y);
   });
 }
-const BASE_WIDE = { ...BASE, name:"base", wide:true, rows: BASE.rows.map((row, i) => {
+const BASE_WIDE = { ...BASE, name:"base", wide:true, wideY: new Set(Array.from({ length: 11 }, (_, i) => 19 + i)), rows: BASE.rows.map((row, i) => {
   const y = BASE.y + i;
   if (y === 29) return ".....O.OSSSSSSSSO.O.....";                         // 手掌下緣跟著外移，腰線直接接到臀部
   const w = wideRow(row, y);
@@ -2107,15 +2324,62 @@ function widePart(key, part) {
   if (!part || !part.rows || !WIDE_KEYS.includes(key)) return part;
   if (part === BASE) return BASE_WIDE;
   if (wideCache.has(part)) return wideCache.get(part);
-  const w = widen(part);
-  const out = { ...w, wide:true, rows: wideRows(key, w.rows, w.y) };
+  const w = widen(part), wideY = new Set();
+  const out = { ...w, wide:true, wideY, rows: wideRows(key, w.rows, w.y, 15, y => wideY.add(y)) };
   wideCache.set(part, out);
+  return out;
+}
+/* 寬肩的側面（面向左）：上身 y21–26 前胸、背各厚一格（第 9 欄、第 15 欄各複製一次，前緣描邊到第 7 欄、背的描邊到第 18 欄），
+   手臂（第 11–14 欄）不動。y19 的領口、y20 的肩膀不擴，肩膀一列一格斜出去比較圓；y26 只擴背，腰接臀部時前面不會一次內縮兩格。
+   側面轉好之後才套（手畫的側面也一樣），走路的手臂擺動照舊在第 11–14 欄。 */
+const sideWideCache = new WeakMap();
+function sideWide(key, part) {
+  if (!part || !part.rows || !WIDE_KEYS.includes(key) || part.rows[0].length !== 24 || part.mirror || part.x) return part;
+  if (sideWideCache.has(part)) return sideWideCache.get(part);
+  const out = { ...part, wide:true, rows: part.rows.map((row, i) => {
+    const y = part.y + i;
+    if (y < 21 || y > 26 || !/[^.]/.test(row)) return row;
+    /* 外套比身體寬的那一邊（斗篷、披肩往前後飄的部分）不再撐開，只撐開還貼著身體的那一邊 */
+    const s = span(row), front = y < 26 && (key !== "coat" || s[0] >= 8), back = key !== "coat" || s[1] <= 17;
+    if (front) row = row.slice(1, 10) + row.slice(9);
+    return back ? row.slice(0, 16) + row.slice(15, 23) : row;
+  }) };
+  sideWideCache.set(part, out);
+  return out;
+}
+
+/* ---------- 收腰 ----------
+   體型只改明暗、不改輪廓。收腰時上衣、全套、外套、內衣的軀幹兩側在腰的位置加一道往內彎的暗面：
+   y24–25 最外那欄暗兩階、往內一欄暗一階，y23、y26 最外那欄暗一階（右側本來就會被自動明暗壓暗一階，所以只加 y24–25），
+   穿上衣服也看得出腰身；直筒不加，腰線是平的（素體收腰的暗面也在 y24–25）。
+   方向轉好、走路做完之後才套，各方向軀幹兩側的欄不同（WAIST_COLS：[左, 右]，往內是往中間）。 */
+const WAIST_KEYS = ["under", "top", "suit", "coat"];
+const WAIST_COLS = { front:[8, 15], back:[8, 15], diag:[8, 13], bdiag:[7, 13], side:[9, 16] };
+const darkN = (ch, n) => /[1-4]/.test(ch) ? String(Math.min(4, +ch + n)) : ({ S:"s", A:"a" })[ch] || ch;   // R（領結・腰帶色）的暗面 r 是最暗那階，跳太多，不動
+const waistCache = new WeakMap();
+function waistPart(key, on, dir, part) {
+  if (!on || !WAIST_KEYS.includes(key) || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
+  const k = dir + "|" + key;
+  let m = waistCache.get(part);
+  if (m && m.has(k)) return m.get(k);
+  const [l, r] = WAIST_COLS[dir];
+  const out = { ...part, rows: part.rows.map((row, i) => {
+    const y = part.y + i;
+    if (y < 23 || y > 26) return row;
+    const o = row.split(""), mid = y === 24 || y === 25;
+    o[l] = darkN(o[l], mid ? 2 : 1);
+    if (mid) { o[l + 1] = darkN(o[l + 1], 1); o[r] = darkN(o[r], 2); o[r - 1] = darkN(o[r - 1], 1); }
+    return o.join("");
+  }) };
+  if (!m) waistCache.set(part, m = new Map());
+  m.set(k, out);
   return out;
 }
 
 /* ---------- 走路 ----------
    walk 0 站立、1 和 2 是左右兩步。由站姿依規則做出來：
-   正面、背面、斜向：抬起的那隻腳小腿和鞋（y39 以下）往上收兩格，另一隻（往前踩的）腳 y40 以下往下多伸一格，兩腳差三格。
+   正面、背面：抬起的那隻腳小腿和鞋（y39 以下）往上收兩格、往內側偏一格，另一隻（往前踩的）腳 y40 以下往下多伸一格，兩腳差三格。
+   斜向（規則轉的部件）在斜向座標做：腿見 diagStride()，手臂見 diagArms()。
    側面：腿複製成前後兩條張開成人字，y34–35 各偏一格、y36 以下各偏兩格；後面那隻抬高一格。lf 以上的列（長裙蓋住的腿）不動。
    兩步都讓上半身下沉一格（在 render() 最後處理）。裙子等沒有腿縫的列不動。 */
 const LEGS = ["base", "under", "socks", "bottom", "shoes", "suit"];
@@ -2155,7 +2419,9 @@ function walkPart(key, part, f, dir, two, lf = 0) {
       for (let c = a; c < b; c++) if (row[c] !== "." && c + dx >= 0 && c + dx < 24) g[r - 1][c + dx] = row[c];
       continue;
     }
-    for (let c = a; c < b; c++) { g[r - 2][c] = row[c]; g[r][c] = "."; }
+    const dx = hand ? 0 : f === 1 ? 1 : -1;                                   // 抬起的小腿往內側偏一格（膝蓋往前彎），不是原地踏
+    for (let c = a; c < b; c++) g[r - 2][c] = g[r][c] = ".";
+    for (let c = a; c < b; c++) if (row[c] !== "." && (hand || c !== 11)) g[r - 2][c + dx] = row[c];
   }
   /* 手臂：跟抬起的腳同一邊的手往後擺、另一隻往前擺。
      正面、背面、斜向：往後的手臂（y23 到手掌下緣）往上收一格，往前的往下伸一格。
@@ -2202,29 +2468,44 @@ function walkPart(key, part, f, dir, two, lf = 0) {
 }
 
 /* ---------- 走路的晃動 ----------
-   踏步的兩格裡，後髮垂到 y19 以下的部分整段偏一格，沒有腿縫的裙襬最下面兩三列跟著同方向偏一格。
-   正面、背面、斜向：第 1 步往右、第 2 步往左（畫面上的方向，面向右的方向會再整張翻轉）。
+   踏步的兩格裡，後髮垂到 y19 以下的部分整段偏一格，沒有腿縫的裙襬（含短裙）與長外套下襬最下面兩三列跟著同方向偏一格。
+   正面、背面：第 1 步往右、第 2 步往左（畫面上的方向，面向右的方向會再整張翻轉）。
+   斜向沿前後軸：左前第 1 步往右上、第 2 步往左下；左後第 1 步往右下、第 2 步往左上（shift.dy）。
    側面（面向左）：第 1 步往後（右）偏一格，第 2 步回到原位。
    位移不改 rows，而是在 part 上掛 shift:{ from, to, dx }，由 stamp() 畫的時候把那幾列整列平移（含 mirror、x 位移、
    畫到 24 欄以外的部分，雙馬尾這類伸出格子的頭髮才不會被切掉）。 */
-const swayHair = (part, dx) => !dx || !part || !part.rows ? part : { ...part, shift: { from: 19, to: 99, dx } };
+const swayHair = (part, dx, dy = 0) => !dx || !part || !part.rows ? part : { ...part, shift: { from: 19, to: 99, dx, dy } };
 const hemCache = new WeakMap();
-function hemRange(part) {                                                         // 沒有腿縫的裙襬最下面兩三列（y），沒有就是 null
-  if (hemCache.has(part)) return hemCache.get(part);
-  const skirt = (row, y) => { const s = span(row); return y >= 34 && s && s[1] - s[0] + 1 > 8 && !/[^.]\.{2,}[^.]/.test(row.slice(s[0], s[1] + 1)); };
+/* 沒有腿縫的裙襬最下面兩三列（y），沒有就是 null。長裙（y34 以下）照舊；短裙（百褶裙這類 y34 以上結束的）
+   要是整件最下面那幾列（褲子的臀部下面接著腿，不算）；外套（open）的前襟開口不算腿縫，只看 y32 以下結束的長外套 */
+function hemRange(part, open) {
+  if (!open && hemCache.has(part)) return hemCache.get(part);
+  const skirt = (row, y) => { const s = span(row); return y >= (open ? 30 : 29) && s && s[1] - s[0] + 1 > 8 && (open || !/[^.]\.{2,}[^.]/.test(row.slice(s[0], s[1] + 1))); };
+  let bot = part.rows.length - 1;
+  while (bot > 0 && !/[^.]/.test(part.rows[bot])) bot--;
   let last = -1, first = -1;
   for (let r = part.rows.length - 1; r >= 0; r--) {
     if (skirt(part.rows[r], part.y + r)) { if (last < 0) last = r; first = r; }
     else if (last >= 0) break;
   }
+  if (last >= 0 && part.y + last >= 34 && !open) first = Math.max(first, 34 - part.y);   // 長裙照舊只算 y34 以下
+  if (last >= 0 && part.y + last < 34 && last !== bot) last = -1;              // 短的那段後面還接著東西（褲子的臀部）就不是裙襬
+  if (last >= 0 && open && part.y + last < 32) last = -1;                      // 短外套不晃
   const out = last < 0 ? null : [part.y + Math.max(first, last - (last - first >= 4 ? 2 : 1)), part.y + last];
-  hemCache.set(part, out);
+  if (!open) hemCache.set(part, out);
   return out;
 }
-function swayHem(part, dx) {
+function swayHem(part, dx, dy = 0, open) {
   if (!dx || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
-  const h = hemRange(part);
-  return h ? { ...part, shift: { from: h[0], to: h[1], dx } } : part;
+  const h = hemRange(part, open);
+  return h ? { ...part, shift: { from: h[0], to: h[1], dx, dy } } : part;
+}
+
+/* 頭上配件貼合髮型（parts/hair-more.js）：window.ACC_FIT["配件名"](配件, 瀏海, 方向) 回傳調整過的配件，沒回傳就照原樣。
+   配件和瀏海都已經轉成這個方向（還沒左右翻轉）。例如平頭的頭頂比較低，皇冠、光環跟著往下；耳機的頭箍沿著髮型的外框畫。 */
+function fitAcc(acc, hair, dir) {
+  const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];
+  return f && hair && hair.rows ? f(acc, hair, dir) || acc : acc;
 }
 
 /* 把各圖層疊成一張 48×48（還沒做踏步下沉、兩頭身、左右翻轉） */
@@ -2233,10 +2514,14 @@ function compose(state) {
   const img = new ImageData(48, 48);
   img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304) };   // 每一格是哪個圖層、哪個字元畫的（自動明暗用）
   const walk = state.walk || 0;
-  const it = k => PARTS[k].items[state.part[k]];
+  const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]]) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
   const wide = !side && !!it("body").wide, W = (key, part) => wide ? widePart(key, part) : part;
-  const sdx = !walk ? 0 : side ? (walk === 1 ? 1 : 0) : (walk === 1 ? 1 : -1);   // 頭髮、裙襬的晃動
-  const sway = (key, part) => key === "back" ? swayHair(part, sdx) : key === "bottom" || key === "suit" ? swayHem(part, sdx) : part;
+  const SW = (key, part) => side && it("body").wide ? sideWide(key, part) : part;   // 寬肩的側面：胸背各厚一格
+  /* 頭髮、裙襬、長外套下襬的晃動：正面、背面左右；側面前後；斜向沿前後軸（左前是右上↔左下，左後是右下↔左上） */
+  const sdx = !walk ? 0 : side ? (walk === 1 ? 1 : 0) : (walk === 1 ? 1 : -1);
+  const sdy = !walk ? 0 : dir === "diag" ? -sdx : dir === "bdiag" ? sdx : 0;
+  const sway = (key, part) => key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy)
+    : key === "coat" ? swayHem(part, sdx, sdy, true) : part;
   const two = state.heads === 2, dg = dir === "diag" || dir === "bdiag";
   /* 側面走路：長裙、和服這類蓋住腿的下襬，最下面那列以上的腿不張開（張開會從裙子前後凸出來） */
   let lf = 0;
@@ -2252,17 +2537,18 @@ function compose(state) {
     const p = viewPart(k, it(k), "side");
     if (p && p.rows && (k === "suit" || !it("suit").rows)) p.rows.forEach((row, r) => { const sp = span(row); if (sp && p.y + r >= 34 && sp[1] - sp[0] + 1 > 6) lf = Math.max(lf, p.y + r); });
   }
-  const V = (key, part) => sway(key, dg ? diagView(key, W(key, part), dir, walk, two, lf) : walkPart(key, viewPart(key, W(key, part), dir), walk, dir, two, lf));
+  const waist = !!it("body").waist;                       // 收腰：衣服腰側暗一階（waistPart）
+  const V = (key, part) => waistPart(key, waist, dir, sway(key, dg ? diagView(key, W(key, part), dir, walk, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), walk, dir, two, lf)));
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
   const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "back", "cap", "front", "acc"]
     : side ? ["back", "base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc"]
     : dg ? ORDER.slice(0, -2).concat(["cap", "front", "acc"]) : ORDER;
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
-      : walkPart("base", side ? BASE_SIDE : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
+      : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
-      const hv = !suited && it("coat").rows && ((window.VIEWS || {})["coat|" + it("coat").name] || {}).side;
+      const hv = !suited && it("coat").rows && (handOf("coat", it("coat")) || {}).side;
       const h = hv && !hv.rows.some(r => r.trim()[10] === "O" && r.trim()[13] === "O") ? { ...SIDE_HAND, y: 28, rows: SIDE_HAND.rows.slice(1) } : SIDE_HAND;
       stamp(img, walk ? { ...h, x: walk === 1 ? 2 : -2 } : h, "skin", state.col, null, "hand");
     }
@@ -2279,8 +2565,14 @@ function compose(state) {
     }
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
       stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 9 || x > 16) : dg ? (x < 7 || x > 14) : (x < 7 || x > 16)), "bottom");
-    else if (key === "face") stamp(img, dg ? blinkFace(V("face", it("face")), state.blink || 0, DIAG_EYES)   // 斜向先轉再眨眼
-      : V("face", blinkFace(it("face"), state.blink || 0)), "eye", state.col, null, "face");
+    else if (key === "face") {
+      stamp(img, dg ? blinkFace(V("face", it("face")), state.blink || 0, DIAG_EYES)   // 斜向先轉再眨眼
+        : V("face", blinkFace(it("face"), state.blink || 0)), "eye", state.col, null, "face");
+      // 嘴巴：跟表情分開的部件，照臉的規則轉方向（背面不畫）
+      let mo = talkMouth(mouthOf(PARTS.face.items[state.part.face], PARTS.mouth.items[state.part.mouth || 0]), state.talk || 0);
+      if (mo && D.flip) mo = mirrorPart(mo);
+      if (mo) stamp(img, V("face", mo), "eye", state.col, null, "face");
+    }
     else if (key === "shoes" && walk && !suited) {           // 抬起來的鞋子不可以畫到長裙上面
       const b = viewPart("bottom", it("bottom"), dg ? "front" : dir);              // 斜向的兩腿靠攏，用正面判斷哪幾列是裙襬
       let hem = 0;
@@ -2290,10 +2582,11 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
+    else if (key === "acc") stamp(img, fitAcc(V("acc", it("acc")), V("front", it("front")), dir), "acc", state.col, null, "acc");
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
-      const hv = ((window.VIEWS || {})["back|" + it("back").name] || {})[dir];
-      if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx), "hair", state.col, null, "back");
+      const hv = it("back").rows && (handOf("back", it("back")) || {})[dir];
+      if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, null, "back");
     }
   }
   lightPass(img, state.col, D.flip ? -1 : 1, back);
@@ -2302,28 +2595,59 @@ function compose(state) {
 }
 
 /* ---------- 兩頭身 ----------
-   對疊好的 48×48 抽列：軀幹（y21–33）抽 5 列、腿（y34–41）抽 4 列，腳底留在原地，頭和上半身往下移 9 格。
-   抽哪幾列由同方向的站姿決定：每次挑「跟上下保留的列最像」的那一列（一樣的列抽掉不會少任何東西），
-   描邊、下襬、髮尾這種跟上下都不一樣的列自然會留著。同分時依 TWO_PREF 的順序。
-   同一方向的走路格、眨眼格都用站姿算出來的同一組列，動畫才不會抖。 */
-const TWO_PREF = { torso: [24, 22, 31, 25, 32, 23, 30, 21, 27, 28, 26, 29, 33], legs: [36, 37, 35, 38, 34, 39, 40, 41] };
-const TWO_CUT = { torso: 5, legs: 4 };
+   對照三頭身疊好的 48×48 抽列：軀幹抽 6 列（上半 y21–26、下半 y27–33 各 3 列）、腿只在 y34–38 抽 3 列，
+   y39 以下（小腿下半、鞋子）不抽。腳底留在原地，頭和上半身往下移 9 格。
+   抽哪幾列：正面、左前、左、左後、背面五張站姿一起看，每次挑「跟上下保留的列最像」的那一列（一樣的列抽掉不會少任何東西；
+   顏色差越大越貴，所以鈕釦、領結、腰帶、下襬這種細節會留著）。同分時依 TWO_PREF 的順序。
+   八個方向、走路格、眨眼格都用同一組列，所以轉向時手、腰、裙襬的高度一樣，動畫也不會抖。
+   走路照三頭身的規則做（抬起的腳 y39 以下收兩格、另一隻 y40 以下伸一格），抬起的鞋子落在 y37–41，
+   因為 y39 以下不抽，鞋子不會被抽掉；踏步下沉是在 y34–38 再多抽一列（bob）。 */
+const TWO_PREF = { torso: [24, 22, 31, 25, 32, 23, 30, 21, 27, 28, 26, 29, 33], legs: [36, 35, 37, 34, 38] };
+const TWO_CUT = { torso: 6, legs: 3 };
+const TWO_CHEST = 26, TWO_HALF = 3;                          // 軀幹的上半（y21–26）、下半（y27–33）各抽 3 列，胸口和臀部都不會被抽光
+const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方向是左邊的翻轉，抽列結果一樣
+const twoCache = new Map();
 function twoHeadRows(state) {
-  const img = compose({ ...state, walk: 0, blink: 0 }), d = new Uint32Array(img.data.buffer);
-  const del = new Set();
-  const diff = (a, b) => { let n = 0; for (let x = 0; x < 48; x++) if (d[a * 48 + x] !== d[b * 48 + x]) n++; return n; };
+  /* 瀏海、表情、配件最低只到 y19，碰不到會抽的列：換成固定的值再算，縮圖換這三區時可以共用快取 */
+  const base = { ...state, part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000" } };
+  const ck = JSON.stringify([base.part, base.col]);
+  if (twoCache.has(ck)) return twoCache.get(ck);
+  const ds = TWO_VIEWS.map(dir => new Uint32Array(compose({ ...base, dir, walk: 0, blink: 0, talk: 0, heads: 3 }).data.buffer));
+  const del = new Set(), memo = new Map();
+  const diff = (v, a, b) => {                                // 不一樣的格子越多、顏色差越大，越不該抽（金鈕釦、領結這種小細節才留得住）
+    const k = (v * 48 + a) * 48 + b;
+    if (memo.has(k)) return memo.get(k);
+    const d = ds[v];
+    let n = 0;
+    for (let x = 0; x < 48; x++) {
+      const p = d[a * 48 + x], q = d[b * 48 + x];
+      if (p === q) continue;
+      let m = 0;
+      for (let s = 0; s < 32; s += 8) m = Math.max(m, Math.abs((p >>> s & 255) - (q >>> s & 255)));
+      n += 1 + m / 32;
+    }
+    memo.set(k, n);
+    return n;
+  };
   const near = (y, s) => { do y += s; while (del.has(y)); return y; };
-  for (const band of ["torso", "legs"]) for (let k = 0; k < TWO_CUT[band]; k++) {
-    let best = -1, cost = Infinity;
+  const cost = y => ds.reduce((n, d, v) => n + Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))), 0);
+  const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
+  const cheapest = band => {
+    let best = -1, c = Infinity;
     for (const py of TWO_PREF[band]) {
       const y = OY + py;
-      if (del.has(y)) continue;
-      const c = Math.min(diff(y, near(y, -1)), diff(y, near(y, 1)));
-      if (c < cost) { cost = c; best = y; }
+      if (del.has(y) || (band === "torso" && (py <= TWO_CHEST ? upper() : del.size - upper()) >= TWO_HALF)) continue;
+      const k = cost(y);
+      if (k < c) { c = k; best = y; }
     }
-    del.add(best);
-  }
-  return del;
+    return best;
+  };
+  for (const band of ["torso", "legs"]) for (let k = 0; k < TWO_CUT[band]; k++) del.add(cheapest(band));
+  const bob = cheapest("legs");                                  // 踏步下沉時再多抽的那一列
+  const out = { del, bob };
+  if (twoCache.size > 400) twoCache.clear();
+  twoCache.set(ck, out);
+  return out;
 }
 function squash(img, del) {                                  // 抽掉 del 裡的列，下面的不動、上面的往下補
   const out = new Uint8ClampedArray(img.data.length);
@@ -2334,11 +2658,11 @@ function squash(img, del) {                                  // 抽掉 del 裡�
 
 function render(state) {
   const D = DIRS[state.dir || 0], walk = state.walk || 0;
-  const img = compose(state);
-  if (state.heads === 2) {
-    const del = twoHeadRows(state);
-    if (walk) del.add(OY + [37, 36, 38, 35, 34, 39].find(y => !del.has(OY + y)));   // 踏步下沉：再多抽一列膝蓋附近的
-    squash(img, del);
+  const two = state.heads === 2;
+  const img = compose(two ? { ...state, heads: 3 } : state);   // 兩頭身先照三頭身疊（走路也照三頭身抬腳），再抽列
+  if (two) {
+    const t = twoHeadRows(state);
+    squash(img, walk ? new Set([...t.del, t.bob]) : t.del);   // 踏步下沉：多抽一列腿
   } else if (walk) {                                         // 踏步時上半身下沉一格
     for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
     img.data.fill(0, 0, 192);
@@ -2361,7 +2685,7 @@ function paint(canvas, state, bg) {
 
 /* ---------- 介面 ---------- */
 const state = {
-  part: { front:0, back:2, face:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0 },
+  part: { front:0, back:2, face:0, mouth:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0 },
   col: { under:"#fafafc", suit:"#3c4a7c", coat:"#3c4a7c", hair:"#3c3446", skin:"#ffe6d4", eye:"#3a6fd8", top:"#fafafc", accent:"#3c4a7c", tie:"#d63442",
          bottom:"#34406e", socks:"#3c3a48", shoes:"#603834", acc:"#d63442" },
   bg: "#789f82",
@@ -2450,7 +2774,7 @@ function colorGrid(slots) {
   }
   return grid;
 }
-function refresh() { paint($("big"), state, state.bg); build(); frames(); dirs(); walkStrip(); headsBar(); save(); }
+function refresh() { paint($("big"), state, state.bg); build(); frames(); tframes(); dirs(); walkStrip(); headsBar(); save(); }
 
 /* ---------- 存檔 ----------
    部件用名稱存（不是索引），之後新增部件、順序變了也不會錯位；找不到的名稱用預設。
@@ -2520,7 +2844,7 @@ function walkStrip() {
     w.append(cv, document.createTextNode(DIRS[d].name));
     box.append(w);
   });
-  WALK_DIRS8.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
+  WALK_DIRS8.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, talk: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
 }
 setInterval(() => { if (walkOn) { walkTick++; walkStrip(); } }, 190);
 /* 方向：按鈕切換大圖的方向，下面一排是八個方向的縮圖 */
@@ -2534,7 +2858,7 @@ function dirs() {
     bar.append(b);
     const w = el("div", "frame"), cv = el("canvas");
     cv.width = cv.height = 48;
-    paint(cv, { ...state, dir: i, blink: 0 }, state.bg);
+    paint(cv, { ...state, dir: i, blink: 0, talk: 0 }, state.bg);
     w.append(cv, document.createTextNode(d.name));
     w.onclick = go;
     strip.append(w);
@@ -2549,7 +2873,7 @@ function frames() {
   FRAME_NAMES.forEach((name, lvl) => {
     const w = el("div", "frame"), cv = el("canvas");
     cv.width = cv.height = 48;
-    paint(cv, { ...state, blink: lvl }, state.bg);
+    paint(cv, { ...state, blink: lvl, talk: 0 }, state.bg);
     w.append(cv, document.createTextNode(name));
     box.append(w);
   });
@@ -2570,10 +2894,51 @@ $("blinkT").onclick = () => {
   paint($("big"), state, state.bg);
   if (blinkOn) blinkStep([1, 2, 1, 0]);
 };
+/* 說話：閉嘴 → 半開 → 張開，一段話開合幾次再停一下；跟眨眼各自計時，兩個可以同時進行 */
+const TALK_NAMES = ["閉嘴", "半開", "張開"];
+function tframes() {
+  const box = $("tframes");
+  box.innerHTML = "";
+  TALK_NAMES.forEach((name, lvl) => {
+    const w = el("div", "frame"), cv = el("canvas");
+    cv.width = cv.height = 48;
+    paint(cv, { ...state, blink: 0, talk: lvl }, state.bg);
+    w.append(cv, document.createTextNode(name));
+    box.append(w);
+  });
+}
+let talkOn = true, talkTimer = 0;
+function talkSeq() {                                         // 一段話：隨機開合 3–6 次
+  const seq = [];
+  for (let n = 3 + Math.floor(Math.random() * 4); n > 0; n--) seq.push(Math.random() < .5 ? 1 : 2, 0);
+  return seq;
+}
+function talkStep(seq) {
+  if (!talkOn) return;
+  if (!seq.length) { state.talk = 0; paint($("big"), state, state.bg); talkTimer = setTimeout(() => talkStep(talkSeq()), 1200 + Math.random() * 1600); return; }
+  state.talk = seq[0];
+  paint($("big"), state, state.bg);
+  talkTimer = setTimeout(() => talkStep(seq.slice(1)), 120);
+}
+$("talkT").onclick = () => {
+  talkOn = !talkOn;
+  $("talkT").textContent = "說話動畫：" + (talkOn ? "開" : "關");
+  clearTimeout(talkTimer);
+  state.talk = 0;
+  paint($("big"), state, state.bg);
+  if (talkOn) talkStep([]);
+};
+$("dlt").onclick = () => {
+  const out = document.createElement("canvas"); out.width = 144; out.height = 48;
+  const ctx = out.getContext("2d");
+  for (let lvl = 0; lvl < 3; lvl++) ctx.putImageData(render({ ...state, blink: 0, talk: lvl }), lvl * 48, 0);
+  const a = document.createElement("a");
+  a.download = "character_talk.png"; a.href = out.toDataURL("image/png"); a.click();
+};
 $("dlb").onclick = () => {
   const out = document.createElement("canvas"); out.width = 144; out.height = 48;
   const ctx = out.getContext("2d");
-  for (let lvl = 0; lvl < 3; lvl++) ctx.putImageData(render({ ...state, blink: lvl }), lvl * 48, 0);
+  for (let lvl = 0; lvl < 3; lvl++) ctx.putImageData(render({ ...state, blink: lvl, talk: 0 }), lvl * 48, 0);
   const a = document.createElement("a");
   a.download = "character_blink.png"; a.href = out.toDataURL("image/png"); a.click();
 };
@@ -2592,6 +2957,7 @@ $("rand").onclick = () => {
   }
   if (Math.random() > .25) state.part.suit = 0;              // 全套和外套不要每次都出現
   if (Math.random() > .4) state.part.coat = 0;
+  if (Math.random() > .3) state.part.mouth = 0;             // 嘴巴多半跟表情
   if (ui.gender === "偏男" && Math.random() > .25) state.part.back = 0;   // 偏男多半不留後面的長髮
   for (const s of Object.keys(SLOTS)) state.col[s] = SLOTS[s].colors[pick(SLOTS[s].colors.length)];
   refresh();
@@ -2616,7 +2982,7 @@ $("strip").onclick = () => {
 $("dl8dir").onclick = () => {
   const out = document.createElement("canvas"); out.width = 384; out.height = 48;
   const ctx = out.getContext("2d");
-  DIRS.forEach((d, i) => ctx.putImageData(render({ ...state, dir: i, blink: 0 }), i * 48, 0));
+  DIRS.forEach((d, i) => ctx.putImageData(render({ ...state, dir: i, blink: 0, talk: 0 }), i * 48, 0));
   const a = document.createElement("a");
   a.download = "character_8dir.png"; a.href = out.toDataURL("image/png"); a.click();
 };
@@ -2629,7 +2995,7 @@ $("walkT").onclick = () => {
 function walkSheet(dirList, name) {
   const out = document.createElement("canvas"); out.width = 144; out.height = 48 * dirList.length;
   const ctx = out.getContext("2d");
-  dirList.forEach((d, r) => [1, 0, 2].forEach((w, c) => ctx.putImageData(render({ ...state, dir: d, blink: 0, walk: w }), c * 48, r * 48)));
+  dirList.forEach((d, r) => [1, 0, 2].forEach((w, c) => ctx.putImageData(render({ ...state, dir: d, blink: 0, talk: 0, walk: w }), c * 48, r * 48)));
   const a = document.createElement("a");
   a.download = name; a.href = out.toDataURL("image/png"); a.click();
 }
@@ -2671,6 +3037,7 @@ $("importFile").onchange = async () => {
 load();
 refresh();
 blinkStep([]);
+talkStep([]);
 </script>
 </body>
 </html>
