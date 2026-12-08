@@ -2087,17 +2087,21 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
     }) };
   }
   const legs = LEGS.includes(key), far = a.rows.map(() => N);
+  let farTop = null;                                                               // 部件第一列就有腿縫時（例如從 y41 畫起的鞋子），遠側往上一列會超出部件，另外補一列
   const nearL = new Map(), farL = new Map();                                     // 走路：兩腿分層，各自跨步（diagStride()）
   const rows = a.rows.map((row, i) => {
     const y = a.y + i;
     if (y < 19) return key === "base" && y >= 3 ? (b ? BDIAG_HEAD : DIAG_HEAD)[y - 3] : row;
     const lg = legs && y >= 30 && diagLegs(row, b, key);
     if (!lg) return diagTorso(row, b, y, !!(a.wide && a.wideY && a.wideY.has(y)), key);
-    if (f && !lg.crotch) { nearL.set(y, lg.near); if (i > 0) farL.set(y - 1, lg.far); return N; }
-    if (i > 0 && !lg.crotch) far[i - 1] = lg.far;                                // 遠側的腿往上一列
+    if (f && !lg.crotch) { nearL.set(y, lg.near); farL.set(y - 1, lg.far); return N; }
+    if (!lg.crotch) { if (i > 0) far[i - 1] = lg.far; else farTop = lg.far; }   // 遠側的腿往上一列
     return lg.near;
   });
-  if (!f || !nearL.size) return { ...a, rows: rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => ch === "." ? far[i][c] : ch).join("")) };
+  if (!f || !nearL.size) {
+    const merged = rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => ch === "." ? far[i][c] : ch).join(""));
+    return farTop && farTop !== N ? { ...a, y: a.y - 1, rows: [farTop, ...merged] } : { ...a, rows: merged };
+  }
   /* 走路：f = 1 近側的腳往前、遠側的往後；f = 2 相反。往前的腳沿前後軸往畫面左下（左後是左上），往後的往右上（左後是右下） */
   /* 兩腿交叉（遠側的腳往近側那邊跨：左前遠側往後、左後遠側往前）時，近側的腳跨兩格、遠側的跨到三格，從近側腳的另一邊露出來；
      沒交叉時兩腳各偏一格就分得開 */
