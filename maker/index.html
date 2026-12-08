@@ -118,6 +118,7 @@
 <script src="parts/facing.js"></script>
 <script src="parts/cloth-more.js"></script>
 <script src="parts/hair-more.js"></script>
+<script src="parts/tall.js"></script>
 <script>
 "use strict";
 const R = (row, n) => Array(n).fill(row);
@@ -1589,6 +1590,11 @@ function stamp(img, part, slot, col, clip, key) {
       const rgb = colorOf(ch, slot, col);
       for (const flip of sides) for (const dy of dys) {
         const gx = (flip ? 23 - (x0 + c) : x0 + c) + dx, px = OX + gx, py = OY + part.y + r + dy;
+        if (py < 0 && py >= -12 && px >= 0 && px <= 47 && img.over) {           // 畫布上面的部分先存起來，兩頭半、兩頭身抽列後頭往下移，空出來的地方再畫上去
+          const i = ((py + 12) * 48 + px) * 4;
+          img.over[i] = rgb[0]; img.over[i + 1] = rgb[1]; img.over[i + 2] = rgb[2]; img.over[i + 3] = 255;
+          continue;
+        }
         if (px < 0 || px > 47 || py < 0 || py > 47) continue;
         if (clip && clip(gx, part.y + r)) continue;
         const i = (py * 48 + px) * 4;
@@ -2530,6 +2536,15 @@ function swayHem(part, dx, dy = 0, open) {
 
 /* 頭上配件貼合髮型（parts/hair-more.js）：window.ACC_FIT["配件名"](配件, 瀏海, 方向) 回傳調整過的配件，沒回傳就照原樣。
    配件和瀏海都已經轉成這個方向（還沒左右翻轉）。例如平頭的頭頂比較低，皇冠、光環跟著往下；耳機的頭箍沿著髮型的外框畫。 */
+/* 加高的帽子：兩頭半、兩頭身抽列後頭往下移，畫布上面空出好幾列，帽子可以畫得比三頭身高。
+   部件帶 tall（或 window.TALL["名稱"]，見 parts/tall.js）：{ 方向: { cut, rows } }，把該方向前 cut 列換成 rows（往上多出來的列 y 往上算），面向右時左右反過來。三頭身不套。 */
+function tallAcc(part, src, dir, flip, heads) {
+  const tall = src && heads < 3 && (src.tall || (window.TALL || {})[src.mir || src.name]);
+  const t = tall && (tall[dir] || tall.front);
+  if (!t || !part || !part.rows) return part;
+  const rows = flip ? t.rows.map(flipRow) : t.rows;
+  return { ...part, y: part.y - (rows.length - t.cut), rows: rows.concat(part.rows.slice(t.cut)) };
+}
 function fitAcc(acc, hair, dir) {
   const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];
   return f && hair && hair.rows ? f(acc, hair, dir) || acc : acc;
@@ -2613,6 +2628,7 @@ function plump(img, dir, chub, close, col) {
 function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
+  img.over = new Uint8ClampedArray(12 * 48 * 4);            // 畫布上緣以上 12 列（render() 抽列後用）
   img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304), z: Array(2304).fill(0), leg: Array(2304).fill(0), n: 0 };   // 每一格是哪個圖層、哪個字元畫的（自動明暗、矮胖用）
   const walk = state.walk || 0;
   const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]]) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
@@ -2683,7 +2699,7 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
-    else if (key === "acc") stamp(img, fitAcc(V("acc", it("acc")), V("front", it("front")), dir), "acc", state.col, null, "acc");
+    else if (key === "acc") stamp(img, fitAcc(tallAcc(V("acc", it("acc")), it("acc"), dir, D.flip, state.heads), V("front", it("front")), dir), "acc", state.col, null, "acc");
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
       const hv = it("back").rows && (handOf("back", it("back")) || {})[dir];
@@ -2786,7 +2802,12 @@ function render(state) {
   const img = compose(state);                                // 兩頭身、兩頭半先照三頭身的規則疊（走路也照三頭身抬腳；兩頭半另外撐寬），再抽列
   if (two) {
     const t = twoHeadRows(state);
-    squash(img, walk ? new Set([...t.del, t.bob]) : t.del);   // 踏步下沉：多抽一列腿
+    const del = walk ? new Set([...t.del, t.bob]) : t.del;   // 踏步下沉：多抽一列腿
+    squash(img, del);
+    for (let r = 0; r < 12; r++) {                           // 畫布上緣以上的部分（例如加高的魔女帽）跟著頭往下移進來
+      const y = r - 12 + del.size;
+      if (y >= 0) for (let x = 0; x < 48; x++) { const i = (r * 48 + x) * 4; if (img.over[i + 3] && !img.data[(y * 48 + x) * 4 + 3]) img.data.set(img.over.subarray(i, i + 4), (y * 48 + x) * 4); }
+    }
   } else if (walk) {                                         // 踏步時上半身下沉一格
     for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
     img.data.fill(0, 0, 192);
