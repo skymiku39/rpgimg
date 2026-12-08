@@ -1,7 +1,7 @@
 /* 特定方向的手畫圖。格式：VIEWS["部位|名稱"] = { side:{ y, rows:[24 欄字串…] }, back:…, diag:…, bdiag:… } */
 (() => {
   const V = window.VIEWS;
-  const bdiagOf = v => ({ ...v, rows: v.rows.map(r => r.slice(0, 8) + r.slice(9) + ".") });   // 斜後：身體抽掉第 8 欄，跟 makeView() 的規則一樣
+  /* 斜後（bdiag）沒寫的話，主程式會拿這裡手畫的背面（back）套斜後的規則，不用另外畫 */
 
   /* ---------- 頭上配件的側面：左右一對的只看得到靠近鏡頭的那一隻，長在頭頂偏中間 ---------- */
   V["acc|貓耳"] = { side: { y:-1, rows: [
@@ -73,7 +73,7 @@
       "O1222222222222222222233O",
       ".OOO3333333333333333OOO.",
     ] },
-    back: hatBack, bdiag: hatBack,
+    back: hatBack,
   };
 
   /* ---------- 綁起來的後髮：側面只看得到靠近鏡頭的那一束 ----------
@@ -175,7 +175,7 @@
     ".......O2223223232O.....",
     ".......O3333333333O.....",
     ".......OOOOOOOOOOOO.....",
-  ] }, back: capeBack, bdiag: bdiagOf(capeBack) };
+  ] }, back: capeBack };
   V["coat|披肩"] = { side: { y:19, rows: [
     "........ORR2222O........",
     ".......OR2222222O.......",
@@ -196,7 +196,7 @@
     ".....O232222222232O.....",
     ".....O2O33333333O2O.....",
   ] };
-  V["coat|西裝外套"] = { back: blazerBack, bdiag: bdiagOf(blazerBack) };
+  V["coat|西裝外套"] = { back: blazerBack };
   const uniformBack = { y:19, rows: [
     ".......O22WWWW22O.......",
     "......O2233333322O......",
@@ -207,7 +207,7 @@
     ".....O232222222232O.....",
     ".....O2O33333333O2O.....",
   ] };
-  V["top|西裝制服"] = { back: uniformBack, bdiag: bdiagOf(uniformBack) };
+  V["top|西裝制服"] = { back: uniformBack };
   /* 運動外套：背面不留前襟的拉鍊邊，袖子的線兩邊都在 */
   const trackBack = { y:19, rows: [
     ".......O2AAAAAA2O.......",
@@ -219,5 +219,5 @@
     ".....OA3222222223AO.....",
     ".....O2OAAAAAAAAO2O.....",
   ] };
-  V["coat|運動外套"] = { back: trackBack, bdiag: bdiagOf(trackBack) };
+  V["coat|運動外套"] = { back: trackBack };
 })();

@@ -165,7 +165,7 @@
   ]) } });
   /* 側面帽簷朝臉的方向伸出去；背面看不到帽簷 */
   const CAP_BACK = { y:-2, rows: CAP.concat(["...O3333333333333333O...", "....OOOOOOOOOOOOOOOO...."]) };
-  VIEWS["acc|棒球帽"] = { back: CAP_BACK, bdiag: CAP_BACK, side:{ y:-2, rows: CAP.concat([
+  VIEWS["acc|棒球帽"] = { back: CAP_BACK, side:{ y:-2, rows: CAP.concat([
     "OOOO3333333333333333O...",
     "O11111O.................",
     ".OOOOO..................",
@@ -185,7 +185,7 @@
     ".........O3OO3O.........",
     "..........O..O..........",
   ] };
-  VIEWS["acc|頭帶"] = { back: BAND_BACK, bdiag: BAND_BACK, side:{ y:7, rows:[
+  VIEWS["acc|頭帶"] = { back: BAND_BACK, side:{ y:7, rows:[
     "....................OO..",
     "...O2222222222222222O22O",
     "...O3333333333333333O33O",
@@ -225,9 +225,8 @@
 
   /* ---------- 背面 ----------
      照 makeView() 的背面規則轉，另外把前襟敞開露出的胸口（y20 以下、欄 9–14 的 S 和翻領的 1）補成衣服，
-     placket 為真時連前襟中線（欄 11、12 的 3）也拿掉；clear 是只在正面的口袋 [y, 起欄, 迄欄]。斜後是背面再抽掉一欄。 */
-  const rm = (row, c) => row.slice(0, c) + row.slice(c + 1) + ".";
-  const bdiagOf = v => ({ y: v.y, rows: v.rows.map((row, r) => rm(row, v.y + r < 34 ? 8 : 11)) });
+     placket 為真時連前襟中線（欄 11、12 的 3）也拿掉；clear 是只在正面的口袋 [y, 起欄, 迄欄]。
+     斜後（bdiag）不另外寫：主程式會拿這裡的背面套斜後的規則。 */
   function openBack(key, name, placket, clear = []) {
     const it = EXTRA.find(e => e.key === key && e.item.name === name).item;
     const rows = it.rows.map((row, r) => {
@@ -248,7 +247,7 @@
       return row;
     });
     const back = { y: it.y, rows };
-    VIEWS[key + "|" + name] = { back, bdiag: bdiagOf(back) };
+    VIEWS[key + "|" + name] = { back };
   }
   openBack("top", "開領襯衫", true, [[23, 13, 15]]);
   openBack("top", "POLO衫", true);
@@ -265,11 +264,11 @@
     ".....OSs22222223sSO.....",
     ".....OSO33333333OSO.....",
   ] };
-  VIEWS["top|無袖帽T"] = { back: HOOD_BACK, bdiag: bdiagOf(HOOD_BACK) };
+  VIEWS["top|無袖帽T"] = { back: HOOD_BACK };
 
   /* 騎士服：背面罩袍一樣是 R 色、腰帶沒有釦；側面罩袍一整片、看得到腰帶；手臂 2 格寬直直垂下，跟罩袍之間留描邊，護肩 3×2 貼在肩線 */
   const KNIGHT_BACK = { y:19, rows: KNIGHT.map((r, i) => i === 0 ? r.replace("SS", "RR") : r.replace("GG", "44")) };
-  VIEWS["suit|騎士服"] = { back: KNIGHT_BACK, bdiag: bdiagOf(KNIGHT_BACK), side:{ y:19, rows:[
+  VIEWS["suit|騎士服"] = { back: KNIGHT_BACK, side:{ y:19, rows:[
     "........OSRRRRRO........",
     "........OR112ORO........",
     "........OR223ORO........",
