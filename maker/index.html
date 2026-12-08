@@ -53,7 +53,9 @@
   .chips.groups button { font-size:14px; padding:6px 16px; }
   .chips.gender { align-items:center; }
   .chips .glabel { font-size:12px; opacity:.7; }
-  #presets { align-items:center; }
+  #presets { flex-direction:column; align-items:stretch; gap:6px; }
+  #presets .pgroup { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  #presets .pgroup button { padding:3px 8px; font-size:13px; }
   #presets .glabel { font-size:13px; color:var(--mute); }
   section h2 small { font-weight:normal; font-size:12px; color:var(--mute); }
   .cat { font-size:12px; color:var(--mute); margin:10px 0 6px; border-top:1px dashed var(--line); padding-top:8px; }
@@ -3437,8 +3439,20 @@ $("export").onclick = () => {
 (function presetBar() {
   const bar = $("presets"), list = Array.isArray(window.PRESETS) ? window.PRESETS : [];
   if (!list.length) { bar.hidden = true; return; }
-  bar.append(el("span", "glabel", "預設角色："));
+  /* 依 group 分組，每組一列「組名：按鈕…」；沒寫 group 的歸「其他」，組的順序照第一次出現 */
+  const groups = new Map();
   for (const p of list) {
+    const g = p.group || "其他";
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(p);
+  }
+  for (const [g, ps] of groups) {
+    const row = el("div", "pgroup");
+    row.append(el("span", "glabel", (groups.size > 1 ? g : "預設角色") + "："));
+    for (const p of ps) row.append(presetButton(p));
+    bar.append(row);
+  }
+  function presetButton(p) {
     const b = el("button", "", p.name);
     if (p.note) b.title = p.note;
     b.onclick = () => {
@@ -3448,7 +3462,7 @@ $("export").onclick = () => {
         refresh();
       } catch (e) { note("沒辦法套用「" + p.name + "」：" + e.message + "。角色沒有改變。", true); }
     };
-    bar.append(b);
+    return b;
   }
 })();
 $("import").onclick = () => $("importFile").click();
