@@ -3240,7 +3240,20 @@ $("rand").onclick = () => {
   if (Math.random() > .4) state.part.coat = 0;
   if (Math.random() > .3) state.part.mouth = 0;             // 嘴巴多半跟表情
   if (ui.gender === "偏男" && Math.random() > .25) state.part.back = 0;   // 偏男多半不留後面的長髮
-  for (const s of Object.keys(SLOTS)) state.col[s] = SLOTS[s].colors[pick(SLOTS[s].colors.length)];
+  /* 配色：相鄰的兩塊（頭髮和上衣、上衣和下身、外套和上衣、下身和襪子、鞋子…）明暗太接近，縮小後會糊成一團。
+     抽 40 組，留「相鄰兩塊明度差的最小值」最大的那組（2026-12-08，參考 SLYNYRD 的 value balance） */
+  const lum = h => { const c = hex(h); return (c[0] * .3 + c[1] * .55 + c[2] * .15) / 255; };
+  const P = state.part, top = P.suit ? "suit" : P.coat ? "coat" : "top";
+  const pairs = [["hair", top], [P.suit ? "suit" : "top", P.suit ? "shoes" : "bottom"], ["bottom", "socks"], ["socks", "shoes"], ["bottom", "shoes"]];
+  if (P.coat && !P.suit) pairs.push(["coat", "top"]);
+  let best = null, bs = -1;
+  for (let t = 0; t < 40; t++) {
+    const c = {};
+    for (const sl of Object.keys(SLOTS)) c[sl] = SLOTS[sl].colors[pick(SLOTS[sl].colors.length)];
+    const sc = Math.min(...pairs.filter(([a, b]) => !(a === "socks" || b === "socks") || P.socks).map(([a, b]) => Math.abs(lum(c[a]) - lum(c[b]))));
+    if (sc > bs) { bs = sc; best = c; }
+  }
+  Object.assign(state.col, best);
   refresh();
 };
 function download(scale) {
