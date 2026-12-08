@@ -68,7 +68,7 @@ function check() {
       const [k, name] = id.split("|");
       if (!PARTS[k] || !PARTS[k].items.some(i => i.name === name)) bad.push("VIEWS 找不到部件：" + id);
       for (const [dir, p] of Object.entries(v)) {
-        if (!["side", "back", "diag", "bdiag"].includes(dir)) bad.push(id + " 的方向 " + dir + " 不認得");
+        if (!["side", "back", "diag", "bdiag", "rside", "rdiag", "rbdiag"].includes(dir)) bad.push(id + " 的方向 " + dir + " 不認得");
         if (p) p.rows.forEach((r, i) => { if (r.trim().length !== 24) bad.push(id + " " + dir + " 第 " + i + " 列寬 " + r.trim().length); });
         if (p && p.over) p.over.rows.forEach((r, i) => { if (r.trim().length !== 24) bad.push(id + " " + dir + " over 第 " + i + " 列寬 " + r.trim().length); });
       }

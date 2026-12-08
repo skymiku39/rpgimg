@@ -110,6 +110,7 @@
 <script src="parts/diag-hair.js"></script>
 <script src="parts/diag-acc.js"></script>
 <script src="parts/hair-detail.js"></script>
+<script src="parts/facing.js"></script>
 <script>
 "use strict";
 const R = (row, n) => Array(n).fill(row);
@@ -1791,6 +1792,37 @@ function flipPart(part) {
   if (part.x || part.rows[0].length !== 24) return { ...part, mirror:"right" };
   return lopsided(part.rows) ? { ...part, rows: part.rows.map(flipRow) } : part;
 }
+/* ---------- 面向右 ----------
+   右前、右、右後是「把角色左右鏡像，套左前、左、左後的規則，最後整張翻轉（render()）」：
+   right(角色) = 翻轉(left(鏡像的角色))。只在一邊的部件（側馬尾、斜瀏海、花、單眼眨眼…）鏡像後換到另一邊，
+   翻轉回來後就還在角色身上原本那一側；在側面、斜向是近側還是遠側也跟著對。
+   mirrorPart()：部件左右反過來，名稱加 MIR（快取的鍵才不會跟原本的混在一起），part.mir 記原本的名稱。左右完全對稱的部件不動。
+   handOf()：手畫的方向（VIEWS）。鏡像版用 rside、rdiag、rbdiag（照面向左的座標畫「鏡像後的角色」，見 parts/facing.js），
+   沒有的話用原本的 side、diag、bdiag（左右對稱、只差明暗的部件）；背面是原本的背面左右反過來。 */
+const MIR = "（鏡像）";
+const mirCache = new WeakMap();
+function mirrorPart(part) {
+  if (!part || !part.rows || part.mirror === "both") return part;
+  if (mirCache.has(part)) return mirCache.get(part);
+  let out = part;
+  if (part.mirror || part.x || part.rows[0].length !== 24) out = flipPart(part);    // 只畫一邊的小部件：換邊
+  else if (part.rows.some(r => r !== flipRow(r))) out = { ...part, rows: part.rows.map(flipRow) };
+  if (out !== part) out = { ...out, name: part.name + MIR, mir: part.name };
+  mirCache.set(part, out);
+  return out;
+}
+const flipView = v => v && { ...v, rows: v.rows.map(r => flipRow(r.trim())), ...(v.over ? { over: flipView(v.over) } : {}) };
+const handCache = new WeakMap();
+function handOf(key, part) {
+  const h = (window.VIEWS || {})[key + "|" + (part.mir || part.name)];
+  if (!h || !part.mir) return h;
+  if (handCache.has(h)) return handCache.get(h);
+  const o = {};
+  if ("back" in h) o.back = flipView(h.back);
+  for (const d of ["side", "diag", "bdiag"]) if ("r" + d in h) o[d] = h["r" + d]; else if (d in h) o[d] = h[d];
+  handCache.set(h, o);
+  return o;
+}
 const FRONT_ONLY = ["髮夾"];                                                      // 別在瀏海上的配件，從背後看不到
 /* 背面的瀏海：補成整片後腦，瀏海的髮絲、下緣描邊不留（只留最外圈和頭頂的亮部） */
 function hairBack(part) {
@@ -1811,7 +1843,7 @@ function hairBack(part) {
 }
 function makeView(key, part, dir) {
   /* 手畫的特定方向：VIEWS["部位|名稱"] = { side:{ y, rows }, back:…, diag:…, bdiag:… }，有就直接用，null 代表該方向不畫 */
-  const hand = (window.VIEWS || {})[key + "|" + part.name];
+  const hand = handOf(key, part);
   if (hand && dir in hand) {
     if (!hand[dir]) return null;
     const { x, mirror, ...rest } = part, y0 = hand[dir].y;
@@ -1826,11 +1858,13 @@ function makeView(key, part, dir) {
   if (key === "face" || (key === "acc" && part.cat === "臉上")) {
     if (back) return null;
     const w = widen(part);
-    return { ...w, rows: w.rows.map(faceSide) };
+    /* faceSide() 留畫面左邊那隻眼（正面第 5–9 欄）；面向左時近側是角色的左眼（畫面右邊），左右不一樣的表情和配件
+       （單眼眨眼、眼罩）先反過來再取，看到的才是近側那隻 */
+    return { ...w, rows: (lopsided(w.rows) ? w.rows.map(flipRow) : w.rows).map(faceSide) };
   }
   if (key === "acc") {
     if (back) {                                                                   // 從背後看，左右相反
-      if (FRONT_ONLY.includes(part.name)) return null;
+      if (FRONT_ONLY.includes(part.mir || part.name)) return null;
       return flipPart(part);
     }
     return !wide && side && part.mirror === "both" ? { ...part, mirror:"right" } : part;
@@ -2062,7 +2096,7 @@ function diagView(key, part, dir, walk, two, lf = 0) {
   if (!part || !part.rows) return part;
   const ck = key + "|" + part.name + "|" + dir + "|" + (walk || 0) + (part.wide ? "|wide" : "") + (two ? "|two" : "") + "|" + lf;
   if (key !== "face" && diagCache.has(ck)) return diagCache.get(ck);
-  const b = dir === "bdiag", hand = (window.VIEWS || {})[key + "|" + part.name] || {};
+  const b = dir === "bdiag", hand = handOf(key, part) || {};
   let out;
   if (dir in hand) out = walkPart(key, makeView(key, part, dir), walk, dir, two, lf);   // 手畫的斜向
   else {
@@ -2233,7 +2267,7 @@ function compose(state) {
   const img = new ImageData(48, 48);
   img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304) };   // 每一格是哪個圖層、哪個字元畫的（自動明暗用）
   const walk = state.walk || 0;
-  const it = k => PARTS[k].items[state.part[k]];
+  const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]]) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
   const wide = !side && !!it("body").wide, W = (key, part) => wide ? widePart(key, part) : part;
   const sdx = !walk ? 0 : side ? (walk === 1 ? 1 : 0) : (walk === 1 ? 1 : -1);   // 頭髮、裙襬的晃動
   const sway = (key, part) => key === "back" ? swayHair(part, sdx) : key === "bottom" || key === "suit" ? swayHem(part, sdx) : part;
@@ -2262,7 +2296,7 @@ function compose(state) {
       : walkPart("base", side ? BASE_SIDE : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
-      const hv = !suited && it("coat").rows && ((window.VIEWS || {})["coat|" + it("coat").name] || {}).side;
+      const hv = !suited && it("coat").rows && (handOf("coat", it("coat")) || {}).side;
       const h = hv && !hv.rows.some(r => r.trim()[10] === "O" && r.trim()[13] === "O") ? { ...SIDE_HAND, y: 28, rows: SIDE_HAND.rows.slice(1) } : SIDE_HAND;
       stamp(img, walk ? { ...h, x: walk === 1 ? 2 : -2 } : h, "skin", state.col, null, "hand");
     }
@@ -2292,7 +2326,7 @@ function compose(state) {
     }
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
-      const hv = ((window.VIEWS || {})["back|" + it("back").name] || {})[dir];
+      const hv = it("back").rows && (handOf("back", it("back")) || {})[dir];
       if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx), "hair", state.col, null, "back");
     }
   }
