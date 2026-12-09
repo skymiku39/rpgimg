@@ -178,4 +178,4 @@
     rside: relit(SIDE), rdiag: relit(DIAG), rbdiag: relit(BDIAG) };
 })();
 /* 罩住整個頭：輪廓外的頭髮擦掉（index.html 的 maskHair） */
-window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "動物帽兜": true });
+window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "動物帽兜": "all" });

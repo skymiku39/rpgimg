@@ -181,4 +181,4 @@
     ] },
   }) };
 })();
-window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "沙漠頭巾": true });
+window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "沙漠頭巾": "all" });

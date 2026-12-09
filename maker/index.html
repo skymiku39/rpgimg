@@ -2893,6 +2893,9 @@ function compose(state) {
   const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat"].concat(tail ? ["back", "cap", "front", "wing"] : ["wing", "back", "cap", "front"], ["acc2", "acc"])
     : side ? (tail ? ["back", "wing"] : ["wing", "back"]).concat(["base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc2", "acc"])
     : dg ? ORDER.slice(0, -3).concat(["cap", "front", "acc2", "acc"]) : ORDER;
+  /* 罩住整個頭、連後髮都收進去的配件（MASK_HAIR["名稱"] === "all"：太空頭盔、修女頭巾、沙漠頭巾、動物帽兜，2026-12-10）：
+     眼睛以下的後髮（y12 起，從兩側、背後垂下來的長髮與馬尾）整段不畫；y12 以上照舊由 maskHair() 擦掉帽子輪廓外的。 */
+  const tuck = ["acc", "acc2"].some(k => (window.MASK_HAIR || {})[PARTS[k].items[state.part[k]].name] === "all") ? (x, y) => y >= 12 : null;
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
       : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
@@ -2950,10 +2953,10 @@ function compose(state) {
       const src = PARTS[key].items[state.part[key]];
       if (src && (window.MASK_HAIR || {})[src.name]) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0);
     }
-    else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
+    else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
       const bp = it("back"), hv = bp.rows && (dir === "front" ? bp : (handOf("back", bp) || {})[dir]);
-      if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, null, "back");
+      if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, tuck, "back");
     }
   }
   if (dg) legSeam(img, state.col);

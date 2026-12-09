@@ -124,4 +124,4 @@
   V["acc|太空頭盔"] = { side: helm, back: helm, diag: helm, bdiag: helm, rside: rhelm, rdiag: rhelm, rbdiag: rhelm };
 })();
 /* 罩住整個頭的配件：輪廓外的頭髮擦掉（index.html 的 maskHair） */
-window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "太空頭盔": true });
+window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "太空頭盔": "all" });
