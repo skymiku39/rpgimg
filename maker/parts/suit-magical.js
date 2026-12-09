@@ -69,6 +69,6 @@
     ".....OWWWWWWWWWWWWWWO...",
     "......OOWOOWOOWOOWOO....",
   ];
-  EXTRA.push({ key:"suit", cat:"奇幻・傳統", g:"偏女", item:{ name:"魔法少女服", y:19, rows: FRONT } });
+  EXTRA.push({ key:"suit", cat:"奇幻・傳統", g:"偏女", item:{ name:"魔法少女服", y:19, sideHand:"W", rows: FRONT } });
   V["suit|魔法少女服"] = { back:{ y:19, rows: BACK }, side:{ y:19, fit:true, rows: SIDE } };
 })();

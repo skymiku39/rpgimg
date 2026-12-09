@@ -25,7 +25,7 @@
     "......O2222222222O......",
     ".....O222222222222O.....",
   ];
-  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, rows: TORSO_TOP.concat([
+  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, sideHand:"2", rows: TORSO_TOP.concat([
     ".....O232222222232O.....",                           // y22 袖子的皺褶
     ".....O2322WWWW2232O.....",                           // y23 肚子的淺色圓
     ".....O232WWWWWW232O.....",

@@ -2900,7 +2900,12 @@ function compose(state) {
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
       const hv = !suited && it("coat").rows && !it("coat").sleeveless && (handOf("coat", it("coat")) || {}).side;
       const h = hv && !hv.rows.some(r => r.trim()[10] === "O" && r.trim()[13] === "O") ? { ...SIDE_HAND, y: 28, rows: SIDE_HAND.rows.slice(1) } : SIDE_HAND;
-      stamp(img, walk ? { ...h, x: walk === 1 ? 2 : -2 } : h, "skin", state.col, null, "hand");
+      /* 全套、外套帶 sideHand（2026-12-10）：側面的手換成手套或蓋住手的袖子。字串每個字元對應手掌的一列（不夠的沿用最後一個），
+         用該件衣服的色卡畫，例如 "W" 白手套、"2" 衣服底色、"3S" 上面一列是手甲、下面露手指；空字串是不畫手。 */
+      const gk = suited ? "suit" : "coat", gs = PARTS[gk].items[state.part[gk]].sideHand;
+      if (gs === "") continue;
+      const g = gs ? { ...h, rows: h.rows.map((r, i) => r.replace(/S/g, gs[Math.min(i, gs.length - 1)])) } : h;
+      stamp(img, walk ? { ...g, x: walk === 1 ? 2 : -2 } : g, gs ? PARTS[gk].slot : "skin", state.col, null, "hand");
     }
     else if (suited && LOCKED_BY_SUIT.includes(key)) continue;
     else if (key === "under") {                              // 有穿衣服的那一半不畫內衣褲，免得從衣服縫隙露出來
