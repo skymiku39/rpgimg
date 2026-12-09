@@ -28,7 +28,7 @@
 | `preview/` | 舊成品的對照圖與動畫 | 舊成品 |
 | `Sailor_Yuki/` | 使用者的原始圖（應是從 `MIX_school.zip` 解出來的，沒有再確認過） | 原始素材，不要改 |
 
-這個資料夾在 2026-11-30 建成 git repo（分支 `main`），第一個 commit 是當天的全部內容。遠端是 GitHub 上的私有 repo `skymiku39/rpgimg`（`origin`），接手的人需要請擁有者加為協作者才能存取。
+這個資料夾在 2026-11-30 建成 git repo（分支 `main`），第一個 commit 是當天的全部內容。遠端是 GitHub 上的 repo `skymiku39/rpgimg`（`origin`）。2026-12-09 改成公開，換裝頁用 GitHub Pages 發布在 https://skymiku39.github.io/rpgimg/ ：`.github/workflows/pages.yml` 在 `main` 的 `maker/` 有變動時，只把 `maker/` 部署上去。同一天專案從 `D:githubpgimg` 搬到 NAS 的 `Y:pgimg`。
 
 Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要用 `uv run`。
 
