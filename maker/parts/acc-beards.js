@@ -132,9 +132,8 @@
   /* 兩頭半（矮胖）的撐寬（plump()）只搬身體圖層：y19 以下蓋在身體上的鬍子不動，鬍子外緣旁邊那欄的身體被搬走就留下透明的洞。
      正面接縫在第 9、14 欄，y19 以下的鬍子只能在第 10–13 欄；左前、左後的接縫每次挑（seamPick），沒有一定安全的欄，所以收到 y18。
      側面接縫在第 2、16 欄，長鬍子不受影響，照原圖。
-     主程式不會把頭身比傳給配件，只有 tallAcc() 在兩頭半、兩頭身時會套 window.TALL：這裡用 TALL 把第一列換成記號列，
-     ACC_FIT 看到記號就換成短版（面向右用 r 版，亮暗對調）。所以兩頭身也是短版（垂到 y20，三頭身垂到 y25）。 */
-  const MARK = ".".repeat(24);                  // 萬一沒被換掉（沒有瀏海時不呼叫 ACC_FIT）也只是少畫第一列
+     主程式的 fitAcc() 會把頭身比傳給 ACC_FIT（第四個參數，2026-12-10；之前是借 TALL 的記號列繞路）：不是三頭身就換成短版
+     （面向右用 r 版，亮暗對調）。所以兩頭身也是短版（垂到 y20，三頭身垂到 y25）。always：光頭沒有瀏海也要換。 */
   const SHORT = {
     front: art(13, `
     .....O3..OOOOOO..3O.....
@@ -165,10 +164,11 @@
     .......O3O..............
     ........O...............`);
   SHORT.bdiag = V["acc|長白鬍子"].bdiag;
-  (window.TALL = window.TALL || {})["長白鬍子"] = { front: { cut: 1, rows: [MARK] } };
-  (window.ACC_FIT = window.ACC_FIT || {})["長白鬍子"] = (acc, hair, dir) => {
-    if (acc.rows[0] !== MARK) return acc;
+  const fit = (acc, hair, dir, heads) => {
+    if (!(heads < 3)) return acc;
     const s = SHORT[dir];
     return s ? { ...acc, ...(acc.mir && dir !== "front" ? relit(s) : s) } : null;
   };
+  fit.always = true;
+  (window.ACC_FIT = window.ACC_FIT || {})["長白鬍子"] = fit;
 })();
