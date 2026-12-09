@@ -2820,7 +2820,7 @@ function plump(img, dir, chub, close, col) {
    輪廓：每一欄最上面那格以下，且在那一列最左到最右之間。側面、左前（face ≠ 0）臉那一半只擦帽頂以上的，臉的開口裡的瀏海留著。 */
 /* top（MASK_HAIR["名稱"] === "top"，2026-12-10）：戴在頭頂、不罩住整個頭的帽子（警帽、棒球帽、貝雷帽、斗笠、魔女帽…）
    只擦「帽子那幾欄裡、比帽子最上面那格還高」的頭髮：刺刺短髮的尖、爆炸頭的頂不會從帽頂冒出來，帽子兩旁和下面的頭髮照舊。 */
-function maskHair(img, z, face, topOnly) {
+function maskHair(img, z, face, topOnly, strictBack) {         // strictBack（"all"）：臉那一半的後髮也照輪廓擦，髮髻不會從帽緣漏一格
   const m = img.meta, top = Array(48).fill(99), lo = Array(48).fill(99), hi = Array(48).fill(-1);
   let y0 = 99, y1 = -1, x0 = 99, x1 = -1;
   for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) {
@@ -2832,7 +2832,7 @@ function maskHair(img, z, face, topOnly) {
   for (let y = 0; y <= y1; y++) for (let x = 0; x < 48; x++) {
     const j = y * 48 + x, k = m.key[j];
     if (!m.ch[j] || (k !== "front" && k !== "back" && k !== "cap") || (k === "back" && y >= OY + 12)) continue;   // 眼睛以下的後髮（從兩側垂下來的長髮、馬尾）留著
-    const faceSide = x >= x0 && x <= x1 && face * (x - (x0 + x1) / 2) > 0;   // 臉那一半：帽緣下面是臉的開口，只擦帽頂以上
+    const faceSide = !(strictBack && k === "back") && x >= x0 && x <= x1 && face * (x - (x0 + x1) / 2) > 0;   // 臉那一半：帽緣下面是臉的開口，只擦帽頂以上
     const out = topOnly ? y < top[x] && top[x] < 99 : faceSide ? y < (top[x] < 99 ? top[x] : y0) : (y < top[x] || x < lo[y] || x > hi[y]);
     if (!out) continue;
     m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0;
@@ -2858,6 +2858,7 @@ function wingView(it, dir, flip, sdx) {
   return it.sway && sdx ? { ...v, shift: { from: it.sway[0], to: it.sway[1], dx: sdx } } : v;   // 只左右偏：上下偏時偏移那段的最下一列會跟沒偏的列疊出一條描邊
 }
 
+const tucksHair = state => ["acc", "acc2"].some(k => (window.MASK_HAIR || {})[PARTS[k].items[state.part[k] || 0].name] === "all");
 function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
@@ -2898,7 +2899,7 @@ function compose(state) {
     : dg ? ORDER.slice(0, -3).concat(["cap", "front", "acc2", "acc"]) : ORDER;
   /* 罩住整個頭、連後髮都收進去的配件（MASK_HAIR["名稱"] === "all"：太空頭盔、修女頭巾、沙漠頭巾、動物帽兜，2026-12-10）：
      眼睛以下的後髮（y12 起，從兩側、背後垂下來的長髮與馬尾）整段不畫；y12 以上照舊由 maskHair() 擦掉帽子輪廓外的。 */
-  const tuck = ["acc", "acc2"].some(k => (window.MASK_HAIR || {})[PARTS[k].items[state.part[k]].name] === "all") ? (x, y) => y >= 12 : null;
+  const tuck = state.tuck || tucksHair(state) ? (x, y) => y >= 12 : null;   // state.tuck：twoHeadRows() 把配件拿掉再疊時帶進來，抽列才不會被收起來的後髮影響
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
       : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
@@ -2955,7 +2956,7 @@ function compose(state) {
       stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads), key, state.col, null, "acc");
       const src = PARTS[key].items[state.part[key]];
       const mh = src && (window.MASK_HAIR || {})[src.name];
-      if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top");
+      if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all");
     }
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
@@ -2986,9 +2987,9 @@ const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方�
 const twoCache = new Map();
 function twoHeadRows(state) {
   /* 瀏海、表情、配件最低只到 y19，碰不到會抽的列：換成固定的值再算，縮圖換這三區時可以共用快取 */
-  const base = { ...state, part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0, acc2: 0, wing: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000", acc2: "#000000", wing: "#000000" } };   // 翅膀、尾巴不影響抽哪幾列（戴不戴身體比例都一樣）
+  const base = { ...state, tuck: tucksHair(state), part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0, acc2: 0, wing: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000", acc2: "#000000", wing: "#000000" } };   // 翅膀、尾巴不影響抽哪幾列（戴不戴身體比例都一樣）
   const CUT = TWO_CUTS[state.heads];
-  const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col]);
+  const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col, base.tuck]);
   if (twoCache.has(ck)) return twoCache.get(ck);
   const ds = TWO_VIEWS.map(dir => new Uint32Array(compose({ ...base, dir, walk: 0, blink: 0, talk: 0 }).data.buffer));
   const del = new Set(), memo = new Map();
