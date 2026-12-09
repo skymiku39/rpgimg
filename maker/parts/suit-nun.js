@@ -134,4 +134,4 @@
     bdiag: { y:-1, rows: BDIAG },
   }) };
 })();
-window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "修女頭巾": true });
+window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "修女頭巾": "all" });

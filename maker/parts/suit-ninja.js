@@ -41,7 +41,7 @@
     "......O2222332222O......",
     "......O2223OO3222O......",                 // y33 胯下
   ].concat(LEGS);
-  EXTRA.push({ key:"suit", cat:"奇幻・傳統", item:{ name:"忍者裝", y:19, rows: NINJA } });
+  EXTRA.push({ key:"suit", cat:"奇幻・傳統", item:{ name:"忍者裝", y:19, sideHand:"3S", rows: NINJA } });
 
   /* 背面：沒有衣襟和帶尾，腰帶一圈、手甲照畫（規則會把 R 和短的 A 塗成底色，所以手畫） */
   V["suit|忍者裝"] = { back:{ y:19, rows:[
