@@ -218,6 +218,7 @@
 <script src="parts/coat-cardigan.js"></script>
 <script src="parts/coat-cape.js"></script>
 <script src="parts/tall.js"></script>
+<script src="parts/suggest.js"></script>
 <script>
 "use strict";
 const R = (row, n) => Array(n).fill(row);
@@ -3102,7 +3103,7 @@ const BGS = ["#789f82", "#e9e4da", "#8a93b8", "#2c2433", ""];
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
-const ui = { group:"全部", tab:{}, gender:"全部" };
+const ui = { group:"全部", tab:{}, gender:"全部", auto:{} };
 const vis = it => ui.gender === "全部" || !it.g || it.g === ui.gender;
 /* 搜尋部件（2026-12-09）：比對部件名稱、分類（例如「奇幻・傳統」）、部位名稱（例如「鞋子」）與風格標籤，跟 vis() 疊加。
    搜尋時各部位不分分頁、只列符合的部件，沒有符合的部位整區收起；全部都沒有就顯示「沒有符合的部件」。
@@ -3141,6 +3142,26 @@ function chips(cls, list, cur, onPick) {
   }
   return box;
 }
+/* 點選部件：部件帶建議顏色（window.SUGGEST，parts/suggest.js）時一起換色卡。
+   ui.auto[部位][色卡] = { from, to }：這個部位上一次自動套的顏色；換到別的部件時，顏色還是 to（使用者沒自己改）就換回 from。
+   只有介面點選走這裡；預設角色、匯入、隨機、存檔還原直接寫 state，不套建議色（並清掉 ui.auto，見 restore、rand）。 */
+function pickPart(key, i) {
+  const it = PARTS[key].items[i], sug = (window.SUGGEST || {})[it.name], auto = ui.auto[key] || {};
+  const okColor = c => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+  for (const sl of Object.keys(auto)) if (state.col[sl] === auto[sl].to) state.col[sl] = auto[sl].from;
+  ui.auto[key] = {};
+  state.part[key] = i;
+  if (!sug) return;
+  const done = [];
+  for (const [k, c] of Object.entries(sug)) {
+    const sl = k === "main" ? PARTS[key].slot : k;
+    if (!SLOTS[sl] || !okColor(c) || state.col[sl] === c) continue;
+    ui.auto[key][sl] = { from: state.col[sl], to: c };
+    state.col[sl] = c;
+    done.push(SLOTS[sl].label);
+  }
+  if (done.length) note("「" + it.name + "」已套用建議顏色（" + done.join("、") + "）；不喜歡可以直接在色卡改。");
+}
 function build() {
   const thumbTwo = state.heads !== 3 ? twoHeadRows(state) : null;   // 縮圖用目前角色的抽列，比每個選項各算一次快很多（縮圖裡衣服長度差一兩列看不出來）
   const panels = $("panels");
@@ -3161,7 +3182,7 @@ function build() {
     let sec = outer;
     if (suit.rows && LOCKED_BY_SUIT.includes(key)) {         // 穿全套時鎖住
       const off = el("button", "", "脫掉全套");
-      off.onclick = () => { state.part.suit = 0; refresh(); };
+      off.onclick = () => { pickPart("suit", 0); refresh(); };
       const note = el("div", "lock", `正在穿全套「${suit.name}」，${P.label}不能換。`);
       note.append(off);
       outer.classList.add("locked");
@@ -3190,7 +3211,7 @@ function build() {
         const ts = { part: { ...state.part, [key]: i }, col: { ...state.col }, heads: state.heads, gap: state.gap, two: thumbTwo, dir: key === "wing" ? 3 : 0 };   // 顏色先拷一份：晚點才畫時，自訂顏色拖到一半的值不會混進來   背後的縮圖用左後，翅膀和尾巴才看得到
         thumbJobs.set(cv, () => { thumbJobs.delete(cv); paint(cv, ts, ""); });
         b.append(cv, document.createTextNode(it.name));
-        b.onclick = () => { state.part[key] = i; refresh(); };
+        b.onclick = () => { pickPart(key, i); refresh(); };
         box.append(b);
       });
       sec.append(box);
@@ -3267,6 +3288,7 @@ function restore(data) {
   if (data.col && typeof data.col === "object") for (const s of Object.keys(SLOTS)) if (okColor(data.col[s])) col[s] = data.col[s];
   state.part = part;
   state.col = col;
+  ui.auto = {};                                              // 整套換掉了，之前自動套的建議顏色不再換回
   state.bg = data.bg === "" || okColor(data.bg) ? data.bg : DEFAULT.bg;
   state.heads = [2, 2.5, 3].includes(data.heads) ? data.heads : DEFAULT.heads;
   state.gap = data.gap === true;
@@ -3523,6 +3545,7 @@ $("rand").onclick = () => {
     if (sc > bs) { bs = sc; best = c; }
   }
   Object.assign(state.col, best);
+  ui.auto = {};
   refresh();
 };
 function download(scale) {
