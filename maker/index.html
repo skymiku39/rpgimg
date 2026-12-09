@@ -2534,7 +2534,7 @@ const WAIST_COLS = { front:[8, 15], back:[8, 15], diag:[8, 14], bdiag:[7, 13], s
 const darkN = (ch, n) => /[1-4]/.test(ch) ? String(Math.min(4, +ch + n)) : ({ S:"s", A:"a", V:"v", Y:"y" })[ch] || ch;   // R（領結・腰帶色）的暗面 r 是最暗那階，跳太多，不動
 const waistCache = new WeakMap();
 function waistPart(key, on, dir, part) {
-  if (!on || !WAIST_KEYS.includes(key) || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
+  if (!on || !WAIST_KEYS.includes(key) || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x || part.drape) return part;
   const k = dir + "|" + key;
   let m = waistCache.get(part);
   if (m && m.has(k)) return m.get(k);
@@ -2568,7 +2568,7 @@ const sideSwing = y => y <= 21 ? 0 : y <= 23 ? 1 : 2;                           
 /* two：兩頭身。腿被抽到只剩幾列，抬腳收兩格會整段被抽掉、鞋子貼著裙襬，所以只收一格，另外往外側偏一格 */
 function walkPart(key, part, f, dir, two, lf = 0) {
   const legs = LEGS.includes(key), arms = ARMS.includes(key);
-  if (!f || !part || !part.rows || !(legs || arms) || part.rows[0].length !== 24 || part.mirror || part.x) return part;
+  if (!f || !part || !part.rows || !(legs || arms) || part.rows[0].length !== 24 || part.mirror || part.x || part.drape) return part;   // drape：披在身後的布（吸血鬼斗篷），不跟著擺手、抬腳
   const ck = key + "|" + part.name + "|" + dir + "|" + f + (part.wide ? "|wide" : "") + (two ? "|two" : "") + "|" + lf;
   if (walkCache.has(ck)) return walkCache.get(ck);
   const side = dir === "side", top = part.y - 2;
