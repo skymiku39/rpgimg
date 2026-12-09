@@ -36,6 +36,11 @@
   #dirstrip { gap:2px; }
   #dirstrip .frame { font-size:10px; cursor:pointer; }
   #walkstrip .frame { flex:0 0 calc(25% - 6px); }
+  #map { width:100%; max-width:480px; image-rendering:pixelated; border-radius:6px; outline:none; display:block; }
+  #faceprev { width:100%; max-width:480px; aspect-ratio:2; image-rendering:pixelated; border-radius:6px; display:block;
+    background:repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0/16px 16px; }
+  .chk { font-size:13px; color:var(--mute); display:flex; align-items:center; gap:4px; }
+  #map:focus { box-shadow:0 0 0 2px var(--accent); }
   .note { font-size:13px; color:var(--mute); margin-top:8px; min-height:1.5em; }
   .note.err { color:var(--accent); }
   .frame { flex:1; text-align:center; font-size:12px; color:var(--mute); }
@@ -48,6 +53,12 @@
   .chips.groups button { font-size:14px; padding:6px 16px; }
   .chips.gender { align-items:center; }
   .chips .glabel { font-size:12px; opacity:.7; }
+  .chips input.search { margin-left:auto; min-width:14em; padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font:inherit; font-size:13px; }
+  .nohit { color:var(--mute); padding:12px 0; }
+  #presets { flex-direction:column; align-items:stretch; gap:6px; }
+  #presets .pgroup { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  #presets .pgroup button { padding:3px 8px; font-size:13px; }
+  #presets .glabel { font-size:13px; color:var(--mute); }
   section h2 small { font-weight:normal; font-size:12px; color:var(--mute); }
   .cat { font-size:12px; color:var(--mute); margin:10px 0 6px; border-top:1px dashed var(--line); padding-top:8px; }
   .cat:first-of-type { border-top:0; padding-top:0; margin-top:0; }
@@ -76,6 +87,7 @@
       <button id="dl1">下載 48×48</button>
       <button id="dl8">下載放大 8 倍</button>
     </div>
+    <div class="row" id="presets"></div>
     <div class="row">
       <button id="blinkT">眨眼動畫：開</button>
       <button id="dlb">下載眨眼 3 格</button>
@@ -98,6 +110,21 @@
       <button id="dlwalk8" title="3 格 × 8 方向：下、左、右、上、左下、右下、左上、右上；前四列跟四方向行走圖相同">下載八方向行走圖（144×384）</button>
     </div>
     <div class="row">
+      <canvas id="faceprev" width="576" height="288" title="臉圖：第一格是目前的表情，其他格是常用表情"></canvas>
+    </div>
+    <div class="row">
+      <button id="dlface" title="RPG Maker MV/MZ 的臉圖（img/faces）：每格 144×144、4 欄 × 2 列，第一格是目前的表情">下載臉圖（576×288）</button>
+      <label class="chk"><input type="checkbox" id="faceBg">臉圖用目前背景色（不勾是透明）</label>
+    </div>
+    <div class="row mapbox">
+      <canvas id="map" width="240" height="192" tabindex="0" title="點一下後可以用方向鍵走（同時按兩個是斜走）"></canvas>
+    </div>
+    <div class="row">
+      <button id="mapT">地圖預覽：自動繞圈</button>
+      <button id="map8">路線：四方向</button>
+    </div>
+    <div class="note">地圖預覽照 RPG Maker MV/MZ 的預設：移動速度 4（每格 16 幀）、動畫每 15 幀換一格（站、踏、站、踏另一腳）、角色往上移 6px。點地圖後可用方向鍵走。</div>
+    <div class="row">
       <button id="reset" title="回到剛打開頁面時的預設角色">重設成預設角色</button>
       <button id="export">匯出設定</button>
       <button id="import">匯入設定</button>
@@ -118,6 +145,78 @@
 <script src="parts/facing.js"></script>
 <script src="parts/cloth-more.js"></script>
 <script src="parts/hair-more.js"></script>
+<script src="parts/fantasy.js"></script>
+<script src="parts/hair-tail.js"></script>
+<script src="parts/acc-kasa.js"></script>
+<script src="parts/acc-beards.js"></script>
+<script src="parts/acc-droopy-ears.js"></script>
+<script src="parts/top-light-armor.js"></script>
+<script src="parts/hair-long-male.js"></script>
+<script src="parts/space-set.js"></script>
+<script src="parts/suit-nurse.js"></script>
+<script src="parts/acc-top-hat.js"></script>
+<script src="parts/acc-jewelry.js"></script>
+<script src="parts/bottom-jumper.js"></script>
+<script src="parts/desert-set.js"></script>
+<script src="parts/coat-poncho.js"></script>
+<script src="parts/hair-short-twins.js"></script>
+<script src="parts/suit-guard.js"></script>
+<script src="parts/acc-goggles.js"></script>
+<script src="parts/suit-academy.js"></script>
+<script src="parts/coat-scarf.js"></script>
+<script src="parts/suit-chef.js"></script>
+<script src="parts/suit-yukata.js"></script>
+<script src="parts/suit-monk.js"></script>
+<script src="parts/coat-vampire.js"></script>
+<script src="parts/xmas-set.js"></script>
+<script src="parts/suit-dirndl.js"></script>
+<script src="parts/hair-low-tail.js"></script>
+<script src="parts/shoes-boots-more.js"></script>
+<script src="parts/faceset.js"></script>
+<script src="parts/hair-samurai.js"></script>
+<script src="parts/suit-tailcoat.js"></script>
+<script src="parts/bottom-more.js"></script>
+<script src="parts/coat-captain.js"></script>
+<script src="parts/acc-hats-more.js"></script>
+<script src="parts/coat-haori.js"></script>
+<script src="parts/coat-fur.js"></script>
+<script src="parts/top-barbarian.js"></script>
+<script src="parts/shoes-tabi.js"></script>
+<script src="parts/hair-hero.js"></script>
+<script src="parts/acc-face-more.js"></script>
+<script src="parts/hair-bald-afro.js"></script>
+<script src="parts/acc-horns.js"></script>
+<script src="parts/suit-magical.js"></script>
+<script src="parts/acc-caps.js"></script>
+<script src="parts/acc-hairpins.js"></script>
+<script src="parts/acc-viking.js"></script>
+<script src="parts/top-sports.js"></script>
+<script src="parts/wings-tails.js"></script>
+<script src="parts/suit-kigurumi.js"></script>
+<script src="parts/presets.js"></script>
+<script src="parts/acc-beast-ears.js"></script>
+<script src="parts/hair-curtain.js"></script>
+<script src="parts/hair-drills.js"></script>
+<script src="parts/bottom-tassets.js"></script>
+<script src="parts/acc-tricorn.js"></script>
+<script src="parts/hair-top-bun.js"></script>
+<script src="parts/hair-half-up.js"></script>
+<script src="parts/suit-nun.js"></script>
+<script src="parts/hair-m-bangs.js"></script>
+<script src="parts/suit-kungfu.js"></script>
+<script src="parts/suit-miko.js"></script>
+<script src="parts/shoes-japanese.js"></script>
+<script src="parts/socks-more.js"></script>
+<script src="parts/top-rogue.js"></script>
+<script src="parts/acc-fox-mask.js"></script>
+<script src="parts/coat-lab.js"></script>
+<script src="parts/hair-wavy.js"></script>
+<script src="parts/suit-ninja.js"></script>
+<script src="parts/shoes-girls.js"></script>
+<script src="parts/face-more.js"></script>
+<script src="parts/acc-flower.js"></script>
+<script src="parts/coat-cardigan.js"></script>
+<script src="parts/coat-cape.js"></script>
 <script src="parts/tall.js"></script>
 <script>
 "use strict";
@@ -1417,7 +1516,9 @@ PARTS.suit = { label:"全套", slot:"suit", items: [
   { name:"禮服", y:19, rows: rowsOf("top", "細肩帶").slice(0, 7).concat([".....OSO22222222OSO....."], rowsOf("bottom", "禮服長裙")) },
 ]};
 const LOCKED_BY_SUIT = ["top", "coat", "bottom"];
-const SHOW = ["front", "back", "face", "mouth", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc"];
+const SHOW = ["front", "back", "face", "mouth", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc", "acc2", "wing"];
+/* 背後（2026-12-09）：翅膀與尾巴，部件在 parts/wings-tails.js（EXTRA），每個方向都手畫（it.views），畫法見 wingView() */
+PARTS.wing = { label:"背後", slot:"wing", items: [{ name:"無" }] };
 
 /* ---------- 分類 ---------- */
 const CATS = {
@@ -1444,6 +1545,7 @@ const CATS = {
   shoes:  { "鞋子":["樂福鞋","球鞋","室內鞋","涼鞋","厚底鞋"], "靴子":["靴子","長靴"] },
   acc:    { "頭上":["蝴蝶結","髮箍","髮夾","花","貓耳","兔耳","惡魔角","光環","皇冠","貝雷帽","魔女帽"],
             "臉上":["眼鏡","墨鏡","眼罩","口罩"] },
+  wing:   { "翅膀":[], "尾巴":[] },
 };
 /* 外掛部件（parts/*.js）：EXTRA.push({ key, cat, g, item:{ name, y, rows } })，接在內建部件後面 */
 for (const e of (window.EXTRA || [])) {
@@ -1489,14 +1591,18 @@ const GENDER = {
 };
 for (const [g, map] of Object.entries(GENDER)) for (const [k, names] of Object.entries(map))
   for (const n of names) { const it = PARTS[k].items.find(i => i.name === n); if (it) it.g = g; else console.error("性別標籤找不到部件：" + k + "/" + n); }
-const GROUPS = { "頭部":["front","back","face","mouth"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc"] };
+/* 配件 2（2026-12-08）：RPG Maker 官方角色產生器的配件分兩格（AccA、AccB），精靈耳才能跟帽子一起戴。配件 2 畫在配件下面（頭盔、兜帽蓋住耳朵，只露耳尖）。
+   跟配件共用同一份清單（items 是同一個陣列），轉方向、貼合髮型都照配件的規則（compose 裡用 "acc" 的鍵），只有色卡分開 */
+PARTS.acc2 = { label:"配件 2", slot:"acc2", items: PARTS.acc.items };
+CATS.acc2 = CATS.acc;
+const GROUPS = { "頭部":["front","back","face","mouth"], "服裝":["suit","top","coat","bottom","under","body","socks","shoes"], "配件":["acc","acc2","wing"] };
 /* 每個部位旁邊放它自己的色卡 */
 const PART_COLORS = { front:["hair"], back:["hair"], face:["eye","skin"], mouth:["skin"], top:["top","accent","tie"],
                       coat:["coat","accent","tie"], suit:["suit","accent","tie"],
-                      bottom:["bottom","accent","tie"], socks:["socks","accent"], shoes:["shoes"], acc:["acc"],
+                      bottom:["bottom","accent","tie"], socks:["socks","accent"], shoes:["shoes"], acc:["acc"], acc2:["acc2"], wing:["wing"],
                       under:["under","accent"], body:["skin"] };
 
-const ORDER = ["back", "base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "face", "front", "acc"];
+const ORDER = ["wing", "back", "base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "face", "front", "acc2", "acc"];
 
 /* ---------- 色卡 ---------- */
 const SLOTS = {
@@ -1513,6 +1619,8 @@ const SLOTS = {
   under:  { label:"內衣褲", colors:["#fafafc","#f8d8e0","#cfe0f4","#f2e6d0","#9aa0b0","#2e2c38","#34406e","#e87896"] },
   shoes:  { label:"鞋子", colors:["#603834","#2e2c38","#aa2c34","#fafafc","#34406e","#c9a060"] },
   acc:    { label:"配件", colors:["#d63442","#f8e070","#2e2c38","#fafafc","#f08ab0","#3a6fd8","#7cc49a"] },
+  acc2:   { label:"配件 2", colors:["#f8e070","#d63442","#2e2c38","#fafafc","#f08ab0","#3a6fd8","#7cc49a"] },
+  wing:   { label:"背後", colors:["#fafafc","#2e2c38","#5a3a8a","#aa2c34","#cfe0f4","#f8bccb","#e8822a","#a8744a","#ecc878","#3c3446"] },
 };
 
 /* ---------- 換色 ---------- */
@@ -1545,6 +1653,20 @@ function ramp(h, skin) {
   return out;
 }
 const skinRamp = col => ramp(col.skin, true);
+/* 固定色字元（2026-12-09）：部件裡有些顏色不該跟著色卡變（花冠的葉子、頭紗的灰、金屬、愛心眼），之前只能借配色 A 或領結色 R，
+   預設配色是深藍，葉子看起來像藍點。
+   - V／v：葉綠（亮／暗）。Y／y：中性灰（亮／暗，給金屬、紗的陰影）。兩組都是同一條 ramp() 的第 2、3 階，
+     所以在自動明暗裡當「底色」（列在 TONE 裡）：被下襬、頭蓋住時暗一階（V→v、Y→y），描邊與色塊判斷跟一般材質一樣。
+   - H：愛心紅，單一格的細節色，不加明暗（不在 TONE 裡），接縫複製時不拉寬（DETAIL）。
+   顏色挑在淺色（#e9e4da）、深色（#2c2433）背景與黑髮、金髮上都分得出來的中間亮度。
+   參考：
+   - https://code.tutsplus.com/how-to-use-a-shader-to-dynamically-swap-a-sprites-colors--cms-25129t
+     palette swap 用查表換色，查表裡留空（透明）的那一格就保持原色。借鏡：一張圖同時有「可換的索引色」和「不換的固定色」，
+     這裡可換的是 1234／A／R，固定的是 W／G／V／Y／H。
+   - https://opengameart.org/forumtopic/lpc-recoloring-question
+     LPC 的換色腳本用「來源調色盤 → 目標調色盤」逐色對應，金屬那組顏色（6 色）跟布料分開排在前面；亮的反光另外存，免得換色時被混掉。
+     借鏡：金屬／灰用自己固定的一條色階，不跟衣服的色卡混。 */
+const LEAF = "#5aa850", GRAY = "#b4b8c6", HEART = [238, 64, 104];
 function colorOf(ch, slot, col) {
   if ("1234O".includes(ch)) {
     if (slot === "skin") return skinRamp(col)[ch];
@@ -1569,6 +1691,12 @@ function colorOf(ch, slot, col) {
     case "m": return mix(skin[4], [190, 60, 70], .5);
     case "M": return [150, 44, 60];
     case "T": return [140, 200, 255];
+    case "K": return skin.O;                                  // 配件上的膚色描邊（精靈耳）：配件的 O 會用配件色
+    case "V": return ramp(LEAF)[2];                           // 固定色（不跟色卡）：葉綠、中性灰、愛心紅，見下面 FIXED 的說明
+    case "v": return ramp(LEAF)[3];
+    case "Y": return ramp(GRAY)[2];
+    case "y": return ramp(GRAY)[3];
+    case "H": return HEART;
   }
   return [255, 0, 255];
 }
@@ -1617,7 +1745,8 @@ function stamp(img, part, slot, col, clip, key) {
      正下方一列的腿、襪子、鞋子與下身暗一階。
    - 亮面那一側（左、上）的外框淺一點。 */
 const TONE = { "1":[0, 1], "2":[0, 2], "3":[0, 3], "4":[0, 4], S:["skin", 2], s:["skin", 3],
-               A:["accent", 2], a:["accent", 3], R:["tie", 2], r:["tie", 4], W:["#fafafc", 2], G:["#f0c846", 2] };
+               A:["accent", 2], a:["accent", 3], R:["tie", 2], r:["tie", 4], W:["#fafafc", 2], G:["#f0c846", 2],
+               V:[LEAF, 2], v:[LEAF, 3], Y:[GRAY, 2], y:[GRAY, 3] };
 function toneRGB(ch, slot, col, d) {
   const t = TONE[ch], sl = (t[0] || slot), lv = Math.max(1, Math.min(4, t[1] + d));
   if (sl === "skin") return skinRamp(col)[lv];
@@ -1895,7 +2024,7 @@ function mirrorPart(part, key) {
 const flipView = v => v && { ...v, rows: v.rows.map(r => flipRow(r.trim())), ...(v.over ? { over: flipView(v.over) } : {}) };
 const handCache = new WeakMap();
 function handOf(key, part) {
-  const h = (window.VIEWS || {})[key + "|" + (part.mir || part.name)];
+  const h = part.hand || (window.VIEWS || {})[key + "|" + (part.mir || part.name)];   // part.hand：部件自己帶的手畫方向（下身的 over，見 compose()）
   if (!h || !part.mir) return h;
   if (handCache.has(h)) return handCache.get(h);
   const o = {};
@@ -1980,7 +2109,7 @@ function makeView(key, part, dir) {
     }
     if (key === "back") return side ? ".".repeat(12) + row.slice(12) : row;
     if (back && CLOTH.includes(key)) {
-      row = row.replace(/[RrGP]/g, "2");
+      row = row.replace(/[RrGPH]/g, "2");                                         // 胸前的小飾品（領結、扣子、愛心）背面看不到
       if (y > 20) row = row.replace(/W/g, "2");
       if (y > 21) row = row.replace(/[Aa]+/g, m => m.length < 5 ? "2".repeat(m.length) : m);   // 胸前的印花、拉鍊邊
       if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
@@ -2401,7 +2530,7 @@ function sideWide(key, part) {
    方向轉好、走路做完之後才套，各方向軀幹兩側的欄不同（WAIST_COLS：[左, 右]，往內是往中間）。 */
 const WAIST_KEYS = ["under", "top", "suit", "coat"];
 const WAIST_COLS = { front:[8, 15], back:[8, 15], diag:[8, 14], bdiag:[7, 13], side:[9, 16] };   // 左前的軀幹右緣是第 14 欄（diagTorso 插的側面那欄）
-const darkN = (ch, n) => /[1-4]/.test(ch) ? String(Math.min(4, +ch + n)) : ({ S:"s", A:"a" })[ch] || ch;   // R（領結・腰帶色）的暗面 r 是最暗那階，跳太多，不動
+const darkN = (ch, n) => /[1-4]/.test(ch) ? String(Math.min(4, +ch + n)) : ({ S:"s", A:"a", V:"v", Y:"y" })[ch] || ch;   // R（領結・腰帶色）的暗面 r 是最暗那階，跳太多，不動
 const waistCache = new WeakMap();
 function waistPart(key, on, dir, part) {
   if (!on || !WAIST_KEYS.includes(key) || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
@@ -2545,20 +2674,25 @@ function hemRange(part, open) {
 }
 function swayHem(part, dx, dy = 0, open) {
   if (!dx || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
-  const h = hemRange(part, open);
+  const h = part.sway || hemRange(part, open);              // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   return h ? { ...part, shift: { from: h[0], to: h[1], dx, dy } } : part;
 }
 
 /* 頭上配件貼合髮型（parts/hair-more.js）：window.ACC_FIT["配件名"](配件, 瀏海, 方向) 回傳調整過的配件，沒回傳就照原樣。
    配件和瀏海都已經轉成這個方向（還沒左右翻轉）。例如平頭的頭頂比較低，皇冠、光環跟著往下；耳機的頭箍沿著髮型的外框畫。 */
 /* 加高的帽子：兩頭半、兩頭身抽列後頭往下移，畫布上面空出好幾列，帽子可以畫得比三頭身高。
-   部件帶 tall（或 window.TALL["名稱"]，見 parts/tall.js）：{ 方向: { cut, rows } }，把該方向前 cut 列換成 rows（往上多出來的列 y 往上算），面向右時左右反過來。三頭身不套。 */
+   部件帶 tall（或 window.TALL["名稱"]，見 parts/tall.js）：{ 方向: { cut, rows } }，把該方向前 cut 列換成 rows（往上多出來的列 y 往上算）。三頭身不套。
+   面向右（flip）只會是右前、右、右後：part 已經是鏡像角色的左前、左、左後（V() 用 r 版手畫），整張圖最後還會翻一次，
+   所以加高的列不左右反過來（2026-12-09 修正：原本在這裡反一次、整張又翻一次，加高部分左右相反），只照 withR() 把亮面 1、暗面 3 對調；
+   部件可以另外給 rside、rdiag、rbdiag（照面向左的座標畫「鏡像後的角色」）。 */
+const relit13 = r => r.replace(/[13]/g, c => c === "1" ? "3" : "1");
 function tallAcc(part, src, dir, flip, heads) {
   const tall = src && heads < 3 && (src.tall || (window.TALL || {})[src.mir || src.name]);
   const t = tall && (tall[dir] || tall.front);
   if (!t || !part || !part.rows) return part;
-  const rows = flip ? t.rows.map(flipRow) : t.rows;
-  return { ...part, y: part.y - (rows.length - t.cut), rows: rows.concat(part.rows.slice(t.cut)) };
+  const r = flip && tall["r" + dir];
+  const rows = r ? r.rows : flip ? t.rows.map(relit13) : t.rows, cut = r ? r.cut : t.cut;
+  return { ...part, y: part.y - (rows.length - cut), rows: rows.concat(part.rows.slice(cut)) };
 }
 function fitAcc(acc, hair, dir) {
   const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];
@@ -2595,8 +2729,8 @@ function legSeam(img, col) {
      中間兩條描邊挨在一起時，右腿那條改成右腿的暗面，看起來是一條線。
    每一格只留 z（stamp 的順序）最高的那個，所以撐開的身體會蓋住後髮、被瀏海和配件蓋住，跟原本的上下層一樣。 */
 /* 斜向的軀幹接縫由 tc 的候選欄自動挑（seamPick）：挑複製了看不出來的那欄（跟左右其中一格同色的列最多），避開胸前的十字、領巾和腰側暗面 */
-const PLUMP = { front:{ t:[9, 14], l:[9, 14] }, back:{ t:[9, 14], l:[9, 14] }, diag:{ t:[11, 12], tc:[[8, 9, 10, 11], [11, 12, 13]], l:[9, 12] },
-                bdiag:{ t:[10, 11], tc:[[9, 10, 11], [10, 11, 12]], l:[8, 12] }, side:{ t:[9, 16], l:[9, 12] } };
+const PLUMP = { front:{ t:[9, 14], arm:[6, 17], l:[9, 14] }, back:{ t:[9, 14], arm:[6, 17], l:[9, 14] }, diag:{ t:[11, 12], arm:[-1, 16], tc:[[8, 9, 10, 11], [11, 12, 13]], l:[9, 12] },
+                bdiag:{ t:[10, 11], arm:[5, 99], tc:[[9, 10, 11], [10, 11, 12]], l:[8, 12] }, side:{ t:[2, 16], l:[2, 12] } };   // 側面前後只厚一格（左接縫在透明處）：正面寬、側面薄，轉向時才不會像一個箱子
 function seamPick(m, cands, other, left) {
   let best = null, bs = Infinity;
   for (const c of cands) {
@@ -2612,6 +2746,7 @@ function seamPick(m, cands, other, left) {
   }
   return best;
 }
+const DETAIL = ["W", "G", "R", "r", "w", "H"];
 function plump(img, dir, chub, close, col) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
@@ -2633,14 +2768,30 @@ function plump(img, dir, chub, close, col) {
       map = c => c < a || c > b ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
     } else if (chub) {
       const [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
-      map = c => c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
+      /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
+         y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
+      const arm = P.arm;
+      map = c => {
+        if (arm && c <= arm[0]) return c === arm[0] ? [c - 2, c - 1] : [c - 2];
+        if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
+        return c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
+      };
     } else continue;
     const src = [];
     for (let x = 0; x < 48; x++) {
       const j = row + x;
       if (!m.ch[j]) continue;
       const px = [...d.subarray(j * 4, j * 4 + 4)], e = { ch: m.ch[j], slot: m.slot[j], key: m.key[j], z: m.z[j], px };
-      if (body(j)) for (const c of map(x - OX)) src.push({ ...e, x: c + OX }); else src.push({ ...e, x });
+      if (!body(j)) { src.push({ ...e, x }); continue; }
+      for (const c of map(x - OX)) {
+        /* 腿併攏、兩頭半撐寬時接縫那欄會複製一份：鞋帶、金扣這類細節（DETAIL）複製出來會變成兩格寬的槓，多出來那格改用旁邊（往內，是描邊就往外）一格的底色 */
+        const extra = c !== x - OX && map(x - OX).length > 1, sd = c > x - OX ? 1 : -1;
+        const plain = k => m.ch[k] && !DETAIL.includes(m.ch[k]) && m.ch[k] !== "O";
+        const k = plain(j + sd) ? j + sd : j - sd;                 // 先找往內一格，是描邊就用往外一格
+        if (extra && DETAIL.includes(e.ch) && plain(k))
+          src.push({ ch: m.ch[k], slot: m.slot[k], key: m.key[k], z: e.z, px: [...d.subarray(k * 4, k * 4 + 4)], x: c + OX });
+        else src.push({ ...e, x: c + OX });
+      }
     }
     for (let x = 0; x < 48; x++) { const j = row + x; m.ch[j] = ""; m.z[j] = -1; d.fill(0, j * 4, j * 4 + 4); }
     for (const e of src) {
@@ -2659,6 +2810,48 @@ function plump(img, dir, chub, close, col) {
       }
     }
   }
+}
+
+/* ---------- 帽子遮住頭髮 ----------
+   兜帽、頭盔這類整個罩住頭的配件（window.MASK_HAIR["名稱"]）：剛畫上的配件（meta.z === z）的輪廓外面、配件最下面一列以上的頭髮
+   （瀏海、後髮、頭頂底色）擦掉，呆毛、刺刺短髮的髮尖、蓬蓬捲的兩側就不會從帽緣冒出來（做法同 Starbound 每頂帽子帶的遮罩）。
+   輪廓：每一欄最上面那格以下，且在那一列最左到最右之間。側面、左前（face ≠ 0）臉那一半只擦帽頂以上的，臉的開口裡的瀏海留著。 */
+function maskHair(img, z, face) {
+  const m = img.meta, top = Array(48).fill(99), lo = Array(48).fill(99), hi = Array(48).fill(-1);
+  let y0 = 99, y1 = -1, x0 = 99, x1 = -1;
+  for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) {
+    const x = j % 48, y = (j / 48) | 0;
+    top[x] = Math.min(top[x], y); lo[y] = Math.min(lo[y], x); hi[y] = Math.max(hi[y], x);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+  }
+  if (y1 < 0) return;
+  for (let y = 0; y <= y1; y++) for (let x = 0; x < 48; x++) {
+    const j = y * 48 + x, k = m.key[j];
+    if (!m.ch[j] || (k !== "front" && k !== "back" && k !== "cap") || (k === "back" && y >= OY + 12)) continue;   // 眼睛以下的後髮（從兩側垂下來的長髮、馬尾）留著
+    const faceSide = x >= x0 && x <= x1 && face * (x - (x0 + x1) / 2) > 0;   // 臉那一半：帽緣下面是臉的開口，只擦帽頂以上
+    const out = faceSide ? y < (top[x] < 99 ? top[x] : y0) : (y < top[x] || x < lo[y] || x > hi[y]);
+    if (!out) continue;
+    m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0;
+  }
+}
+
+/* ---------- 背後（翅膀、尾巴，parts/wings-tails.js） ----------
+   不走 viewPart／diagView／walkPart 的規則（那些會把 y19 以下當軀幹、腿重排），每個方向都用手畫的圖（正面是部件本身，其他在 it.views）。
+   面向右（flip）時照面向左的圖，最後由 render() 整張翻轉；手畫的亮面 1 與暗面 3 先對調，翻轉後光仍在左上。
+   尾巴帶 sway:[from, to]：走路時那幾列跟頭髮同方向偏一格（shift，見「走路的晃動」）。 */
+const wingCache = new Map();
+function wingView(it, dir, flip, sdx) {
+  if (!it || !it.rows) return null;
+  const ck = it.name + "|" + dir + "|" + (flip ? 1 : 0);
+  let v = wingCache.get(ck);
+  if (!v) {
+    v = dir === "front" ? it : (it.views || {})[dir];
+    if (!v) return null;
+    if (flip && dir !== "front" && dir !== "back") v = { ...v, rows: v.rows.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1")) };
+    v = { name: it.name, ...v };
+    wingCache.set(ck, v);
+  }
+  return it.sway && sdx ? { ...v, shift: { from: it.sway[0], to: it.sway[1], dx: sdx } } : v;   // 只左右偏：上下偏時偏移那段的最下一列會跟沒偏的列疊出一條描邊
 }
 
 function compose(state) {
@@ -2693,15 +2886,18 @@ function compose(state) {
   const waist = !!it("body").waist;                       // 收腰：衣服腰側暗一階（waistPart）
   const V = (key, part) => waistPart(key, waist, dir, sway(key, dg ? diagView(key, W(key, part), dir, walk, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), walk, dir, two, lf)));
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
-  const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "back", "cap", "front", "acc"]
-    : side ? ["back", "base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc"]
-    : dg ? ORDER.slice(0, -2).concat(["cap", "front", "acc"]) : ORDER;
+  /* 背後（wing）：翅膀在正面、側面、斜前畫在最底下，背面、斜後畫在衣服上面、後髮下面（長髮蓋住根部）；
+     尾巴（tail）在側面畫在後髮上面，背面、斜後畫在瀏海與後髮的 over 之後（尾巴離身體比垂在背上的頭髮遠，長髮不蓋住尾巴） */
+  const tail = !!PARTS.wing.items[state.part.wing || 0].tail;
+  const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat"].concat(tail ? ["back", "cap", "front", "wing"] : ["wing", "back", "cap", "front"], ["acc2", "acc"])
+    : side ? (tail ? ["back", "wing"] : ["wing", "back"]).concat(["base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc2", "acc"])
+    : dg ? ORDER.slice(0, -3).concat(["cap", "front", "acc2", "acc"]) : ORDER;
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
       : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
-      const hv = !suited && it("coat").rows && (handOf("coat", it("coat")) || {}).side;
+      const hv = !suited && it("coat").rows && !it("coat").sleeveless && (handOf("coat", it("coat")) || {}).side;
       const h = hv && !hv.rows.some(r => r.trim()[10] === "O" && r.trim()[13] === "O") ? { ...SIDE_HAND, y: 28, rows: SIDE_HAND.rows.slice(1) } : SIDE_HAND;
       stamp(img, walk ? { ...h, x: walk === 1 ? 2 : -2 } : h, "skin", state.col, null, "hand");
     }
@@ -2715,6 +2911,13 @@ function compose(state) {
       stamp(img, top, "top", state.col, coat.rows ? coatClip(coat) : null, "top");
       // 上衣都只畫到腰（y26），下身從 y27 接上。沒穿下身時補兩列下襬，肚子才不會露出來
       if (top.rows && !it("bottom").rows) stamp(img, V("hem", TOP_HEM), "top", state.col, null, "top");
+      // 下身帶 over（吊帶短褲的吊帶）：下身圖層在上衣下面，帶子另外照上衣的規則轉方向，畫在上衣上面、外套下面（parts/bottom-more.js）
+      const bp = it("bottom");
+      if (bp.over) {
+        const { y, rows, ...hand } = bp.over, nm = (bp.mir || bp.name) + "｜over";
+        stamp(img, V("top", { name: bp.mir ? nm + MIR : nm, ...(bp.mir ? { mir: nm } : {}), y, rows: bp.mir ? rows.map(flipRow) : rows, hand }),
+          "bottom", state.col, coat.rows ? coatClip(coat) : null, "bottom");
+      }
     }
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
       stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 9 || x > 16) : dg ? (x < 7 || x > 14) : (x < 7 || x > 16)), "bottom");
@@ -2735,10 +2938,15 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
-    else if (key === "acc") stamp(img, fitAcc(tallAcc(V("acc", it("acc")), it("acc"), dir, D.flip, state.heads), V("front", it("front")), dir), "acc", state.col, null, "acc");
+    else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
+    else if (key === "acc2" || key === "acc") {
+      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir), key, state.col, null, "acc");
+      const src = PARTS[key].items[state.part[key]];
+      if (src && (window.MASK_HAIR || {})[src.name]) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0);
+    }
     else stamp(img, V(key, it(key)), PARTS[key].slot, state.col, null, key);
-    if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）
-      const hv = it("back").rows && (handOf("back", it("back")) || {})[dir];
+    if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
+      const bp = it("back"), hv = bp.rows && (dir === "front" ? bp : (handOf("back", bp) || {})[dir]);
       if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, null, "back");
     }
   }
@@ -2765,7 +2973,7 @@ const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方�
 const twoCache = new Map();
 function twoHeadRows(state) {
   /* 瀏海、表情、配件最低只到 y19，碰不到會抽的列：換成固定的值再算，縮圖換這三區時可以共用快取 */
-  const base = { ...state, part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000" } };
+  const base = { ...state, part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0, acc2: 0, wing: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000", acc2: "#000000", wing: "#000000" } };   // 翅膀、尾巴不影響抽哪幾列（戴不戴身體比例都一樣）
   const CUT = TWO_CUTS[state.heads];
   const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col]);
   if (twoCache.has(ck)) return twoCache.get(ck);
@@ -2854,21 +3062,37 @@ function render(state) {
   }
   return img;
 }
+/* 畫好的 48×48 快取（2026-12-09 效能）：換一個部件時，大圖、方向、眨眼、說話、走路預覽和那個部位自己的縮圖都是同樣的輸入，
+   直接拿上次的結果；走路預覽每 190ms 重畫八格，循環四格以後也都是快取。
+   key 是 render() 會讀到的全部輸入（部件、顏色、頭身、腿縫、方向、走路、眨眼、說話、縮圖共用的抽列），輸出不變。
+   參考：https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas
+   （借鏡：重複出現的圖先畫在畫面外的 canvas，之後只複製；暫存 canvas 剛好跟圖一樣大） */
+const paintCache = new Map(), PAINT_CACHE_MAX = 1500;        // 一張 9KB，上限約 13MB；超過就丟最舊的
+const paintKey = s => JSON.stringify([s.part, s.col, s.heads, !!s.gap, s.dir || 0, s.walk || 0, s.blink || 0, s.talk || 0, s.two ? [[...s.two.del], s.two.bob] : 0]);
+function renderCached(state) {
+  const k = paintKey(state);
+  let img = paintCache.get(k);
+  if (img) { paintCache.delete(k); paintCache.set(k, img); return img; }   // 用到的移到最後面（最近用過）
+  img = render(state);
+  paintCache.set(k, img);
+  if (paintCache.size > PAINT_CACHE_MAX) paintCache.delete(paintCache.keys().next().value);
+  return img;
+}
+let paintTmp = null;                                         // 共用一張暫存 canvas，不要每畫一次就建一張
 function paint(canvas, state, bg) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 48, 48);
   if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, 48, 48); }
-  const tmp = document.createElement("canvas");
-  tmp.width = tmp.height = 48;
-  tmp.getContext("2d").putImageData(render(state), 0, 0);
-  ctx.drawImage(tmp, 0, 0);
+  if (!paintTmp) { paintTmp = document.createElement("canvas"); paintTmp.width = paintTmp.height = 48; }
+  paintTmp.getContext("2d").putImageData(renderCached(state), 0, 0);
+  ctx.drawImage(paintTmp, 0, 0);
 }
 
 /* ---------- 介面 ---------- */
 const state = {
-  part: { front:0, back:2, face:0, mouth:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0 },
+  part: { front:0, back:2, face:0, mouth:0, top:1, coat:0, suit:0, bottom:1, under:1, body:0, socks:3, shoes:0, acc:0, acc2:0, wing:0 },
   col: { under:"#fafafc", suit:"#3c4a7c", coat:"#3c4a7c", hair:"#3c3446", skin:"#ffe6d4", eye:"#3a6fd8", top:"#fafafc", accent:"#3c4a7c", tie:"#d63442",
-         bottom:"#34406e", socks:"#3c3a48", shoes:"#603834", acc:"#d63442" },
+         bottom:"#34406e", socks:"#3c3a48", shoes:"#603834", acc:"#d63442", acc2:"#f8e070", wing:"#fafafc" },
   bg: "#789f82",
   heads: 2.5,                                                // 3 三頭身、2.5 兩頭半（矮胖）、2 兩頭身（後兩種由三頭身撐寬、抽列做出來）
   gap: false,                                                // true：正面、背面兩腿之間留空隙；false：併攏
@@ -2880,6 +3104,33 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 const ui = { group:"全部", tab:{}, gender:"全部" };
 const vis = it => ui.gender === "全部" || !it.g || it.g === ui.gender;
+/* 搜尋部件（2026-12-09）：比對部件名稱、分類（例如「奇幻・傳統」）、部位名稱（例如「鞋子」）與風格標籤，跟 vis() 疊加。
+   搜尋時各部位不分分頁、只列符合的部件，沒有符合的部位整區收起；全部都沒有就顯示「沒有符合的部件」。
+   「隨機一個」不看搜尋，照舊只看風格篩選——搜尋常讓某些部位一件都不剩，拿來抽會抽不到東西。
+   參考：https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
+   借鏡：LPC 產生器的使用者要的是「最上面一個搜尋框，打 bow 就在對應的分頁裡看到弓」，而且它本來就會把不適用目前體型的部件藏起來——
+   所以這裡把搜尋框放在分組鈕／風格那一列、結果留在原本部位區塊裡，並和風格篩選疊加，而不是另開一個結果清單。 */
+const searchBox = el("input");
+searchBox.type = "search"; searchBox.placeholder = "搜尋部件（例如：帽、靴、奇幻）"; searchBox.className = "search";
+searchBox.setAttribute("aria-label", "搜尋部件");
+const query = () => searchBox.value.trim().toLowerCase();
+const hit = (key, it) => { const q = query(); return !q || [it.name, it.cat, PARTS[key].label, it.g].some(s => s && s.toLowerCase().includes(q)); };
+let composing = false, searchTimer = 0;
+function rebuildKeepFocus() {
+  const focused = document.activeElement === searchBox, a = searchBox.selectionStart, b = searchBox.selectionEnd;
+  build();
+  if (focused) { searchBox.focus(); try { searchBox.setSelectionRange(a, b); } catch (e) {} }
+}
+searchBox.addEventListener("compositionstart", () => { composing = true; });   // 注音、倉頡選字中不重建，免得打斷輸入法
+searchBox.addEventListener("compositionend", () => { composing = false; searchBox.dispatchEvent(new Event("input")); });
+searchBox.addEventListener("input", () => {
+  if (composing) return;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(rebuildKeepFocus, 120);           // 縮圖要重畫，打字時稍微等一下
+});
+searchBox.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !composing && searchBox.value) { e.preventDefault(); searchBox.value = ""; clearTimeout(searchTimer); rebuildKeepFocus(); }
+});
 function chips(cls, list, cur, onPick) {
   const box = el("div", "chips " + cls);
   for (const [name, n] of list) {
@@ -2898,10 +3149,14 @@ function build() {
   const gbar = chips("gender", [["全部"], ["偏女"], ["偏男"]], ui.gender, g => { ui.gender = g; build(); });
   gbar.prepend(el("span", "glabel", "風格："));
   gbar.append(el("span", "glabel", "只是篩選清單，不鎖部件；中性的兩邊都會出現。"));
+  gbar.append(searchBox);
   panels.append(gbar);
-  const suit = PARTS.suit.items[state.part.suit];
+  const suit = PARTS.suit.items[state.part.suit], q = query();
+  let any = false;
   for (const key of ui.group === "全部" ? SHOW : GROUPS[ui.group]) {
-    const P = PARTS[key], cats = Object.keys(CATS[key]), tab = ui.tab[key] || "全部";
+    const P = PARTS[key], cats = Object.keys(CATS[key]), tab = q ? "全部" : ui.tab[key] || "全部";   // 搜尋時不分分頁
+    if (q && !P.items.some(it => vis(it) && hit(key, it))) continue;   // 沒有符合的部位整區收起
+    any = true;
     const outer = el("section"), h = el("h2", "", P.label);
     let sec = outer;
     if (suit.rows && LOCKED_BY_SUIT.includes(key)) {         // 穿全套時鎖住
@@ -2915,21 +3170,25 @@ function build() {
       continue;
     }
     h.append(el("small", "", "目前：" + P.items[state.part[key]].name));
-    const shown = (it, i) => vis(it) || state.part[key] === i;   // 正在穿的那件不管篩選都留著
-    sec.append(h, chips("", [["全部", P.items.filter(shown).length], ...cats.map(c => [c, P.items.filter((it, i) => it.cat === c && shown(it, i)).length])],
+    const shown = q ? (it => vis(it) && hit(key, it))            // 搜尋時只列符合的
+                    : ((it, i) => vis(it) || state.part[key] === i);   // 正在穿的那件不管篩選都留著
+    if (q) sec.append(h);
+    else sec.append(h, chips("", [["全部", P.items.filter(shown).length], ...cats.map(c => [c, P.items.filter((it, i) => it.cat === c && shown(it, i)).length])],
       tab, t => { ui.tab[key] = t; build(); }));
     const body = el("div", "body"), list = el("div", "list");
     body.append(list, colorGrid(PART_COLORS[key]));
     sec.append(body);
     sec = list;
     (tab === "全部" ? cats : [tab]).forEach((cat, gi) => {
+      if (q && !P.items.some((it, i) => (it.cat === cat || (!it.cat && gi === 0)) && shown(it, i))) return;   // 搜尋時空的分類不列標題
       if (tab === "全部") sec.append(el("div", "cat", cat));
       const box = el("div", "opts");
       P.items.forEach((it, i) => {
         if (!(it.cat === cat || (!it.cat && gi === 0)) || !shown(it, i)) return;
         const b = el("button", "opt" + (state.part[key] === i ? " on" : "")), cv = el("canvas");
         cv.width = cv.height = 48;
-        paint(cv, { part: { ...state.part, [key]: i }, col: state.col, heads: state.heads, gap: state.gap, two: thumbTwo }, "");
+        const ts = { part: { ...state.part, [key]: i }, col: { ...state.col }, heads: state.heads, gap: state.gap, two: thumbTwo, dir: key === "wing" ? 3 : 0 };   // 顏色先拷一份：晚點才畫時，自訂顏色拖到一半的值不會混進來   背後的縮圖用左後，翅膀和尾巴才看得到
+        thumbJobs.set(cv, () => { thumbJobs.delete(cv); paint(cv, ts, ""); });
         b.append(cv, document.createTextNode(it.name));
         b.onclick = () => { state.part[key] = i; refresh(); };
         box.append(b);
@@ -2937,6 +3196,31 @@ function build() {
       sec.append(box);
     });
     panels.append(outer);
+  }
+  if (q && !any) panels.append(el("p", "nohit", `沒有符合「${searchBox.value.trim()}」的部件。按 Esc 清空搜尋。`));
+  thumbLazy();
+}
+/* 縮圖延後畫（2026-12-09 效能）：「全部」有將近 300 張縮圖，換一次部件全部重畫約 0.15–0.25 秒。
+   build() 只登記每張要畫什麼（thumbJobs），畫面內（含上下 THUMB_MARGIN）的當場畫完，免得閃一下空白；
+   其他的等捲到附近時由 IntersectionObserver 畫，畫完就不再觀察。
+   參考：https://web.dev/articles/lazy-loading-best-practices （借鏡：留一段 rootMargin 提早開始、callback 只做必要的事、處理完就 unobserve）
+   https://medium.com/draftkings-engineering/lazy-rendering-web-uis-with-intersectionobserver-api-bc69a4b61325 （借鏡：清單只畫看得到的，其餘留空位） */
+const thumbJobs = new Map(), THUMB_MARGIN = 400;
+let thumbIO = null;
+function thumbLazy() {
+  if (thumbIO) thumbIO.disconnect();
+  for (const cv of [...thumbJobs.keys()]) if (!cv.isConnected) thumbJobs.delete(cv);   // 上一輪還沒畫、已經被換掉的
+  if (typeof IntersectionObserver !== "function") { for (const f of [...thumbJobs.values()]) f(); return; }
+  thumbIO = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    thumbIO.unobserve(e.target);
+    const f = thumbJobs.get(e.target);
+    if (f) f();
+  }), { rootMargin: THUMB_MARGIN + "px 0px" });
+  const top = -THUMB_MARGIN, bottom = innerHeight + THUMB_MARGIN;
+  for (const [cv, f] of [...thumbJobs]) {
+    const r = cv.getBoundingClientRect();                     // 版面只排一次，後面都是讀
+    if (r.bottom >= top && r.top <= bottom) f(); else thumbIO.observe(cv);
   }
 }
 function colorGrid(slots) {
@@ -2957,7 +3241,7 @@ function colorGrid(slots) {
   }
   return grid;
 }
-function refresh() { paint($("big"), state, state.bg); build(); frames(); tframes(); dirs(); walkStrip(); headsBar(); save(); }
+function refresh() { paint($("big"), state, state.bg); build(); frames(); tframes(); dirs(); walkStrip(); headsBar(); facePreview(); save(); }
 
 /* ---------- 存檔 ----------
    部件用名稱存（不是索引），之後新增部件、順序變了也不會錯位；找不到的名稱用預設。
@@ -3036,6 +3320,81 @@ function walkStrip() {
   WALK_DIRS8.forEach((d, i) => paint(box.children[i].firstChild, { ...state, dir: d, blink: 0, talk: 0, walk: walkOn ? WALK_SEQ[walkTick % 4] : 0 }, state.bg));
 }
 setInterval(() => { if (walkOn) { walkTick++; walkStrip(); } }, 190);
+
+/* ---------- 地圖預覽：模擬角色在 RPG Maker 地圖上走 ----------
+   照 MV/MZ 的預設值：移動速度 4 → 每幀走 1/16 格；動畫等待 (9 − 4) × 3 = 15 幀換一個 pattern；
+   pattern 依序 1、2、1、0（1 是站立的中間欄，0、2 是兩隻腳；停下來回到 1）；角色往上移 6px（shiftY）。
+   行走圖的第 0 欄是本頁的 walk 1、第 2 欄是 walk 2。八方向用本頁的斜向圖（RPG Maker 本身要外掛）。 */
+const MAP_W = 5, MAP_H = 4, MAP_DIR = { "0,1":0, "-1,0":2, "1,0":6, "0,-1":4, "-1,1":1, "1,1":7, "-1,-1":3, "1,-1":5 };
+const ROUTE4 = [[1,0],[1,0],[1,0],[0,1],[0,1],[-1,0],[-1,0],[-1,0],[0,-1],[0,-1]];
+const ROUTE8 = [[1,1],[1,1],[1,0],[1,-1],[-1,-1],[-1,0],[-1,1],[-1,-1],[0,1],[0,-1]];
+const mapS = { x: 0, y: 0, tx: 0, ty: 0, dir: 0, pattern: 1, anim: 0, step: 0, auto: true, eight: false, keys: new Set(), frames: null, fkey: "" };
+function mapFrames() {
+  const k = JSON.stringify([state.part, state.col, state.heads, state.gap]);
+  if (mapS.fkey === k) return mapS.frames;
+  const out = {};
+  for (let d = 0; d < 8; d++) for (const w of [0, 1, 2]) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 48;
+    c.getContext("2d").putImageData(render({ ...state, dir: d, walk: w, blink: 0, talk: 0 }), 0, 0);
+    out[d + "|" + w] = c;
+  }
+  mapS.fkey = k; mapS.frames = out;
+  return out;
+}
+function mapNext() {
+  if (mapS.auto) { const r = mapS.eight ? ROUTE8 : ROUTE4; const m = r[mapS.step++ % r.length]; return m; }
+  const k = mapS.keys, dx = (k.has("ArrowRight") ? 1 : 0) - (k.has("ArrowLeft") ? 1 : 0), dy = (k.has("ArrowDown") ? 1 : 0) - (k.has("ArrowUp") ? 1 : 0);
+  return dx || dy ? [dx, dy] : null;
+}
+function mapTick() {
+  const moving = mapS.x !== mapS.tx || mapS.y !== mapS.ty;
+  if (!moving) {
+    const m = mapNext();
+    if (m) {
+      mapS.dir = MAP_DIR[m[0] + "," + m[1]];
+      const nx = mapS.x + m[0], ny = mapS.y + m[1];
+      if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) { mapS.tx = nx; mapS.ty = ny; }
+    }
+  }
+  const step = 1 / 16;
+  for (const a of ["x", "y"]) { const t = "t" + a; if (mapS[a] !== mapS[t]) mapS[a] = Math.abs(mapS[t] - mapS[a]) <= step ? mapS[t] : mapS[a] + Math.sign(mapS[t] - mapS[a]) * step; }
+  if (mapS.x !== mapS.tx || mapS.y !== mapS.ty || moving) {
+    if (++mapS.anim >= 15) { mapS.anim = 0; mapS.pattern = (mapS.pattern + 1) % 4; }
+  } else if (mapS.pattern !== 1 && ++mapS.anim >= 15) { mapS.anim = 0; mapS.pattern = 1; }
+}
+function mapDraw() {
+  const cv = $("map");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    ctx.fillStyle = (x + y) % 2 ? "#7fa86a" : "#86ae70";
+    ctx.fillRect(x * 48, y * 48, 48, 48);
+    ctx.fillStyle = "rgba(0,0,0,.06)";
+    ctx.fillRect(x * 48, y * 48 + 47, 48, 1); ctx.fillRect(x * 48 + 47, y * 48, 1, 48);
+  }
+  const fr = mapFrames(), col = [0, 1, 2, 1][mapS.pattern];            // pattern 0、1、2、3 → 行走圖的欄 0、1、2、1（RPG Maker 的 pattern()）
+  const walk = col === 0 ? 1 : col === 2 ? 2 : 0;
+  ctx.fillStyle = "rgba(0,0,0,.18)";                                   // 腳下的影子
+  ctx.beginPath(); ctx.ellipse(mapS.x * 48 + 24, mapS.y * 48 + 43, 11, 3, 0, 0, 7); ctx.fill();
+  ctx.drawImage(fr[mapS.dir + "|" + walk], Math.round(mapS.x * 48), Math.round(mapS.y * 48) - 6);
+}
+function mapLoop() { mapTick(); mapDraw(); requestAnimationFrame(mapLoop); }
+function mapInit() {
+  const cv = $("map");
+  if (!cv) return;
+  cv.addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) { e.preventDefault(); mapS.keys.add(e.key); if (mapS.auto) { mapS.auto = false; mapBtns(); } } });
+  cv.addEventListener("keyup", e => mapS.keys.delete(e.key));
+  cv.addEventListener("blur", () => mapS.keys.clear());
+  $("mapT").onclick = () => { mapS.auto = !mapS.auto; if (mapS.auto) Object.assign(mapS, { step: 0, x: 0, y: 0, tx: 0, ty: 0 }); mapBtns(); };
+  $("map8").onclick = () => { mapS.eight = !mapS.eight; Object.assign(mapS, { step: 0, x: 0, y: 0, tx: 0, ty: 0, auto: true }); mapBtns(); };   // 換路線從左上角重新走
+  mapBtns();
+  requestAnimationFrame(mapLoop);
+}
+function mapBtns() {
+  $("mapT").textContent = mapS.auto ? "地圖預覽：自動繞圈" : "地圖預覽：方向鍵操作";
+  $("map8").textContent = mapS.eight ? "路線：八方向（含斜走）" : "路線：四方向";
+}
 /* 方向：按鈕切換大圖的方向，下面一排是八個方向的縮圖 */
 function dirs() {
   const bar = $("dirs"), strip = $("dirstrip");
@@ -3135,7 +3494,7 @@ $("dlb").onclick = () => {
 BGS.forEach(c => {
   const b = el("button"); b.title = c || "透明";
   b.style.background = c || "repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px";
-  b.onclick = () => { state.bg = c; paint($("big"), state, state.bg); save(); };
+  b.onclick = () => { state.bg = c; paint($("big"), state, state.bg); if (faceOpt.bg) facePreview(); save(); };
   $("bgs").append(b);
 });
 const pick = n => Math.floor(Math.random() * n);
@@ -3147,8 +3506,23 @@ $("rand").onclick = () => {
   if (Math.random() > .25) state.part.suit = 0;              // 全套和外套不要每次都出現
   if (Math.random() > .4) state.part.coat = 0;
   if (Math.random() > .3) state.part.mouth = 0;             // 嘴巴多半跟表情
+  if (Math.random() > .25 || state.part.acc2 === state.part.acc) state.part.acc2 = 0;   // 配件 2 偶爾才戴
+  if (Math.random() > .15) state.part.wing = 0;              // 翅膀、尾巴大多數時候不戴
   if (ui.gender === "偏男" && Math.random() > .25) state.part.back = 0;   // 偏男多半不留後面的長髮
-  for (const s of Object.keys(SLOTS)) state.col[s] = SLOTS[s].colors[pick(SLOTS[s].colors.length)];
+  /* 配色：相鄰的兩塊（頭髮和上衣、上衣和下身、外套和上衣、下身和襪子、鞋子…）明暗太接近，縮小後會糊成一團。
+     抽 40 組，留「相鄰兩塊明度差的最小值」最大的那組（2026-12-08，參考 SLYNYRD 的 value balance） */
+  const lum = h => { const c = hex(h); return (c[0] * .3 + c[1] * .55 + c[2] * .15) / 255; };
+  const P = state.part, top = P.suit ? "suit" : P.coat ? "coat" : "top";
+  const pairs = [["hair", top], [P.suit ? "suit" : "top", P.suit ? "shoes" : "bottom"], ["bottom", "socks"], ["socks", "shoes"], ["bottom", "shoes"]];
+  if (P.coat && !P.suit) pairs.push(["coat", "top"]);
+  let best = null, bs = -1;
+  for (let t = 0; t < 40; t++) {
+    const c = {};
+    for (const sl of Object.keys(SLOTS)) c[sl] = SLOTS[sl].colors[pick(SLOTS[sl].colors.length)];
+    const sc = Math.min(...pairs.filter(([a, b]) => !(a === "socks" || b === "socks") || P.socks).map(([a, b]) => Math.abs(lum(c[a]) - lum(c[b]))));
+    if (sc > bs) { bs = sc; best = c; }
+  }
+  Object.assign(state.col, best);
   refresh();
 };
 function download(scale) {
@@ -3190,6 +3564,22 @@ function walkSheet(dirList, name) {
 }
 $("dlwalk").onclick = () => walkSheet(WALK_DIRS, "$character.png");
 $("dlwalk8").onclick = () => walkSheet(WALK_DIRS8, "$character_8dir.png");
+/* 臉圖（parts/faceset.js 的 faceSheet）：預覽整張，背景照勾選 */
+const faceOpt = { bg: false };
+function facePreview() {
+  const c = $("faceprev");
+  if (!c || !window.faceSheet) return;
+  const r = faceSheet(state, faceOpt.bg ? state.bg : "");
+  c.getContext("2d").putImageData(r.img, 0, 0);
+  c.title = "臉圖（放大 " + r.scale + " 倍）：" + r.cells.map((n, i) => (i + 1) + " " + n).join("、");
+}
+$("faceBg").onchange = e => { faceOpt.bg = e.target.checked; facePreview(); };
+$("dlface").onclick = () => {
+  const out = document.createElement("canvas"); out.width = 576; out.height = 288;
+  out.getContext("2d").putImageData(faceSheet(state, faceOpt.bg ? state.bg : "").img, 0, 0);
+  const a = document.createElement("a");
+  a.download = "character_face.png"; a.href = out.toDataURL("image/png"); a.click();
+};
 $("dl1").onclick = () => download(1);
 $("dl8").onclick = () => download(8);
 $("reset").onclick = () => { resetState(); note("已重設成預設角色。"); refresh(); };
@@ -3199,6 +3589,36 @@ $("export").onclick = () => {
   a.download = "character.json"; a.href = url; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+/* 預設角色：資料在 parts/presets.js，套用走跟匯入一樣的 restore；背景、頭身、腿縫、方向保留目前的 */
+(function presetBar() {
+  const bar = $("presets"), list = Array.isArray(window.PRESETS) ? window.PRESETS : [];
+  if (!list.length) { bar.hidden = true; return; }
+  /* 依 group 分組，每組一列「組名：按鈕…」；沒寫 group 的歸「其他」，組的順序照第一次出現 */
+  const groups = new Map();
+  for (const p of list) {
+    const g = p.group || "其他";
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(p);
+  }
+  for (const [g, ps] of groups) {
+    const row = el("div", "pgroup");
+    row.append(el("span", "glabel", (groups.size > 1 ? g : "預設角色") + "："));
+    for (const p of ps) row.append(presetButton(p));
+    bar.append(row);
+  }
+  function presetButton(p) {
+    const b = el("button", "", p.name);
+    if (p.note) b.title = p.note;
+    b.onclick = () => {
+      try {
+        const skipped = restore({ part: p.part, col: p.col, bg: state.bg, heads: state.heads, gap: state.gap, dir: state.dir || 0 });
+        note("已換成預設角色「" + p.name + "」。" + (skipped.length ? "找不到的部件改用預設：" + skipped.join("、") : ""));
+        refresh();
+      } catch (e) { note("沒辦法套用「" + p.name + "」：" + e.message + "。角色沒有改變。", true); }
+    };
+    return b;
+  }
+})();
 $("import").onclick = () => $("importFile").click();
 $("importFile").onchange = async () => {
   const f = $("importFile").files[0];
@@ -3218,7 +3638,7 @@ $("importFile").onchange = async () => {
   const bad = [];
   const test = (name, p, w) => p.rows && p.rows.forEach((r, i) => { if (r.length !== w) bad.push(`${name} 第 ${i} 列寬 ${r.length}`); });
   test("身體", BASE, 24);
-  for (const k of Object.keys(PARTS)) PARTS[k].items.forEach(it => test(`${PARTS[k].label}/${it.name}`, it, it.mirror ? it.rows[0].length : 24));
+  for (const k of Object.keys(PARTS)) PARTS[k].items.forEach(it => test(`${PARTS[k].label}/${it.name}`, it, it.mirror || it.x || it.views ? it.rows[0].length : 24));   // 小部件、背後部位（手畫 views，可超過 24 欄）以第一列為準，同 render.mjs --check
   for (const k of Object.keys(PARTS)) PARTS[k].items.forEach(it => { if (it.rows && !it.cat) bad.push(`${PARTS[k].label}/${it.name} 沒有分類`); });
   window.__bad = bad;
   if (bad.length) console.error("部件列寬有誤：\n" + bad.join("\n"));
@@ -3227,6 +3647,7 @@ load();
 refresh();
 blinkStep([]);
 talkStep([]);
+mapInit();
 </script>
 </body>
 </html>

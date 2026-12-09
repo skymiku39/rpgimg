@@ -1,0 +1,211 @@
+/* 頭髮飾品（2026-12-09）：髮簪、大蝴蝶結（後）、星星髮夾。都是小件、偏女，適合放「配件 2」跟帽子一起戴。
+   參考：
+   - https://www.pixivision.net/en/a/11362（Pixivision 的簪插畫特輯）：簪頭的花與垂下的「びらびら」金屬垂飾是辨識重點，
+     簪身斜插在髮髻後面、只露出兩端。像素版只留「一朵小花＋兩條金色垂飾＋一條斜的金線」。
+   - https://pixie.haus/pixelart/432328/kitsune-white-fox-ears-and-tail-design（正面、背面對照的像素角色）：背後的大蝴蝶結
+     在正面只從頭的輪廓外面露出翅膀的邊，背面才看到結和兩條垂帶；大蝴蝶結照這個分配，正面不畫結。
+   - https://itch.io/post/13319232（LPC 素材的圖層討論）：髮髻／飾品在背面要疊在頭髮上面，正面要放到頭後面，
+     不然看起來像黏在額頭。這裡用 ACC_FIT 在正面、左前把跟瀏海重疊的格子擦掉，飾品就像在頭後面。
+   座標（部件座標）：頭髮的頭頂 y0 第 10–14 欄、y2 第 6–16 欄、y4 以下第 3–20 欄；頭的外框 y3–18、第 5–18 欄。
+   只在一邊的（髮簪、星星髮夾）在角色的右邊（正面畫面左邊）：面向左時是遠側、面向右（rside、rdiag、rbdiag）是近側；
+   背面換到畫面右邊。 */
+(() => {
+  const V = window.VIEWS, FIT = window.ACC_FIT = window.ACC_FIT || {};
+  const add = (name, front, views) => {
+    EXTRA.push({ key:"acc", cat:"頭上", g:"偏女", item:{ name, ...front } });
+    V["acc|" + name] = { ...(V["acc|" + name] || {}), ...views };
+  };
+  /* lay(列數, [x, y, 圖], …)：把小圖（空白分隔的列）貼到 24 欄的空白列上，後貼的蓋前面（同 diag-acc.js） */
+  const lay = (h, ...items) => {
+    const g = Array.from({ length: h }, () => Array(24).fill("."));
+    for (const [x, y, art] of items) art.trim().split(/\s+/).forEach((line, r) => {
+      for (let c = 0; c < line.length; c++) if (line[c] !== "." && g[y + r] && x + c >= 0 && x + c < 24) g[y + r][x + c] = line[c];
+    });
+    return g.map(r => r.join(""));
+  };
+  const flipRows = rows => rows.map(r => r.split("").reverse().join(""));
+  /* 亮面 1 與暗面 3 對調（面向右整張翻轉後，亮面才回到畫面左上） */
+  const relit = rows => rows.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1"));
+  /* 遠側：整件暗一階 */
+  const dim = rows => rows.map(r => r.replace(/[123]/g, c => String(+c + 1)));
+
+  /* ---------- 貼合髮型 ----------
+     grid()：把部件攤成 24 欄；crownTop()：頭頂（一列連續 4 格以上的頭髮）在第幾列（同 hair-more.js），平頭、刺刺短髮比較低，整件往下移。
+     behind()：在頭後面的飾品，把跟瀏海或頭（素體的頭的外框）重疊的格子擦掉，只露出頭的輪廓外面那一段。 */
+  const grid = p => {
+    const x0 = p.x || 0, sides = p.mirror === "both" ? [0, 1] : p.mirror === "right" ? [1] : [0];
+    return { y0: p.y, g: p.rows.map(row => {
+      const o = Array(24).fill(".");
+      for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) { const gx = f ? 23 - (x0 + c) : x0 + c; if (gx >= 0 && gx < 24) o[gx] = row[c]; }
+      return o;
+    }) };
+  };
+  const crownTop = h => {
+    for (let r = 0; r < h.g.length; r++) {
+      let run = 0;
+      for (let c = 6; c <= 17; c++) { run = h.g[r][c] !== "." ? run + 1 : 0; if (run >= 4) return h.y0 + r; }
+    }
+    return 0;
+  };
+  /* 素體的頭（正面、左前同一個外框）：y3 第 8–15 欄、y4 第 6–17 欄、y5–17 第 5–18 欄 */
+  const inHead = (x, y) => y === 3 ? x >= 8 && x <= 15 : y === 4 ? x >= 6 && x <= 17 : y >= 5 && y <= 17 && x >= 5 && x <= 18;
+  const fit = when => (acc, hair, dir) => {
+    const h = grid(hair), dy = Math.max(0, crownTop(h));
+    const a = grid(acc), y0 = a.y0 + dy;
+    if (when(dir, !!acc.mir)) a.g.forEach((row, r) => {
+      const y = y0 + r, hr = h.g[y - h.y0];
+      row.forEach((ch, c) => { if (ch !== "." && ((hr && hr[c] !== ".") || inHead(c, y))) row[c] = "."; });
+    });
+    const { x, mirror, ...rest } = acc;
+    return { ...rest, y: y0, rows: a.g.map(r => r.join("")) };
+  };
+
+  /* ================= 髮簪 =================
+     簪頭一朵小花（配件色，中心金色 G），下面垂兩條金色垂飾、尾端一顆配件色的珠子；簪身是一條斜的金線，從花往另一邊斜插進頭髮。
+     花在角色的右上後方：背面在畫面右上、簪身往左下；正面只從頭的左上角露出花和垂飾（簪尖試過從頭的右邊露出兩格，像一道刮痕，拿掉了）。
+     面向左時花在遠側（側面、左前只從頭頂後面露出、暗一階），面向右時在近側（整朵在後腦上）。 */
+  const FLOWER = `
+    .O.O.
+    O121O
+    .1G2.
+    O232O
+    .O.O.`;
+  const DANGLE = `
+    G.G
+    G.G
+    2.G
+    ..2`;
+  const STICK_DL = `
+    ....GO
+    ...GO.
+    ..GO..
+    .GO...
+    3O....`;                                                       // 往左下斜（背面）
+  const STICK_DR = `
+    OG....
+    .OG...
+    ..OG..
+    ...OG.
+    ....O3`;                                                       // 往右下斜
+  const kanBack = lay(11, [9, 4, STICK_DL], [15, 0, FLOWER], [16, 5, DANGLE]);
+  add("髮簪", { y:0, rows: lay(10, [1, 0, FLOWER], [1, 5, DANGLE]) }, {
+    back: { y:0, rows: kanBack },
+    side: { y:-1, rows: dim(lay(10, [16, 0, FLOWER], [20, 5, DANGLE])) },            // 遠側：花從後腦頂露出、垂飾垂在後腦後面
+    rside: { y:0, rows: lay(10, [12, 4, `.GO GO.`], [14, 0, FLOWER], [19, 5, DANGLE]) },
+    diag: { y:-2, rows: dim(lay(11, [15, 0, FLOWER], [20, 5, DANGLE])) },
+    rdiag: { y:0, rows: lay(10, [13, 4, `.GO GO.`], [15, 0, FLOWER], [20, 5, DANGLE]) },
+    bdiag: { y:0, rows: lay(11, [10, 4, STICK_DL], [16, 0, FLOWER], [17, 5, DANGLE]) },
+    rbdiag: { y:0, rows: relit(lay(11, [9, 4, STICK_DR], [4, 0, FLOWER], [4, 5, DANGLE])) },
+  });
+  FIT["髮簪"] = fit((dir, mir) => dir === "front" || (!mir && (dir === "side" || dir === "diag")));
+
+  /* ================= 大蝴蝶結（後） =================
+     綁在後腦上方、比頭還寬兩格的大蝴蝶結：背面是兩片翅膀（靠結的那側有一道摺痕 3）、中間的結、兩條往外岔開的垂帶。
+     正面在頭後面，只從頭頂兩角和兩側露出翅膀的邊（ACC_FIT 擦掉跟瀏海、頭重疊的格子），不畫結和垂帶。
+     側面：結在後腦，近側那片翅膀斜蓋在後腦上、遠側那片從後面露出尖，垂帶垂在後腦後面。 */
+  const BOW = [
+    "...OOOO..........OOOO...",
+    "..O1122OO......OO2233O..",
+    ".O112222OO....OO222233O.",
+    ".O1222222OOOOOO2222233O.",
+    ".O1222223O1222O3222233O.",
+    ".O1222233O1223O3322233O.",
+    ".O1223333OOOOOO3333333O.",
+    "..O12233O.O23O.O33333O..",
+    "...OOOOOO23OO32OOOOOO...",
+    ".......O23O..O32O.......",
+    "......O23O....O32O......",
+    ".....O23O......O32O.....",
+    ".....OOO........OOO.....",
+  ];
+  const bowSide = lay(13, [13, 0, `
+    ..OOO.....
+    .O1122O...
+    O112223O..
+    O1222233OO
+    .O12233O23O
+    ..OO33OO32O
+    ....OOO.O3O.`], [19, 7, `
+    O23O
+    O32O
+    .O23O
+    .O32O
+    .OOO`]);
+  const bowDiag = lay(13, [4, 0, `
+    ...OOO.............
+    ..O122OO...........
+    .O12222O...........
+    O122223O...........
+    .OOOOOO............`], [13, 0, `
+    ......OOOO.
+    ....OO2233O
+    ...O222233O
+    OOOO222333O
+    O122O22333O
+    O123O33333O
+    OOOO3333OO.
+    ...OOOOO...`], [16, 7, `
+    O23O
+    .O32O
+    .O23O
+    ..O32O
+    ..OOO`]);
+  const bowBdiag = lay(13, [0, 0, BOW.map(r => r.slice(0, 9)).join(" ")], [9, 0, `
+    OOOOOO
+    ......
+    ......
+    OOOOOO
+    O1222O
+    O1223O
+    OOOOOO
+    .O23O.
+    O23OO3
+    `.replace(/\n\s*\n/g, "\n")], [14, 0, `
+    ..OOO...
+    OO233O..
+    .O2233O.
+    O22333O.
+    O32333O.
+    O33233O.
+    O33333O.
+    .O3333O.
+    OOOOOO..`], [8, 9, `
+    O23O.O32O
+    O23O...O32O
+    O23O.....O32O
+    OOO.......OOO`]);
+  add("大蝴蝶結（後）", { y:0, rows: BOW.slice(0, 8).map(r => r.slice(0, 9) + "......" + r.slice(15)) }, {
+    back: { y:0, rows: BOW },
+    side: { y:0, rows: bowSide }, rside: { y:0, rows: relit(bowSide) },
+    diag: { y:0, rows: bowDiag }, rdiag: { y:0, rows: relit(bowDiag) },
+    bdiag: { y:0, rows: bowBdiag }, rbdiag: { y:0, rows: relit(bowBdiag) },
+  });
+  FIT["大蝴蝶結（後）"] = fit(dir => dir === "front" || dir === "diag");
+
+  /* ================= 星星髮夾 =================
+     頭側（角色的右邊、耳朵上方）一顆金色星星（G 底、W 高光），描邊是配件色，所以配件選黃色時描邊是深黃褐。
+     面向左時在遠側：側面看不到，左前、左後只從頭的邊緣露出側著的半顆；面向右時在近側，整顆貼在頭側。背面由規則換到畫面右邊。 */
+  const STAR = `
+    ...O...
+    ..OWO..
+    OOGWGOO
+    OGGGGGO
+    .OGGGO.
+    .OGOGO.
+    .OO.OO.`;
+  const STAR_EDGE = `
+    ..O.
+    .OWO
+    OGGO
+    OGGO
+    .OGO
+    .OO.`;                                                                         // 側著看：窄一半
+  add("星星髮夾", { y:3, rows: lay(7, [1, 0, STAR]) }, {
+    side: null,
+    rside: { y:3, rows: lay(7, [12, 0, STAR]) },
+    diag: { y:4, rows: lay(6, [2, 0, STAR_EDGE]) },
+    rdiag: { y:3, rows: lay(7, [14, 0, STAR]) },
+    bdiag: { y:4, rows: flipRows(lay(6, [2, 0, STAR_EDGE])) },
+    rbdiag: { y:3, rows: lay(7, [3, 0, STAR]) },
+  });
+})();
