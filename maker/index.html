@@ -2695,9 +2695,9 @@ function tallAcc(part, src, dir, flip, heads) {
   const rows = r ? r.rows : flip ? t.rows.map(relit13) : t.rows, cut = r ? r.cut : t.cut;
   return { ...part, y: part.y - (rows.length - cut), rows: rows.concat(part.rows.slice(cut)) };
 }
-function fitAcc(acc, hair, dir) {
+function fitAcc(acc, hair, dir, heads) {                      // heads：頭身比（3、2.5、2），配件要依頭身換圖時用（長白鬍子的短版）；f.always：沒有瀏海（光頭）也呼叫
   const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];
-  return f && hair && hair.rows ? f(acc, hair, dir) || acc : acc;
+  return f && (f.always || (hair && hair.rows)) ? f(acc, hair, dir, heads) || acc : acc;
 }
 
 /* 把各圖層疊成一張 48×48（還沒做踏步下沉、兩頭身、左右翻轉） */
@@ -2949,7 +2949,7 @@ function compose(state) {
     }
     else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
-      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir), key, state.col, null, "acc");
+      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads), key, state.col, null, "acc");
       const src = PARTS[key].items[state.part[key]];
       if (src && (window.MASK_HAIR || {})[src.name]) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0);
     }
