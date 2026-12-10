@@ -129,11 +129,11 @@ window.PRESETS = [
     col: { hair:"#e8a040", skin:"#ffe6d4", eye:"#c8323c", top:"#5a3a8a", accent:"#d63442", tie:"#d63442", coat:"#5a3a8a",
            suit:"#5a3a8a", bottom:"#5a3a8a", under:"#fafafc", socks:"#fafafc", shoes:"#6b4a3a", acc:"#e8a040", acc2:"#fafafc", wing:"#e8a040" } },
 
-  { name: "狼族戰士", group: "冒險者", note: "銀灰狼耳、皮甲、鎧甲裙",
+  { name: "狼族戰士", group: "冒險者", note: "銀灰狼耳、狼尾、皮甲、鎧甲裙",
     part: { front:"亂翹", back:"無", face:"生氣", mouth:"跟表情", top:"盜賊皮甲", coat:"無", suit:"無", bottom:"鎧甲裙",
-            under:"吊嘎＋四角褲", body:"寬肩", socks:"無", shoes:"長靴", acc:"狼耳", acc2:"無" },
+            under:"吊嘎＋四角褲", body:"寬肩", socks:"無", shoes:"長靴", acc:"狼耳", acc2:"無", wing:"狐尾" },
     col: { hair:"#9aa0ac", skin:"#d9a070", eye:"#e8c040", top:"#6b4a3a", accent:"#c9b08a", tie:"#3c3a48", coat:"#6b4a3a",
-           suit:"#6b4a3a", bottom:"#7a808c", under:"#3c3a48", socks:"#3c3a48", shoes:"#3c3a48", acc:"#9aa0ac", acc2:"#f8e070" } },
+           suit:"#6b4a3a", bottom:"#7a808c", under:"#3c3a48", socks:"#3c3a48", shoes:"#3c3a48", acc:"#9aa0ac", acc2:"#f8e070", wing:"#9aa0ac" } },
 
   { name: "新娘", group: "城鎮與其他", note: "白禮服、頭紗、花冠",
     part: { front:"姬髮式", back:"公主頭", face:"害羞", mouth:"跟表情", top:"無", coat:"無", suit:"禮服", bottom:"無",
@@ -170,4 +170,31 @@ window.PRESETS = [
             under:"汗衫＋平口褲", body:"寬肩", socks:"短襪", shoes:"草鞋", acc:"無", acc2:"無" },
     col: { hair:"#2e2a36", skin:"#f6c8a0", eye:"#3a6fd8", top:"#6a7c96", accent:"#2e2c38", tie:"#2e2c38", coat:"#3c4a5c",
            suit:"#3c4a5c", bottom:"#2e2c38", under:"#fafafc", socks:"#fafafc", shoes:"#c9a060", acc:"#d63442", acc2:"#f8e070" } },
+  /* 第三批 4 個（2026-12-10）：用上「背後」部位的天使、小惡魔、貓娘、妖精。
+     參考：RPG Maker MZ 的追加產生器包（Heroine Character Generator 5 等）把獸耳、尾巴、翅膀當成一組賣，
+     https://rpgmakerweb.com/blog/new-releases-heroine-character-generator-5-for-mz-sf-beats-music-pack
+     借鏡：種族靠「頭上＋背後」成對辨識（光環＋白翅、角＋黑翅、貓耳＋貓尾、尖耳＋透明翅），尾巴、耳朵跟頭髮同色。 */
+  { name: "天使", group: "城鎮與其他", note: "光環、白翅膀、白洋裝、金長髮",
+    part: { front:"姬髮式", back:"超長髮", face:"大眼", mouth:"跟表情", top:"無", coat:"無", suit:"連身洋裝", bottom:"無",
+            under:"襯裙", body:"收腰", socks:"無", shoes:"涼鞋", acc:"光環", acc2:"無", wing:"天使翅膀" },
+    col: { hair:"#ecc878", skin:"#ffe6d4", eye:"#3a6fd8", top:"#fafafc", accent:"#e8c040", tie:"#e8c040", coat:"#fafafc",
+           suit:"#fafafc", bottom:"#fafafc", under:"#fafafc", socks:"#fafafc", shoes:"#c9a060", acc:"#f8e070", acc2:"#f8e070", wing:"#fafafc" } },
+
+  { name: "小惡魔", group: "城鎮與其他", note: "惡魔角、黑翅膀、黑洋裝、粉紅雙馬尾",
+    part: { front:"斜瀏海", back:"雙馬尾", face:"單眼眨眼", mouth:"吐舌", top:"無", coat:"無", suit:"連身洋裝", bottom:"無",
+            under:"襯裙", body:"收腰", socks:"過膝襪", shoes:"厚底鞋", acc:"惡魔角", acc2:"無", wing:"惡魔翅膀" },
+    col: { hair:"#f08ab0", skin:"#ffe6d4", eye:"#c8323c", top:"#2e2c38", accent:"#c83c46", tie:"#c83c46", coat:"#2e2c38",
+           suit:"#2e2c38", bottom:"#2e2c38", under:"#fafafc", socks:"#2e2c38", shoes:"#aa2c34", acc:"#3c3446", acc2:"#f8e070", wing:"#3c3446" } },
+
+  { name: "貓娘", group: "城鎮與其他", note: "棕貓耳、貓尾、鈴鐺頸圈、女僕裝",
+    part: { front:"妹妹頭", back:"及肩", face:"大眼", mouth:"貓嘴", top:"無", coat:"無", suit:"女僕全套", bottom:"無",
+            under:"襯裙", body:"收腰", socks:"過膝襪", shoes:"瑪莉珍鞋", acc:"貓耳", acc2:"鈴鐺頸圈", wing:"貓尾" },
+    col: { hair:"#a8744a", skin:"#ffe6d4", eye:"#2f9e6e", top:"#2e2c38", accent:"#fafafc", tie:"#d63442", coat:"#2e2c38",
+           suit:"#2e2c38", bottom:"#2e2c38", under:"#fafafc", socks:"#fafafc", shoes:"#2e2c38", acc:"#a8744a", acc2:"#d63442", wing:"#a8744a" } },
+
+  { name: "妖精", group: "冒險者", note: "尖耳、透明翅膀、花冠、綠紗裙",
+    part: { front:"眉上瀏海", back:"披肩長髮", face:"開心", mouth:"跟表情", top:"細肩帶", coat:"無", suit:"無", bottom:"紗裙",
+            under:"襯裙", body:"收腰", socks:"無", shoes:"赤腳", acc:"精靈耳", acc2:"花冠", wing:"妖精翅膀" },
+    col: { hair:"#a8d878", skin:"#ffe6d4", eye:"#2f9e6e", top:"#5aa86a", accent:"#fafafc", tie:"#f08ab0", coat:"#5aa86a",
+           suit:"#5aa86a", bottom:"#3c7a50", under:"#fafafc", socks:"#fafafc", shoes:"#6b4a3a", acc:"#ffe6d4", acc2:"#f08ab0", wing:"#cfe0f4" } },
 ];

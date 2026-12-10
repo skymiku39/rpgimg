@@ -325,7 +325,7 @@ Python 腳本需要 Pillow 和 numpy。這台電腦沒有 `python` 指令，要�
 - 「脫到剩內衣褲」一鍵脫掉衣服、襪子、鞋子。
 - 方向：大圖下方八個方向按鈕和一排縮圖，點了切換大圖的方向。
 - 頭身：大圖下方「三頭身／兩頭半（矮胖）／兩頭身」切換（預設兩頭半），旁邊「腿：併攏／分開」。
-- 預設角色（2026-12-09，`parts/presets.js` 的 `window.PRESETS`，`presetBar()`）：預覽區「隨機一個」那排下面的按鈕，24 個角色依 `group` 分成兩列：「冒險者」（勇者、騎士、魔法師、神官、盜賊、弓箭手、武鬥家、忍者、海盜、狐娘、狼族戰士、女武鬥家、浪人）、「城鎮與其他」（村民、商人、公主、女僕、學生、巫女、修女、新娘、大小姐、研究員、村姑）；沒寫 `group` 的歸「其他」，只有一組時標籤是「預設角色」。資料格式跟存檔一樣（部件存名稱、顏色存 `#rrggbb`），套用走 `restore()`，保留目前的背景、頭身、腿縫、方向；預設角色沒寫的部位回到 `DEFAULT`，找不到名稱的部件換成預設並在下方顯示。`note` 是按鈕的提示文字。
+- 預設角色（2026-12-09，`parts/presets.js` 的 `window.PRESETS`，`presetBar()`）：預覽區「隨機一個」那排下面的按鈕，28 個角色依 `group` 分成兩列：「冒險者」（勇者、騎士、魔法師、神官、盜賊、弓箭手、武鬥家、忍者、海盜、狐娘、狼族戰士、女武鬥家、浪人、妖精）、「城鎮與其他」（村民、商人、公主、女僕、學生、巫女、修女、新娘、大小姐、研究員、村姑、天使、小惡魔、貓娘）；2026-12-10 加的天使、小惡魔、貓娘、妖精與狐娘、狼族戰士有寫「背後」（翅膀、尾巴）；沒寫 `group` 的歸「其他」，只有一組時標籤是「預設角色」。資料格式跟存檔一樣（部件存名稱、顏色存 `#rrggbb`），套用走 `restore()`，保留目前的背景、頭身、腿縫、方向；預設角色沒寫的部位回到 `DEFAULT`，找不到名稱的部件換成預設並在下方顯示。`note` 是按鈕的提示文字。
 - 臉圖（2026-12-09，`parts/faceset.js` 的 `window.faceSheet(state, bg)`）：行走圖下載鈕下面預覽一張 576×288（4 欄 × 2 列、每格 144×144，RPG Maker MV/MZ 的 `img/faces` 格式），可勾「用目前背景色」（不勾是透明），「下載臉圖」存成 `character_face.png`。第一格是目前的表情與嘴巴，其他格依序挑開心、生氣、哭哭、驚訝、害羞、想睡、單眼眨眼、閉眼（跟第一格相同的跳過，不夠的用說話半開、半閉眼等補）。從正面裁頭加一點肩膀：下巴由素體 `BASE` 最窄那列（脖子）往上一列算，兩頭半、兩頭身再往下移抽掉的列數；頭頂看拿掉配件後的圖（高帽子不會讓頭變小，帽尖超出就裁掉）；整數倍最近鄰放大、置中。出圖工具：`node tools/render.mjs --faceset out.png spec.json`。
 - 走路：方向縮圖下方有八個方向的走路預覽（第一列下、左、右、上，第二列四個斜向），可以關掉動畫。
 - 配件 2（2026-12-08）：`PARTS.acc2` 跟配件共用 `items`，有自己的色卡（`acc2`）。`compose()` 用配件的規則轉方向、貼合髮型（`V("acc", …)`、`fitAcc`、`tallAcc`），畫在配件下面，所以頭盔、兜帽會蓋住精靈耳，只露耳尖。存檔多存 `acc2`，舊存檔沒有就是「無」。隨機時 75% 不戴。
@@ -473,6 +473,7 @@ spec 的部位鍵見 `--list`（背後是 `"wing"`，顏色鍵也是 `"wing"`）
 | [LPC wings](https://opengameart.org/content/lpc-wings-new-animations)、[LPC fairy wings](https://opengameart.org/content/lpc-fairy-wings)、[LPC furry ears & tails](https://opengameart.org/content/lpc-furry-ears-tails-for-rpg-sprites)、[MZ Heroine Character Generator 5](https://rpgmakerweb.com/blog/new-releases-heroine-character-generator-5-for-mz-sf-beats-music-pack) | 翅膀獨立一層、正面在身體後面；半透明用棋盤格；尾巴分開一層、走路擺動；惡魔尾巴尖端箭頭 | 背後部位（`wings-tails.js`、`wingView()`） |
 | [pixie.haus：kigurumi](https://origin.pixie.haus/pixelart/621124/fantasy-girl-kigurumi-holding-orb-forest-background)、[熊帽兜](https://www.krea.ai/feed/hand-drawn-pixel-art-of-an-animal-in-a-white-hooded-bear-39f1291c-5f33-579e-8def-ab2ece515b5a)、[pixie.haus：棕熊](https://pixie.haus/pixelart/1269961) | 整件同一色、靠寬鬆輪廓與帽兜耳朵；淺色只放肚子、耳朵內側 | 動物睡衣、動物帽兜（`suit-kigurumi.js`） |
 | [FF White Mage](https://finalfantasy.fandom.com/wiki/White_Mage_(Final_Fantasy))、[DQ III 職業表](https://dragon-quest.org/wiki/Class_system_(Dragon_Quest_III))、[RPG Maker Actor](https://rpgmaker.fandom.com/wiki/Actor)、[60-30-10 配色](https://divoom.com/blogs/setup-ideas/pixel-art-palette-how-many-colors) | 職業靠主色＋頭上配件分辨；一個主色＋一個對比色；飽和色只當小面積點綴 | 預設角色的組合與配色（`presets.js`） |
+| [Heroine Character Generator 5 for MZ](https://rpgmakerweb.com/blog/new-releases-heroine-character-generator-5-for-mz-sf-beats-music-pack) | 獸耳、尾巴、翅膀成組販賣 | 2026-12-10 的天使、小惡魔、貓娘、妖精：頭上＋背後成對，尾巴、耳朵跟頭髮同色 |
 | [pixie.haus：Elegant Kitsune](https://pixie.haus/pixelart/432328/kitsune-white-fox-ears-and-tail-design)、[LPC furry ears](https://opengameart.org/content/lpc-furry-ears-tails-for-rpg-sprites)、[pixie.haus：wolf ears](https://pixie.haus/pixelart/276793/grey-wolf-ears-portrait-game-asset) | 狐耳大而尖、內側白、耳尖暗；狼耳底寬頭鈍、內側白毛鋸齒 | 狐耳、狼耳（`acc-beast-ears.js`） |
 | [SLYNYRD Pixelblog 29](https://www.slynyrd.com/blog/2020/7/28/pixelblog-29-anime-faces-and-hair)、[LPC expanded hair](https://opengameart.org/content/lpc-expanded-hair)、[Fields of Mistria：Curtain Bangs](https://fieldsofmistria.wiki.gg/wiki/Short_Curtain_Bangs) | 兩片瀏海各是一整束、中間留縫；中間短兩側長 | 八字瀏海（`hair-curtain.js`） |
 | [LPC hair](https://opengameart.org/content/lpc-hair)、[kawaiihannah：shading](https://kawaiihannah.pages.dev/pixelart/tutorials/shading-lighting)、[Pixel Grimoire 7](https://medium.com/pixel-grimoire/how-to-start-making-pixel-art-7-e504bfa4ddf2) | 捲髮當成團塊、每團一個亮點一條暗線；亮暗交界用硬邊 | 螺旋雙馬尾（`hair-drills.js`） |
@@ -527,7 +528,7 @@ spec 的部位鍵見 `--list`（背後是 `"wing"`，顏色鍵也是 `"wing"`）
 - 2026-12-08 第二批（走路、面向右、頭髮配件、衣服體型、兩頭身）也是並行改的；每種部件配每種走路格、每種下身配寬肩的走路沒有逐一看。
 - 性別標籤是 Claude 照常見印象分的；使用者 2026-12-10 說這樣就好。
 - 建議顏色（2026-12-10，`parts/suggest.js`）只列了明顯需要的三十件左右；動物帽兜要跟睡衣同色這種「跟另一個部位同色」的還做不到，仍要使用者自己配。
-- 預設角色（`presets.js`）都沒有用「背後」部位（例如狐娘沒有狐尾）；檔頭註解還寫「14 個部位」，現在是 15 個。套用時沒寫的部位回到 `DEFAULT`，背後是「無」，不會穿幫。
+- 預設角色只有六個寫了「背後」；其他角色沒寫，套用時是「無」。狼族戰士借狐尾改銀灰色當狼尾（沒有專門的狼尾部件）。
 
 ### 比例、方向的規則（都要改主程式）
 
