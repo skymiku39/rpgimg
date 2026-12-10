@@ -2819,7 +2819,8 @@ function plump(img, dir, chub, close, col) {
    （瀏海、後髮、頭頂底色）擦掉，呆毛、刺刺短髮的髮尖、蓬蓬捲的兩側就不會從帽緣冒出來（做法同 Starbound 每頂帽子帶的遮罩）。
    輪廓：每一欄最上面那格以下，且在那一列最左到最右之間。側面、左前（face ≠ 0）臉那一半只擦帽頂以上的，臉的開口裡的瀏海留著。 */
 /* top（MASK_HAIR["名稱"] === "top"，2026-12-10）：戴在頭頂、不罩住整個頭的帽子（警帽、棒球帽、貝雷帽、斗笠、魔女帽…）
-   只擦「帽子那幾欄裡、比帽子最上面那格還高」的頭髮：刺刺短髮的尖、爆炸頭的頂不會從帽頂冒出來，帽子兩旁和下面的頭髮照舊。 */
+   只擦「帽子那幾欄裡、比帽子最上面那格還高」的頭髮：刺刺短髮的尖、爆炸頭的頂不會從帽頂冒出來，帽子兩旁和下面的頭髮照舊。
+   帽子旁邊跟其他頭髮斷開的小撮髮尖也擦掉（見函式最後）。 */
 function maskHair(img, z, face, topOnly, strictBack) {         // strictBack（"all"）：臉那一半的後髮也照輪廓擦，髮髻不會從帽緣漏一格
   const m = img.meta, top = Array(48).fill(99), lo = Array(48).fill(99), hi = Array(48).fill(-1);
   let y0 = 99, y1 = -1, x0 = 99, x1 = -1;
@@ -2836,6 +2837,36 @@ function maskHair(img, z, face, topOnly, strictBack) {         // strictBack（"
     const out = topOnly ? y < top[x] && top[x] < 99 : faceSide ? y < (top[x] < 99 ? top[x] : y0) : (y < top[x] || x < lo[y] || x > hi[y]);
     if (!out) continue;
     m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0;
+  }
+  if (!topOnly) return;
+  /* 帽子旁邊落單的髮尖（2026-12-10，例如棒球帽配主角刺頭的正面）：帽子蓋住髮根後，兩旁豎起來的髮尖跟其他頭髮斷開，
+     看起來像天線。跟其他頭髮（八方向）不相連、整塊不超過 6 格，而且每一格都在帽子主體旁邊的頭髮擦掉：
+     「主體旁邊」＝不低於帽子寬度過半的最後一列（學士帽的穗、神官帽的帶子不算），也不在上下相鄰三列帽子的左右範圍內
+     （帽子凹口、帽身中間露出的頭髮留著），也沒碰到帽子以外的格子（皮膚）。
+     跟頭髮、皮膚連著的（頭的輪廓、背面兩側往上翹的髮尾、爆炸頭的兩側）不動。 */
+  const isHair = j => m.ch[j] && (m.key[j] === "front" || m.key[j] === "back" || m.key[j] === "cap") && m.z[j] !== z;
+  const wmax = Math.max(...hi.map((h, y) => h - lo[y])), yb = hi.reduce((b, h, y) => h - lo[y] >= wmax / 2 ? y : b, 0);
+  const beside = j => {
+    const x = j % 48, y = (j / 48) | 0;
+    if (y > yb) return false;
+    for (let r = Math.max(0, y - 1); r <= Math.min(47, y + 1); r++) if (lo[r] < 99 && x >= lo[r] && x <= hi[r]) return false;
+    return true;
+  };
+  const done = new Uint8Array(2304);
+  for (let j0 = 0; j0 < y1 * 48; j0++) {
+    if (done[j0] || !isHair(j0)) continue;
+    const blob = [j0], st = [j0]; done[j0] = 1;
+    let touches = false;                                     // 碰到皮膚等帽子以外的格子（光頭、平頭在斜向、側面露出的後腦輪廓）就不是落單的
+    while (st.length) {
+      const q = st.pop(), qx = q % 48, qy = (q / 48) | 0;
+      for (let ey = -1; ey <= 1; ey++) for (let ex = -1; ex <= 1; ex++) {
+        const nx = qx + ex, ny = qy + ey, n = ny * 48 + nx;
+        if (nx < 0 || nx > 47 || ny < 0 || ny > 47 || done[n] || !m.ch[n]) continue;
+        if (!isHair(n)) { if (m.z[n] !== z) touches = true; continue; }
+        done[n] = 1; blob.push(n); st.push(n);
+      }
+    }
+    if (!touches && blob.length <= 6 && blob.every(beside)) for (const j of blob) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; }
   }
 }
 
