@@ -3157,7 +3157,15 @@ function chips(cls, list, cur, onPick) {
 }
 /* 點選部件：部件帶建議顏色（window.SUGGEST，parts/suggest.js）時一起換色卡。
    ui.auto[部位][色卡] = { from, to }：這個部位上一次自動套的顏色；換到別的部件時，顏色還是 to（使用者沒自己改）就換回 from。
-   只有介面點選走這裡；預設角色、匯入、隨機、存檔還原直接寫 state，不套建議色（並清掉 ui.auto，見 restore、rand）。 */
+   只有介面點選走這裡；預設角色、匯入、隨機、存檔還原直接寫 state，不套建議色（並清掉 ui.auto，見 restore、rand）。
+   建議色也可以寫成 "@色卡"（2026-12-10）：點選當下複製那格的顏色（獸耳、尾巴 "@hair"、動物帽兜 "@suit"）；
+   那格屬於某個部位而該部位是「無」時不套（沒穿全套，全套色只是沒用到的預設值）。 */
+function linkedColor(c) {
+  if (typeof c !== "string" || c[0] !== "@") return c;
+  const sl = c.slice(1), owner = Object.keys(PARTS).find(k => k !== "acc2" && PARTS[k].slot === sl);
+  if (!SLOTS[sl] || (owner && PARTS[owner].items[state.part[owner] || 0].name === "無")) return null;
+  return state.col[sl];
+}
 function pickPart(key, i) {
   const it = PARTS[key].items[i], sug = (window.SUGGEST || {})[it.name], auto = ui.auto[key] || {};
   const okColor = c => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
@@ -3166,8 +3174,8 @@ function pickPart(key, i) {
   state.part[key] = i;
   if (!sug) return;
   const done = [];
-  for (const [k, c] of Object.entries(sug)) {
-    const sl = k === "main" ? PARTS[key].slot : k;
+  for (const [k, v] of Object.entries(sug)) {
+    const sl = k === "main" ? PARTS[key].slot : k, c = linkedColor(v);
     if (!SLOTS[sl] || !okColor(c) || state.col[sl] === c) continue;
     ui.auto[key][sl] = { from: state.col[sl], to: c };
     state.col[sl] = c;
