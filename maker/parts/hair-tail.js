@@ -3,7 +3,8 @@
    - 正面：馬尾在頭後面，只看得到從頸側甩出來的一小段（畫在後髮圖層、身體下面，暗一階）。
    - 背面、左後：髮圈在後腦上方，整束垂在後腦與背上，畫在 over（蓋在頭髮上面）。
    - 側面、左前：髮圈在頭頂後側，往後翹出頭的輪廓再垂下來，也畫在 over。
-   髮束畫法同 hair-detail.js 的 TAIL：髮圈 4、靠外一側亮 1、中間斜的暗線 3、髮尾分岔收尖。 */
+   髮束畫法同 hair-detail.js 的 TAIL：髮圈 4、靠外一側亮 1、中間斜的暗線 3、髮尾分岔收尖。
+   面向右：側面、左前、左後有 r 版（髮束的明暗左右倒過來），見檔尾。 */
 (function () {
   const V = window.VIEWS;
   const none = { y: 8, rows: ["........................"] };
@@ -72,10 +73,16 @@
     "..................O3O3O.",
     "...................O.O..",
   ] } });
+  /* 面向右的 r 版（2026-12-12）：主程式的 autoRelight() 不處理 over，髮束整條畫在 over，面向右整張翻轉後亮面 1 會跑到右緣、
+     斜的暗線在左邊，光變成從右邊來。r 版輪廓照原圖，每列描邊之間的明暗左右倒過來（O1233O → O3321O），翻轉後亮面回到左緣。
+     有髮圈（4）的那幾列不動，髮圈的位置才不會變。 */
+  const relit = rows => rows.map(r => /4/.test(r) ? r : r.replace(/[123]+/g, m => [...m].reverse().join("")));
+  const R = v => ({ ...none, over: { ...v.over, rows: relit(v.over.rows) } });
+  const side = { ...none, over: { y: 2, rows: SIDE } }, diag = { ...none, over: { y: 2, rows: DIAG } };
+  const bdiag = { ...none, over: { y: 3, rows: BACK.map(r => pad(10, r)) } };
   V["back|高馬尾"] = {
     back: { ...none, over: { y: 3, rows: BACK.map(r => pad(8, r)) } },
-    bdiag: { ...none, over: { y: 3, rows: BACK.map(r => pad(10, r)) } },
-    side: { ...none, over: { y: 2, rows: SIDE } },
-    diag: { ...none, over: { y: 2, rows: DIAG } },
+    bdiag, side, diag,
+    rside: R(side), rdiag: R(diag), rbdiag: R(bdiag),
   };
 })();
