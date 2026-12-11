@@ -131,7 +131,7 @@ window.PRESETS = [
 
   { name: "狼族戰士", group: "冒險者", note: "銀灰狼耳、狼尾、皮甲、鎧甲裙",
     part: { front:"亂翹", back:"無", face:"生氣", mouth:"跟表情", top:"盜賊皮甲", coat:"無", suit:"無", bottom:"鎧甲裙",
-            under:"吊嘎＋四角褲", body:"寬肩", socks:"無", shoes:"長靴", acc:"狼耳", acc2:"無", wing:"狐尾" },
+            under:"吊嘎＋四角褲", body:"寬肩", socks:"無", shoes:"長靴", acc:"狼耳", acc2:"無", wing:"狼尾巴" },
     col: { hair:"#9aa0ac", skin:"#d9a070", eye:"#e8c040", top:"#6b4a3a", accent:"#c9b08a", tie:"#3c3a48", coat:"#6b4a3a",
            suit:"#6b4a3a", bottom:"#7a808c", under:"#3c3a48", socks:"#3c3a48", shoes:"#3c3a48", acc:"#9aa0ac", acc2:"#f8e070", wing:"#9aa0ac" } },
 

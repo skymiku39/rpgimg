@@ -52,6 +52,7 @@
     "狗耳": { main: "@hair" },
     "垂耳兔耳": { main: "@hair" },
     "狐尾": { main: "@hair" },
+    "狼尾巴": { main: "@hair" },
     "貓尾": { main: "@hair" },
     "動物帽兜": { main: "@suit" },
   };
