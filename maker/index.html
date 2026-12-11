@@ -2750,6 +2750,11 @@ function seamPick(m, cands, other, left) {
   return best;
 }
 const DETAIL = ["W", "G", "R", "r", "w", "H"];
+/* 配件在兩頭半撐寬時怎麼辦（2026-12-12）：
+   - 戴在身上的（項鍊、頸圈；判斷：部件最上面那列在 y17 以下，或部件寫 plump:true）：y19 以下的格子照身體同一套欄位對應一起搬。
+   - 從頭上垂下來的（鬍子、單片眼鏡的鍊子、兜帽、垂耳、頭紗；部件寫 plump:false 也算）：不搬，跟頭對齊；只把它旁邊身體搬走後留下的洞補起來。
+   頭上（y18 以上）的格子兩種都不動。ACC_FIT 換短版照舊在 stamp 之前做，跟這裡無關。 */
+const wornAcc = it => !!it && !!it.rows && (it.plump ?? it.y >= 17);
 function plump(img, dir, chub, close, col) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
@@ -2758,7 +2763,7 @@ function plump(img, dir, chub, close, col) {
     const a = seamPick(m, P.tc[0], 99, true), b = seamPick(m, P.tc[1], a ?? P.t[0], false);
     P = { ...P, t: [a ?? P.t[0], b ?? P.t[1]] };
   }
-  const body = j => !!m.ch[j] && (BODYK.includes(m.key[j]) || chub && m.key[j] === "back");   // 兩頭半：垂到身上的後髮跟著撐開，背面才不會露出撐寬的裙襬
+  const body = j => !!m.ch[j] && (BODYK.includes(m.key[j]) || chub && (m.key[j] === "back" || m.key[j] === "acc" && m.worn.has(m.z[j])));   // 兩頭半：垂到身上的後髮跟著撐開，背面才不會露出撐寬的裙襬
   for (let y = 19; y + OY < 48; y++) {
     const Y = y + OY, row = Y * 48;
     let lo = 99, hi = -1;
@@ -2785,8 +2790,33 @@ function plump(img, dir, chub, close, col) {
       const j = row + x;
       if (!m.ch[j]) continue;
       const px = [...d.subarray(j * 4, j * 4 + 4)], e = { ch: m.ch[j], slot: m.slot[j], key: m.key[j], z: m.z[j], px };
-      if (!body(j)) { src.push({ ...e, x }); continue; }
-      for (const c of map(x - OX)) {
+      const cp = (k, x) => ({ ch: m.ch[k], slot: m.slot[k], key: m.key[k], z: m.z[k], px: [...d.subarray(k * 4, k * 4 + 4)], x });
+      if (!body(j)) {
+        src.push({ ...e, x });
+        /* 不搬的配件（從頭上垂到 y19 以下的鬍子、鍊子、兜帽）：它蓋住的那格身體搬不到，旁邊的身體往外搬走後中間會空一兩格，
+           用旁邊那格身體補起來（z 照身體的，不會蓋到別的東西） */
+        if (e.key === "acc") for (const sd of [-1, 1]) {
+          const k = j + sd;
+          if (!body(k)) continue;
+          const t = map(x + sd - OX).map(c => c + OX), edge = sd < 0 ? Math.max(...t) : Math.min(...t);
+          for (let p = x + sd; sd < 0 ? p > edge : p < edge; p += sd) src.push(cp(k, p));
+        }
+        continue;
+      }
+      const tg = map(x - OX);
+      /* 戴在身上的配件（meta.worn：項鍊、頸圈）跟著身體搬。落在接縫欄要複製時（near：靠原位那格，far：往外多出來那格）：
+         - 外側鄰格是身體：near 畫配件，far 補外側的身體（配件不會憑空變寬，原本被配件蓋住而搬不到的那格身體也不會留洞）；
+         - 外側是配件、內側是身體（接縫剛好切在配件的內緣）：配件整個往外搬（far），near 補內側的身體，鈴鐺不會變寬；
+         - 兩側都是配件（橫跨接縫的鍊子）：一定要多一格才不會斷，自己跟內側同一段就複製自己，不然複製外側那格（墜子不會變兩格寬）。 */
+      if (e.key === "acc" && tg.length > 1) {
+        const dn = tg[0] + tg[1] > 2 * (x - OX) ? 1 : -1, far = (dn > 0 ? Math.max(...tg) : Math.min(...tg)) + OX, near = tg[0] + tg[1] + 2 * OX - far, ko = j + dn, ki = j - dn;
+        const isAcc = k => body(k) && m.key[k] === "acc";
+        if (!isAcc(ko)) { src.push({ ...e, x: near }); if (body(ko)) src.push(cp(ko, far)); }
+        else if (!isAcc(ki) && body(ki)) { src.push({ ...e, x: far }); src.push(cp(ki, near)); }
+        else { src.push({ ...e, x: near }); src.push(isAcc(ki) && m.ch[ki] === e.ch && m.slot[ki] === e.slot ? { ...e, x: far } : cp(ko, far)); }
+        continue;
+      }
+      for (const c of tg) {
         /* 腿併攏、兩頭半撐寬時接縫那欄會複製一份：鞋帶、金扣這類細節（DETAIL）複製出來會變成兩格寬的槓，多出來那格改用旁邊（往內，是描邊就往外）一格的底色 */
         const extra = c !== x - OX && map(x - OX).length > 1, sd = c > x - OX ? 1 : -1;
         const plain = k => m.ch[k] && !DETAIL.includes(m.ch[k]) && m.ch[k] !== "O";
@@ -2914,7 +2944,7 @@ function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
   img.over = new Uint8ClampedArray(12 * 48 * 4);            // 畫布上緣以上 12 列（render() 抽列後用）
-  img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304), z: Array(2304).fill(0), leg: Array(2304).fill(0), n: 0 };   // 每一格是哪個圖層、哪個字元畫的（自動明暗、矮胖用）
+  img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304), z: Array(2304).fill(0), leg: Array(2304).fill(0), n: 0, worn: new Set() };   // 每一格是哪個圖層、哪個字元畫的（自動明暗、矮胖用）
   const walk = state.walk || 0;
   const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]], k) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
   const wide = !side && !!it("body").wide, W = (key, part) => wide ? widePart(key, part) : part;
@@ -3007,8 +3037,10 @@ function compose(state) {
     }
     else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
+      const n0 = img.meta.n;
       stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads), key, state.col, null, "acc");
       const src = PARTS[key].items[state.part[key]];
+      if (img.meta.n > n0 && wornAcc(src)) img.meta.worn.add(img.meta.n);         // 戴在身上的配件：兩頭半撐寬時 y19 以下跟著身體搬（plump()）
       const mh = src && (window.MASK_HAIR || {})[src.name];
       if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all");
     }
