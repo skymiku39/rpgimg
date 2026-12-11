@@ -101,7 +101,7 @@ window.PRESETS = [
 
   { name: "巫女", group: "城鎮與其他", note: "白衣緋袴、黑長髮低馬尾、草鞋",
     part: { front:"姬髮式", back:"低馬尾", face:"大眼", mouth:"跟表情", top:"無", coat:"無", suit:"巫女服", bottom:"無",
-            under:"襯裙", body:"收腰", socks:"短襪", shoes:"草鞋", acc:"髮箍", acc2:"無" },
+            under:"襯裙", body:"收腰", socks:"足袋", shoes:"草鞋", acc:"髮箍", acc2:"無" },
     col: { hair:"#2e2a36", skin:"#ffe6d4", eye:"#8a4a3a", top:"#fafafc", accent:"#fafafc", tie:"#d63442", coat:"#fafafc",
            suit:"#7a2a36", bottom:"#d63442", under:"#fafafc", socks:"#fafafc", shoes:"#c9a060", acc:"#d63442", acc2:"#f8e070" } },
 
@@ -125,7 +125,7 @@ window.PRESETS = [
 
   { name: "狐娘", group: "冒險者", note: "金橘狐耳、狐尾、紫和服、狐狸面具、木屐",
     part: { front:"姬髮式", back:"大波浪", face:"單眼眨眼", mouth:"跟表情", top:"無", coat:"無", suit:"和服全套", bottom:"無",
-            under:"襯裙", body:"收腰", socks:"短襪", shoes:"木屐", acc:"狐耳", acc2:"狐狸面具", wing:"狐尾" },
+            under:"襯裙", body:"收腰", socks:"足袋", shoes:"木屐", acc:"狐耳", acc2:"狐狸面具", wing:"狐尾" },
     col: { hair:"#e8a040", skin:"#ffe6d4", eye:"#c8323c", top:"#5a3a8a", accent:"#d63442", tie:"#d63442", coat:"#5a3a8a",
            suit:"#5a3a8a", bottom:"#5a3a8a", under:"#fafafc", socks:"#fafafc", shoes:"#6b4a3a", acc:"#e8a040", acc2:"#fafafc", wing:"#e8a040" } },
 
@@ -167,7 +167,7 @@ window.PRESETS = [
 
   { name: "浪人", group: "冒險者", note: "灰藍和服、深色袴、低馬尾、草鞋",
     part: { front:"中分短髮", back:"低馬尾", face:"帥氣", mouth:"跟表情", top:"和服", coat:"無", suit:"無", bottom:"袴",
-            under:"汗衫＋平口褲", body:"寬肩", socks:"短襪", shoes:"草鞋", acc:"無", acc2:"無" },
+            under:"汗衫＋平口褲", body:"寬肩", socks:"足袋", shoes:"草鞋", acc:"無", acc2:"無" },
     col: { hair:"#2e2a36", skin:"#f6c8a0", eye:"#3a6fd8", top:"#6a7c96", accent:"#2e2c38", tie:"#2e2c38", coat:"#3c4a5c",
            suit:"#3c4a5c", bottom:"#2e2c38", under:"#fafafc", socks:"#fafafc", shoes:"#c9a060", acc:"#d63442", acc2:"#f8e070" } },
   /* 第三批 4 個（2026-12-10）：用上「背後」部位的天使、小惡魔、貓娘、妖精。
