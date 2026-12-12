@@ -3133,8 +3133,22 @@ function twoHeadRows(state) {
     }
     return n;
   };
+  /* 往外擴的下襬（側面的學院袍）：從這列往下、比上面那列（up）任一邊寬出兩格以上的一段，抽到最後（含踏步多抽的那列）
+     要留兩列以上（填色＋最下面的描邊），不然只剩一條比衣服寬的描邊橫線（2026-12-12）。腿那段（y34–38）最後只留
+     5 − 抽列 − 1 列，算的時候先扣掉；只替腿以外的列加價（腿那段要抽的列數是固定的）。一列只寬一格的階梯狀裙襬不算 */
+  const spans = ds.map(d => Array.from({ length: 48 }, (_, y) => { let lo = 99, hi = -1; for (let x = 0; x < 48; x++) if (d[y * 48 + x] >>> 24) { lo = Math.min(lo, x); hi = x; } return [lo, hi]; }));
+  const legY = y => y >= OY + 34 && y <= OY + 38, keepLegs = 5 - CUT.legs - 1;
+  const flare = (v, y) => {
+    const sp = spans[v], up = near(y, -1);
+    if (legY(y) || up < 0 || sp[up][1] < 0) return false;
+    const out2 = r => sp[r][1] >= 0 && (sp[r][0] <= sp[up][0] - 2 || sp[r][1] >= sp[up][1] + 2);
+    if (!out2(y)) return false;
+    let out = 0, inl = 0;
+    for (let r = near(y, 1); r <= 47 && out2(r); r = near(r, 1)) legY(r) ? inl++ : out++;
+    return out + Math.min(inl, keepLegs) < 2;
+  };
   const W = [3, 2, 1, 1, 1];                                   // 正面最常看到，權重最高；左前其次
-  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3), 0);
+  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0)), 0);
   const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
   const cheapest = band => {
     let best = -1, c = Infinity;
