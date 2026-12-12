@@ -91,13 +91,33 @@
   add("髮簪", { y:0, rows: lay(10, [1, 0, FLOWER], [1, 5, DANGLE]) }, {
     back: { y:0, rows: kanBack },
     side: { y:-1, rows: dim(lay(10, [16, 0, FLOWER], [20, 5, DANGLE])) },            // 遠側：花從後腦頂露出、垂飾垂在後腦後面
-    rside: { y:0, rows: lay(10, [12, 4, `.GO GO.`], [14, 0, FLOWER], [19, 5, DANGLE]) },
+    rside: { y:0, rows: lay(10, [12, 4, `.GO GO.`], [14, 0, FLOWER], [15, 5, DANGLE]) },        // 近側：垂飾掛在花下面、蓋在頭髮上（2026-12-12，以前在花右邊、浮在頭外）
     diag: { y:-2, rows: dim(lay(11, [15, 0, FLOWER], [20, 5, DANGLE])) },
-    rdiag: { y:0, rows: lay(10, [13, 4, `.GO GO.`], [15, 0, FLOWER], [20, 5, DANGLE]) },
+    rdiag: { y:0, rows: lay(10, [13, 4, `.GO GO.`], [15, 0, FLOWER], [16, 5, DANGLE]) },
     bdiag: { y:0, rows: lay(11, [10, 4, STICK_DL], [16, 0, FLOWER], [17, 5, DANGLE]) },
     rbdiag: { y:0, rows: relit(lay(11, [9, 4, STICK_DR], [4, 0, FLOWER], [4, 5, DANGLE])) },
   });
-  FIT["髮簪"] = fit((dir, mir) => dir === "front" || (!mir && (dir === "side" || dir === "diag")));
+  /* 頭後面那幾張（正面、面向左的側面與左前），整支簪（花連垂飾）左右挪到垂飾貼著頭髮或頭的外緣（2026-12-12）：
+     正面貼頭的左緣、側面與左前貼右緣，以垂飾那幾列（部件第 5 列以下）裡頭髮最寬的一列為準，挪完再照舊擦掉跟瀏海、頭重疊的格子。
+     以前固定在原位，頭髮比較寬的列近側那條垂飾被擦掉、另一條跟頭髮隔一格浮在外面；配包包頭時花整朵畫在髮髻上，看起來更像垂飾離開了花；
+     正面被擦剩一顆落單的黃點。挪動量限制在部件 24 欄內（爆炸頭這種很寬的頭髮，垂飾停在第 0／23 欄）。 */
+  const kanFit = fit((dir, mir) => dir === "front" || (!mir && (dir === "side" || dir === "diag")));
+  FIT["髮簪"] = (acc, hair, dir) => {
+    if (acc.mir || !(dir === "front" || dir === "side" || dir === "diag")) return kanFit(acc, hair, dir);
+    const a = grid(acc), h = grid(hair), y0 = a.y0 + Math.max(0, crownTop(h));
+    const cols = r => a.g[r].map((ch, c) => ch !== "." ? c : -1).filter(c => c >= 0);
+    const drop = a.g.map((_, r) => r).filter(r => r >= 5 && cols(r).length);
+    if (!drop.length) return kanFit(acc, hair, dir);
+    const dc = drop.flatMap(cols), c0 = Math.min(...dc), c1 = Math.max(...dc);
+    let lo = 99, hi = -1;                                                     // 垂飾那幾列，頭髮或頭的最左、最右欄
+    for (const r of drop) { const hr = h.g[y0 + r - h.y0]; for (let c = 0; c < 24; c++) if ((hr && hr[c] !== ".") || inHead(c, y0 + r)) { lo = Math.min(lo, c); hi = Math.max(hi, c); } }
+    if (hi < 0) return kanFit(acc, hair, dir);
+    let dx = dir === "front" ? lo - 1 - c1 : hi + 1 - c0;
+    const all = a.g.flatMap((_, r) => cols(r)); dx = Math.max(-Math.min(...all), Math.min(23 - Math.max(...all), dx));
+    const rows = a.g.map(row => { const o = Array(24).fill("."); row.forEach((ch, c) => { if (ch !== ".") o[c + dx] = ch; }); return o.join(""); });
+    const { x, mirror, ...rest } = acc;
+    return kanFit({ ...rest, rows }, hair, dir);
+  };
 
   /* ================= 大蝴蝶結（後） =================
      綁在後腦上方、比頭還寬兩格的大蝴蝶結：背面是兩片翅膀（靠結的那側有一道摺痕 3）、中間的結、兩條往外岔開的垂帶。
