@@ -2829,7 +2829,9 @@ function plump(img, dir, chub, close, col) {
         const extra = c !== x - OX && map(x - OX).length > 1, sd = c > x - OX ? 1 : -1;
         const plain = k => m.ch[k] && !DETAIL.includes(m.ch[k]) && m.ch[k] !== "O";
         const k = plain(j + sd) ? j + sd : j - sd;                 // 先找往內一格，是描邊就用往外一格
-        if (extra && DETAIL.includes(e.ch) && plain(k))
+        /* 外側鄰格也是同一個細節字元（斜背帶、斜的領帶這種兩格寬的斜線剛好跨過接縫）：多出來那格夾在兩格細節中間，照複製，
+           不然斜線中間會插進一格底色、碎成散點（2026-12-12） */
+        if (extra && DETAIL.includes(e.ch) && plain(k) && !(m.ch[j + sd] === e.ch && m.slot[j + sd] === e.slot))
           src.push({ ch: m.ch[k], slot: m.slot[k], key: m.key[k], z: e.z, px: [...d.subarray(k * 4, k * 4 + 4)], x: c + OX });
         else src.push({ ...e, x: c + OX });
       }
