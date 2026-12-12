@@ -2871,11 +2871,23 @@ function maskHair(img, z, face, topOnly, strictBack) {         // strictBack（"
     y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x);
   }
   if (y1 < 0) return;
+  /* 臉那一半的凹口（2026-12-12，混搭 P4）：動物帽兜左前的遠側耳朵跟圓頂之間有個凹口，那幾欄最上面是耳朵，凹口裡的頭髮在帽頂以下，
+     原本照「臉那一半只擦帽頂以上」整個留著，主角刺頭、爆炸頭從耳朵旁冒出 2–3 格。同一欄上下都是帽子、中間只有頭髮的就是凹口，擦掉；
+     中間有臉、衣服的是臉的開口（兜帽側面的帽簷到披肩之間），瀏海照舊留著。 */
+  const notch = (x, y) => {
+    for (const s of [-1, 1]) {
+      let v = y + s;
+      for (; v >= 0 && v <= y1 && m.z[v * 48 + x] !== z; v += s) { const k = m.key[v * 48 + x]; if (m.ch[v * 48 + x] && k !== "front" && k !== "back" && k !== "cap") return false; }
+      if (v < 0 || v > y1) return false;
+    }
+    return true;
+  };
   for (let y = 0; y <= y1; y++) for (let x = 0; x < 48; x++) {
     const j = y * 48 + x, k = m.key[j];
     if (!m.ch[j] || (k !== "front" && k !== "back" && k !== "cap") || (k === "back" && y >= OY + 12)) continue;   // 眼睛以下的後髮（從兩側垂下來的長髮、馬尾）留著
     const faceSide = !(strictBack && k === "back") && x >= x0 && x <= x1 && face * (x - (x0 + x1) / 2) > 0;   // 臉那一半：帽緣下面是臉的開口，只擦帽頂以上
-    const out = topOnly ? y < top[x] && top[x] < 99 : faceSide ? y < (top[x] < 99 ? top[x] : y0) : (y < top[x] || x < lo[y] || x > hi[y]);
+    const out = topOnly ? y < top[x] && top[x] < 99 : faceSide ? y < (top[x] < 99 ? top[x] : y0) || ((x < lo[y] || x > hi[y]) && notch(x, y))
+      : (y < top[x] || x < lo[y] || x > hi[y]);
     if (!out) continue;
     m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0;
   }
