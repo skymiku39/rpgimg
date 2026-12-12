@@ -163,4 +163,9 @@
     const f = FIT[n];
     FIT[n] = (acc, hair, dir) => isAfro(hair) ? { ...acc, y: acc.y - lift(acc) } : f ? f(acc, hair, dir) : acc;
   }
+  /* 光環（2026-12-12）：從 y-2 起，照上面的規則不抬，圈直接壓在爆炸頭的頂上（兩頭身正面像一條平線）。
+     兩頭半、兩頭身抽列後畫布上面有空位（img.over，5／9 列），所以整圈抬三列到 y-5，跟頭髮之間留一列空隙，同一般髮型浮在頭頂上的樣子。
+     三頭身沒有空位，照舊。 */
+  const haloFit = FIT["光環"];
+  FIT["光環"] = (acc, hair, dir, heads) => isAfro(hair) && heads && heads !== 3 ? { ...acc, y: acc.y - 3 } : haloFit(acc, hair, dir, heads);
 })();
