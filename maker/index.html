@@ -3073,6 +3073,7 @@ function compose(state) {
   if (dg) legSeam(img, state.col);
   plump(img, dir, state.heads === 2.5, !state.gap, state.col);
   lightPass(img, state.col, D.flip ? -1 : 1, back);
+  img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
   delete img.meta;
   return img;
 }
@@ -3167,11 +3168,56 @@ function twoHeadRows(state) {
   twoCache.set(ck, out);
   return out;
 }
-function squash(img, del) {                                  // 抽掉 del 裡的列，下面的不動、上面的往下補
-  const out = new Uint8ClampedArray(img.data.length);
+/* 抽掉 del 裡的列，下面的不動、上面的往下補。
+   背後部位（尾巴、翅膀）不參與挑列（twoHeadRows），斜斜接到身體的那一段可能整段被抽掉，尾巴就浮在半空（兩頭身配禮服的貓尾）。
+   抽完後如果背後部位原本貼著身體的一塊分出了浮空的一塊（上下左右都沒貼著身體或衣服），就把被抽掉的列裡背後部位的格子
+   併進下面保留的那一列（只填透明的地方），接回身體（2026-12-12） */
+function squash(img, del) {
+  const src = img.data.slice(), mask = img.wingMask, out = new Uint8ClampedArray(img.data.length), to = Array(48);
   let w = 47;
-  for (let y = 47; y >= 0; y--) if (!del.has(y)) { out.set(img.data.subarray(y * 192, y * 192 + 192), w * 192); w--; }
+  for (let y = 47; y >= 0; y--) { to[y] = w; if (!del.has(y)) { out.set(src.subarray(y * 192, y * 192 + 192), w * 192); w--; } }
   img.data.set(out);
+  if (!mask || !mask.some(Boolean)) return;
+  const nm = new Uint8Array(2304);
+  for (let y = 0; y < 48; y++) if (!del.has(y)) nm.set(mask.subarray(y * 48, y * 48 + 48), to[y] * 48);
+  /* 背後部位按上下左右連通分塊，記下每塊有沒有上下左右貼著別的不透明格子（只碰到角不算） */
+  const blocks = (data, m) => {
+    const id = new Int16Array(2304).fill(-1), hit = [], size = [];
+    for (let j = 0; j < 2304; j++) if (m[j] && id[j] < 0) {
+      const b = hit.length; hit.push(false); size.push(0);
+      const st = [j]; id[j] = b;
+      while (st.length) {
+        const k = st.pop(), x = k % 48, y = (k / 48) | 0;
+        size[b]++;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + dx, Y = y + dy, q = Y * 48 + X;
+          if (X < 0 || X > 47 || Y < 0 || Y > 47) continue;
+          if (m[q]) { if (id[q] < 0) { id[q] = b; st.push(q); } }
+          else if (data[q * 4 + 3]) hit[b] = true;
+        }
+      }
+    }
+    return { id, hit, size };
+  };
+  /* 原本貼著身體的一塊，抽列後分出四格以上、不貼身體的一塊，才算浮空（妖精翅膀這種本來就斷斷續續的描邊不算） */
+  const A = blocks(src, mask);
+  const floats = () => {
+    const B = blocks(img.data, nm);
+    for (let y = 0; y < 48; y++) if (!del.has(y)) for (let x = 0; x < 48; x++) {
+      const j = y * 48 + x, k = to[y] * 48 + x;
+      if (mask[j] && A.hit[A.id[j]] && !B.hit[B.id[k]] && B.size[B.id[k]] >= 4) return true;
+    }
+    return false;
+  };
+  for (let y = 47; y >= 0 && floats(); y--) if (del.has(y)) {   // 由下往上、一列一列併，接回去就停（離保留列近的先併）
+    let t = y; while (t < 48 && del.has(t)) t++;
+    if (t > 47) continue;
+    const d = to[t];
+    for (let x = 0; x < 48; x++) {
+      const j = y * 48 + x, k = d * 48 + x;
+      if (mask[j] && !img.data[k * 4 + 3]) { img.data.set(src.subarray(j * 4, j * 4 + 4), k * 4); nm[k] = 1; }
+    }
+  }
 }
 
 function render(state) {
