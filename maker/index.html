@@ -2862,7 +2862,7 @@ function plump(img, dir, chub, close, col) {
 /* top（MASK_HAIR["名稱"] === "top"，2026-12-10）：戴在頭頂、不罩住整個頭的帽子（警帽、棒球帽、貝雷帽、斗笠、魔女帽…）
    只擦「帽子那幾欄裡、比帽子最上面那格還高」的頭髮：刺刺短髮的尖、爆炸頭的頂不會從帽頂冒出來，帽子兩旁和下面的頭髮照舊。
    帽子旁邊跟其他頭髮斷開的小撮髮尖也擦掉（見函式最後）。 */
-function maskHair(img, z, face, topOnly, strictBack) {         // strictBack（"all"）：臉那一半的後髮也照輪廓擦，髮髻不會從帽緣漏一格
+function maskHair(img, z, face, topOnly, strictBack, col) {         // strictBack（"all"）：臉那一半的後髮也照輪廓擦，髮髻不會從帽緣漏一格
   const m = img.meta, top = Array(48).fill(99), lo = Array(48).fill(99), hi = Array(48).fill(-1);
   let y0 = 99, y1 = -1, x0 = 99, x1 = -1;
   for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) {
@@ -2901,6 +2901,24 @@ function maskHair(img, z, face, topOnly, strictBack) {         // strictBack（"
       : (y < top[x] || x < lo[y] || x > hi[y]);
     if (!out) continue;
     m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0;
+  }
+  /* "all" 的帽頂內側（2026-12-12，混搭 M13）：帽子最寬那列以上，貼著帽子描邊（左、右、上）的瀏海擦掉，露出來的瀏海邊緣換成頭髮的描邊色。
+     太空頭盔的玻璃只有一圈描邊、裡面透明，主角刺頭的髮尖頂到 y-2，三頭身的罩頂被畫布切在同一列，髮尖跟罩子左上、右上的描邊直接貼著，
+     深色的髮尖描邊把玻璃框接斷了；留一格玻璃、頭髮自己收邊，罩子的輪廓就完整。不透明的帽子在這幾列裡面是滿的（臉的開口在更下面），碰不到；
+     反光（W）不算描邊。只動瀏海（front）：武士髻、包包頭、丸子頭的髻與公主頭的蝴蝶結是後髮，又窄又貼著罩頂，削一格就只剩碎片或整個不見。 */
+  if (strictBack) {
+    const wmax = Math.max(...hi.map((h, y) => h - lo[y])), yw = hi.findIndex((h, y) => h - lo[y] === wmax);
+    const isH = j => m.ch[j] && m.key[j] === "front";
+    const rim = j => j >= 0 && m.z[j] === z && m.ch[j] === "O";
+    const gone = [];
+    for (let y = 0; y < yw; y++) for (let x = 1; x < 47; x++) {
+      const j = y * 48 + x;
+      if (isH(j) && (rim(j - 1) || rim(j + 1) || rim(j - 48))) gone.push(j);
+    }
+    for (const j of gone) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; }
+    for (const g of gone) for (const j of [g - 48, g - 1, g + 1, g + 48]) if (j >= 0 && isH(j) && m.ch[j] !== "O") {
+      m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4);
+    }
   }
   if (!topOnly) return;
   /* 帽子旁邊落單的髮尖（2026-12-10，例如棒球帽配主角刺頭的正面）：帽子蓋住髮根後，兩旁豎起來的髮尖跟其他頭髮斷開，
@@ -3087,7 +3105,7 @@ function compose(state) {
       const src = PARTS[key].items[state.part[key]];
       if (img.meta.n > n0 && wornAcc(src)) img.meta.worn.add(img.meta.n);         // 戴在身上的配件：兩頭半撐寬時 y19 以下跟著身體搬（plump()）
       const mh = src && (window.MASK_HAIR || {})[src.name];
-      if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all");
+      if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all", state.col);
     }
     else {
       stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
