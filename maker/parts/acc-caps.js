@@ -78,13 +78,25 @@
       .....O1222222222223O....
       .....OOOOOOOOOOOOOOO....`],
     [20, 5, `OGO OGO OGO OGO OGGO OGGO .OO.`]);
-  /* 左後：同背面（頂板比頭寬，往左移一格流蘇會撞到板緣，跟騎士頭盔一樣不移） */
+  /* 面向右的左前（rdiag，2026-12-12）：照面向左的座標畫「鏡像後的角色」，流蘇在角色的右邊＝遠側，
+     所以繩子從扣往左拉到板子左邊的尖角、從第 1–3 欄垂下來（翻轉後在畫面右邊）。以前沿用 diag 整張翻轉，流蘇跑到畫面左邊。 */
+  const put = (rows, r, c, s) => { rows[r] = rows[r].slice(0, c) + s + rows[r].slice(c + s.length); };
+  const GRAD_RDIAG = GRAD_DIAG.slice();
+  put(GRAD_RDIAG, 2, 16, "12"); put(GRAD_RDIAG, 3, 20, "22"); put(GRAD_RDIAG, 4, 21, "..");   // 拿掉右邊的繩子
+  put(GRAD_RDIAG, 5, 21, "..");
+  for (let r = 6; r < 12; r++) put(GRAD_RDIAG, r, 20, "....");
+  put(GRAD_RDIAG, 2, 10, "GG"); put(GRAD_RDIAG, 3, 2, "GGGG"); put(GRAD_RDIAG, 4, 1, "OGO");   // 繩子往左拉到尖角
+  for (let r = 5; r < 9; r++) put(GRAD_RDIAG, r, 1, "OGO");
+  put(GRAD_RDIAG, 9, 0, "OGGO"); put(GRAD_RDIAG, 10, 0, "OGGO"); put(GRAD_RDIAG, 11, 0, ".OO.");
+  /* 左後：同背面（頂板比頭寬，往左移一格流蘇會撞到板緣，跟騎士頭盔一樣不移）。
+     面向右的左後（rbdiag）：鏡像後的角色流蘇在右邊＝遠側，就是正面那張（流蘇在畫面右邊，翻轉後在畫面左邊）。 */
   add("學士帽", { y:-2, rows: GRAD_FRONT }, withR({
     side: { y:-2, rows: GRAD_SIDE },
     back: { y:-2, rows: GRAD_BACK },
     diag: { y:-2, rows: GRAD_DIAG },
     bdiag: { y:-2, rows: GRAD_BACK },
   }));
+  Object.assign(V["acc|學士帽"], { rdiag: relit({ y:-2, rows: GRAD_RDIAG }), rbdiag: relit({ y:-2, rows: GRAD_FRONT }) });
 
   /* ================= 警帽 =================
      大盤帽：帽頂 y-1–y3 是比頭寬的扁圓（第 0–23 欄），往下收到帽帶 y4（最暗的 4）；y5 一條金色帽繩把帽帶和帽簷分開，
