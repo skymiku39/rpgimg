@@ -2811,7 +2811,7 @@ function plump(img, dir, chub, close, col, wide) {
        不這樣的話這幾列不算腿縫、改走撐寬，另一條腿在抬起的腳旁邊往外凸一格（2026-12-12） */
     const half = fb && close && y >= 30 && e11 !== e12 && body(row + OX + (e11 ? 10 : 11)) && body(row + OX + (e11 ? 12 : 13));
     const gap = fb && y >= 30 && e11 && e12 || half;
-    let map;                                                   // 部件欄 c → 新的欄（一或兩個）
+    let map, soft = null;                                      // 部件欄 c → 新的欄（一或兩個）；soft：y19 的後髮用的（見下面）
     if (gap && close) {
       const [a, b] = P.l, still = c => half && (e12 ? c <= 11 : c >= 12);   // half：抬起的那條腿不動
       map = c => c < a || c > b || still(c) ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
@@ -2825,6 +2825,9 @@ function plump(img, dir, chub, close, col, wide) {
         if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
         return c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
       };
+      /* 後髮在撐寬的第一列（y19）只往外一格、不加手臂那一格（2026-12-12，混搭檢查 M9）：上面 y18 不撐，下面整段往外兩格，
+         髮尾剛好在 y19 往外翹的（披肩長髮背面）會變成兩邊各凸出一個深色尖點，麻花辮在肩上錯開兩格像斷掉；這一列先過渡一格 */
+      if (y === 19) soft = c => c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
     } else continue;
     const src = [];
     for (let x = 0; x < 48; x++) {
@@ -2844,7 +2847,7 @@ function plump(img, dir, chub, close, col, wide) {
         }
         continue;
       }
-      const tg = map(x - OX);
+      const mp = soft && e.key === "back" ? soft : map, tg = mp(x - OX);
       /* 戴在身上的配件（meta.worn：項鍊、頸圈）跟著身體搬。落在接縫欄要複製時（near：靠原位那格，far：往外多出來那格）：
          - 外側鄰格是身體：near 畫配件，far 補外側的身體（配件不會憑空變寬，原本被配件蓋住而搬不到的那格身體也不會留洞）；
          - 外側是配件、內側是身體（接縫剛好切在配件的內緣）：配件整個往外搬（far），near 補內側的身體，鈴鐺不會變寬；
@@ -2859,7 +2862,7 @@ function plump(img, dir, chub, close, col, wide) {
       }
       for (const c of tg) {
         /* 腿併攏、兩頭半撐寬時接縫那欄會複製一份：鞋帶、金扣這類細節（DETAIL）複製出來會變成兩格寬的槓，多出來那格改用旁邊（往內，是描邊就往外）一格的底色 */
-        const extra = c !== x - OX && map(x - OX).length > 1, sd = c > x - OX ? 1 : -1;
+        const extra = c !== x - OX && tg.length > 1, sd = c > x - OX ? 1 : -1;
         const plain = k => m.ch[k] && !DETAIL.includes(m.ch[k]) && m.ch[k] !== "O";
         const k = plain(j + sd) ? j + sd : j - sd;                 // 先找往內一格，是描邊就用往外一格
         /* 外側鄰格也是同一個細節字元（斜背帶、斜的領帶這種兩格寬的斜線剛好跨過接縫）：多出來那格夾在兩格細節中間，照複製，
@@ -3028,9 +3031,10 @@ function compose(state) {
   const V = (key, part) => waistPart(key, waist, dir, sway(key, turn(key, part, walk), walk && SWAY_KEYS.includes(key) ? turn(key, part, 0) : null));
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
   /* 背後（wing）：翅膀在正面、側面、斜前畫在最底下，背面、斜後畫在衣服上面、後髮下面（長髮蓋住根部）；
-     尾巴（tail）在側面畫在後髮上面，背面、斜後畫在瀏海與後髮的 over 之後（尾巴離身體比垂在背上的頭髮遠，長髮不蓋住尾巴） */
+     尾巴（tail）在側面畫在後髮上面，背面、斜後畫在瀏海與後髮的 over 之後（尾巴離身體比垂在背上的頭髮遠，長髮不蓋住尾巴）；
+     背面、斜後的尾巴等 plump() 撐寬之後才畫（見下面 plump() 那裡） */
   const tail = !!PARTS.wing.items[state.part.wing || 0].tail;
-  const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat"].concat(tail ? ["back", "cap", "front", "wing"] : ["wing", "back", "cap", "front"], ["acc2", "acc"])
+  const order = back ? ["base", "body", "under", "socks", "bottom", "shoes", "top", "suit", "coat"].concat(tail ? ["back", "cap", "front"] : ["wing", "back", "cap", "front"], ["acc2", "acc"])
     : side ? (tail ? ["back", "wing"] : ["wing", "back"]).concat(["base", "under", "socks", "bottom", "shoes", "top", "suit", "coat", "hand", "face", "cap", "front", "acc2", "acc"])
     : dg ? ORDER.slice(0, -3).concat(["cap", "front", "acc2", "acc"]) : ORDER;
   /* 罩住整個頭、連後髮都收進去的配件（MASK_HAIR["名稱"] === "all"：太空頭盔、修女頭巾、沙漠頭巾、動物帽兜，2026-12-10）：
@@ -3107,6 +3111,11 @@ function compose(state) {
   }
   if (dg) legSeam(img, state.col);
   plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide);
+  /* 背面、斜後的尾巴在 plump() 之後才畫（2026-12-12，混搭檢查 M9）：尾巴不撐寬，以前先畫上去再撐，被尾巴蓋住的那段長髮
+     在 meta 裡已經被蓋掉、搬不到，尾巴外側露出來的髮尾或描邊往外搬一兩格後跟頭髮斷開，浮在尾巴旁邊（兩頭半配長髮、超長髮、大波浪、麻花辮）。
+     現在頭髮、身體先完整撐寬，尾巴再照原位蓋上去；配件（acc、acc2）原本畫在尾巴上面，所以有配件的格子不畫尾巴。 */
+  if (back && tail) stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col,
+    (x, y) => { const j = (y + OY) * 48 + x + OX; return j >= 0 && j < 2304 && img.meta.key[j] === "acc" && !!img.meta.ch[j]; }, "wing");
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
   delete img.meta;
