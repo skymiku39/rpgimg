@@ -1945,12 +1945,16 @@ function sideUpper(row, y) {
   else if (row[6] === "O" && row[7] === "O") for (let c = 11; c <= 14; c++) o[c] = "O";
   return o.join("");
 }
-function sideRow(row, y) {
+function sideRow(row, y, key) {
   if (y < 19 || !/[^.]/.test(row)) return row;
   if (y <= 26) return sideUpper(row, y);                                          // 上身：前胸、手臂、背
   if (y >= 34 && row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11)) && /[^.]/.test(row.slice(13)))
     return ("..." + row.slice(0, 10) + row[9] + row.slice(10, 12)).padEnd(24, ".").slice(0, 24);   // 兩條腿疊成一條（加寬一格），第 10–14 欄
   const s = span(row);
+  /* 腿縫從 y33 以上就開始的褲子（長褲、運動褲、睡衣、寬褲…）：臀部那幾列的腿縫在側面落在第 12–13 欄，
+     下面素體的臀部是膚色，會露出兩格膚色的洞（2026-12-12，混搭檢查 M11）。側面看不到兩腿之間，補成褲子的暗面。
+     只管下身、全套；內衣褲、襪子（吊帶）、外套的前襟開口照舊 */
+  if ((key === "bottom" || key === "suit") && row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11)) && /[^.]/.test(row.slice(13))) row = row.slice(0, 11) + "33" + row.slice(13);
   if (s[1] - s[0] + 1 >= 13) return "." + row.slice(0, 23);                       // 裙子是圓的，側面一樣寬（跟軀幹一起往後一格）
   return ".." + rm(rm(row, 14), 9).slice(0, 22);                                  // 褲子的臀部收窄兩格：第 9–16 欄
 }
@@ -2121,7 +2125,7 @@ function makeView(key, part, dir) {
       if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
     }
     if (side) {
-      row = sideRow(row, y);
+      row = sideRow(row, y, key);
       if (key === "coat" && y >= 20) row = row.slice(0, 9) + row.slice(9, 11).replace(/1/g, "2") + row.slice(11);   // 翻領的亮面在側面變成前緣一整條直線，改回底色
       return row;
     }
@@ -2313,11 +2317,13 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   const legs = LEGS.includes(key), far = a.rows.map(() => N);
   let farTop = null;                                                               // 部件第一列就有腿縫時（例如從 y41 畫起的鞋子），遠側往上一列會超出部件，另外補一列
   const nearL = new Map(), farL = new Map();                                     // 走路：兩腿分層，各自跨步（diagStride()）
+  const split = new Set();                                                         // 分成近側、遠側的列（胯下那列不算）
   const rows = a.rows.map((row, i) => {
     const y = a.y + i;
     if (y < 19) return key === "base" && y >= 3 ? (b ? BDIAG_HEAD : DIAG_HEAD)[y - 3] : row;
     const lg = legs && y >= 30 && diagLegs(row, b, key);
     if (!lg) return diagTorso(row, b, y, !!(a.wide && a.wideY && a.wideY.has(y)), key);
+    if (!lg.crotch) split.add(i);
     if (f && !lg.crotch) { nearL.set(y, lg.near); farL.set(y - 1, lg.far); return N; }
     if (!lg.crotch) { if (i > 0) far[i - 1] = lg.far; else farTop = lg.far; }   // 遠側的腿往上一列
     return lg.near;
@@ -2325,7 +2331,9 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   if (!f || !nearL.size) {
     const leg = new Map();                                                         // 哪幾格是近側、遠側的腿（stamp() 用：遠側不蓋到別的部件的近側腿）
     const merged = rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => {
-      if (ch !== ".") { if (legs) leg.set((a.y + i) * 24 + c, 1); return ch; }
+      /* 只有分開的腿算近側。胯下那列（素體 y33）不算：長褲、運動褲、睡衣這類腿縫從 y33 就開始的，
+         遠側的腿往上一列會落在素體的胯下那列，算近側的話被擋住、露出兩格膚色（2026-12-12，混搭檢查 M11）。走路格本來就這樣 */
+      if (ch !== ".") { if (legs && split.has(i)) leg.set((a.y + i) * 24 + c, 1); return ch; }
       if (far[i][c] !== ".") leg.set((a.y + i) * 24 + c, 2);
       return far[i][c];
     }).join(""));
