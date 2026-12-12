@@ -19,7 +19,7 @@
   const R = (row, n) => Array(n).fill(row);
   const relit = v => v && { ...v, rows: v.rows.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1")) };
 
-  EXTRA.push({ key:"coat", cat:"長外套", item:{ name:"毛領大衣", y:19, cover:40, rows:[
+  EXTRA.push({ key:"coat", cat:"長外套", item:{ name:"毛領大衣", y:19, cover:40, sideHand:"", rows:[
     "......OWWWW..WWWWO......",   // y19 毛領圍住脖子
     ".....OWWOWWGGWWOWWO.....",   // y20 喉嚨的金扣
     "....OWOWWWWWWWWWWOWO....",
