@@ -62,12 +62,14 @@
       }
       return { ...acc, x: 0, mirror: undefined, y: a.y0, rows: rows.map(r => r.join("")) };
     }
-    /* 頭箍最上面那列要剛好在頭髮上面一列：看頭箍那幾欄的頭髮從哪一列開始（蓬蓬捲這種頭頂圓的，頭箍那欄的頭髮比 y0 低） */
+    /* 頭箍最上面那列壓在頭髮最上面那列（頭頂的描邊）：看頭箍那幾欄的頭髮從哪一列開始（蓬蓬捲這種頭頂圓的，頭箍那欄的頭髮比 y0 低）。
+       2026-12-12（混搭檢查 P9）：原本放在頭髮上面一列，頭箍（暗色）蓋掉描邊、又多凸出一列，看起來比頭髮高兩格；
+       主角刺頭的頭箍那欄剛好在兩根髮尖之間，凸出來像天線。改成壓在描邊那列，輪廓不會多出一格。 */
     let bt = -1; const bc = [];
     for (let r = 0; r < a.g.length && a.y0 + r < CUP; r++) { a.g[r].forEach((ch, c) => { if (ch !== "." && bt < 0) bt = r; if (ch !== "." && r === bt) bc.push(c); }); if (bt >= 0) break; }
     let ht = Infinity;
     for (const c of bc) for (let r = 0; r < h.g.length; r++) if (h.g[r][c] !== ".") { ht = Math.min(ht, h.y0 + r); break; }
-    const dy = bt < 0 || ht === Infinity ? Math.max(0, top) : Math.max(0, ht - 1 - (a.y0 + bt));
+    const dy = bt < 0 || ht === Infinity ? Math.max(0, top) : Math.max(0, ht - (a.y0 + bt));
     if (!dy) return acc;
     const rows = a.g.map(r => r.join("")), band = rows.slice(0, CUP - a.y0), cups = rows.slice(CUP - a.y0);
     const blank = ".".repeat(24);
