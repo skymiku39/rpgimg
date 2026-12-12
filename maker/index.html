@@ -2075,9 +2075,13 @@ function makeView(key, part, dir) {
     const { x, mirror, ...rest } = part, y0 = hand[dir].y;
     let rows = hand[dir].rows.map(r => r.trim());
     const wideY = new Set();
-    /* 手畫的方向也一起外擴；斜向只擴近側（左前是右邊、左後是左邊），遠側的手臂才不會比一般體型外面一格 */
+    /* 手畫的方向也一起外擴；斜向只擴近側（左前是右邊、左後是左邊），遠側的手臂才不會比一般體型外面一格。
+       帶 arms 的斜向（照規則轉出來的圖，見 diagView()）照規則的結果複製欄（左前複製第 12 欄、左後第 9 欄，插進去的身體側面不複製），
+       寬肩時跟規則轉的只差改過的那幾格（2026-12-12） */
+    const ar = hand[dir].arms;
     if (part.wide && dir !== "side") rows = wideRows(key, rows, y0, dir === "back" ? 15 : 14, y => wideY.add(y),
-      dir === "diag" ? row => row.slice(0, 14) + row.slice(13, 23) : dir === "bdiag" ? row => row.slice(1, 10) + row.slice(9) : null, part.long);
+      dir === "diag" ? (ar ? row => row.slice(0, 14) + row[12] + row.slice(14, 23) : row => row.slice(0, 14) + row.slice(13, 23))
+      : dir === "bdiag" ? (ar ? row => row.slice(1, 8) + row[9] + row.slice(8) : row => row.slice(1, 10) + row.slice(9)) : null, part.long);
     if (dir === "side" && CLOTH.includes(key) && !hand[dir].fit) rows = sideFix(rows, y0);     // 舊的窄版側面撐開成新的寬度（fit：已經照新座標畫）
     return { ...rest, ...hand[dir], rows, wideY: dir === "back" ? wideY : new Set() };
   }
@@ -2448,7 +2452,9 @@ function diagView(key, part, dir, walk, two, lf = 0) {
   if (key !== "face" && diagCache.has(ck)) return diagCache.get(ck);
   const b = dir === "bdiag", hand = handOf(key, part) || {};
   let out;
-  if (dir in hand) out = walkPart(key, makeView(key, part, dir), walk, dir, two, lf);   // 手畫的斜向
+  /* 手畫的斜向。帶 arms:true 的（球衣，2026-12-12）是照規則轉出來的圖只改幾格細節，走路照規則在斜向座標擺手（diagArms），
+     手臂才會跟素體一起動；沒帶的照舊走 walkPart() */
+  if (dir in hand) out = hand[dir] && hand[dir].arms ? diagArms(key, makeView(key, part, dir), walk, b, lf) : walkPart(key, makeView(key, part, dir), walk, dir, two, lf);
   else {
     let a = b ? viewPart(key, part, "back") : part;                              // 先轉成正面（左後是背面）的排法、做走路，再轉斜向
     if (b && key === "coat" && a && a.rows && !hand.back) a = { ...a, rows: coatSeams(a.rows, a.y) };
