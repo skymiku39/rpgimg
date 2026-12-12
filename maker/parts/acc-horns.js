@@ -111,5 +111,18 @@
   };
   const sink = (acc, hair) => { const k = crownTop(hair); return k > 0 ? { ...acc, y: acc.y + k } : acc; };
   FIT["龍角"] = sink;
-  FIT["獨角"] = sink;
+  /* 獨角的背面、左後、右後（2026-12-12，混搭檢查 P7）：三頭身只畫從頭頂後面露出的兩列角尖（y-2、-1）。主角刺頭、爆炸頭這種頂到 y-2 的髮型，
+     角尖整個落在頭髮裡，畫出來是一小塊貼在髮尖上、被畫布上緣切掉的色塊。角在額頭前面、頭髮比角尖還高時從後面本來就看不到，
+     所以三頭身這幾個方向，角尖三分之二以上的格子落在頭髮裡、而且角尖最下面那列的頭髮是一整片（第 6–17 欄有 6 格以上）時整支不畫。
+     呆毛短髮的呆毛（3 格寬）、亂翹、刺刺短髮只蓋到一部分，角尖照舊露出來。兩頭半、兩頭身換成 TALL 的七列長角，照舊。
+     武士髻這類後髮的髻也會蓋到，但 ACC_FIT 只拿得到瀏海，看不到後髮，沒處理。 */
+  FIT["獨角"] = (acc, hair, dir, heads) => {
+    const out = sink(acc, hair);
+    if (heads < 3 || (dir !== "back" && dir !== "bdiag")) return out;
+    const h = grid(hair), a = grid(out), hr = y => h.g[y - h.y0];
+    let n = 0, all = 0;
+    a.g.forEach((row, r) => row.forEach((ch, c) => { all += ch !== "."; n += ch !== "." && !!hr(a.y0 + r) && hr(a.y0 + r)[c] !== "."; }));
+    const bot = hr(a.y0 + a.g.length - 1), wide = bot ? bot.slice(6, 18).filter(ch => ch !== ".").length : 0;
+    return n * 3 >= all * 2 && wide >= 6 ? { ...out, rows: out.rows.map(r => ".".repeat(r.length)) } : out;
+  };
 })();
