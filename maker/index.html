@@ -2911,8 +2911,19 @@ function maskHair(img, z, face, topOnly, strictBack) {         // strictBack（"
 
 /* ---------- 背後（翅膀、尾巴，parts/wings-tails.js） ----------
    不走 viewPart／diagView／walkPart 的規則（那些會把 y19 以下當軀幹、腿重排），每個方向都用手畫的圖（正面是部件本身，其他在 it.views）。
-   面向右（flip）時照面向左的圖，最後由 render() 整張翻轉；手畫的亮面 1 與暗面 3 先對調，翻轉後光仍在左上。
+   面向右（flip）時照面向左的圖，最後由 render() 整張翻轉；手畫的亮面 1 與暗面 3 是左右的明暗時（litLeft）先對調，翻轉後光仍在左上。
    尾巴帶 sway:[from, to]：走路時那幾列跟頭髮同方向偏一格（shift，見「走路的晃動」）。 */
+/* 1、3 是「左亮右暗」的明暗時才對調：每一列每一段連著的格子裡，1 在 3 左邊的段比較多。
+   1 當主色（妖精翅膀的膜，沒有 3）、3 當材質（惡魔翅膀的臂骨在前緣）、斜向遠側那片整片暗一階（1、3 在不同段）都不是左右的光，
+   對調了會整片換色或遠近顛倒（2026-12-12 修） */
+function litLeft(rows) {
+  let vote = 0;
+  for (const r of rows) for (const seg of r.split(".")) {
+    const i1 = seg.indexOf("1"), i3 = seg.indexOf("3");
+    if (i1 >= 0 && i3 >= 0) vote += seg.lastIndexOf("1") + i1 < seg.lastIndexOf("3") + i3 ? 1 : -1;
+  }
+  return vote > 0;
+}
 const wingCache = new Map();
 function wingView(it, dir, flip, sdx) {
   if (!it || !it.rows) return null;
@@ -2921,7 +2932,7 @@ function wingView(it, dir, flip, sdx) {
   if (!v) {
     v = dir === "front" ? it : (it.views || {})[dir];
     if (!v) return null;
-    if (flip && dir !== "front" && dir !== "back") v = { ...v, rows: v.rows.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1")) };
+    if (flip && dir !== "front" && dir !== "back" && litLeft(v.rows)) v = { ...v, rows: v.rows.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1")) };
     v = { name: it.name, ...v };
     wingCache.set(ck, v);
   }
