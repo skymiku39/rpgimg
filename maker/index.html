@@ -1919,7 +1919,30 @@ function faceSide(row) {                                                        
    手臂垂在軀幹中央、蓋在軀幹上面，前後都有描邊。這一層沒有手臂（正面第 6 欄空著，例如背心、內衣）時手臂那四欄留空，
    看得到下面那層的手臂。y19 是領口（第 9–16 欄），y20 是肩膀，手臂還沒分出來。 */
 const SIDE_ARM = 11;                                                              // 手臂前緣描邊的欄（後緣是 +3）
+/* 側面看到的是哪半身的細節（2026-12-12，混搭檢查 M2）：面向左看到的是角色的左半身（正面畫面右邊，第 12–17 欄），
+   面向右（mirrorPart 後）是角色的右半身，跟斜向、手畫的花、髮夾一致。但上面的欄位取正面左半（第 6–11 欄），
+   只在一邊的細節（徽章、旗袍的斜襟與釦子、斜背帶）面向左看不到、面向右跑到背上；中線的釦子畫在第 11 欄，面向右也看不到。
+   明暗（1、3）照舊取左半，側面才不會整片變暗；只換細節（描邊、明暗、膚色以外的字元）：
+   - 中線（第 11、12 欄）任一欄有細節就畫在前胸第一欄，兩個方向都看得到。
+   - 看得到的那半有、另一半同位置沒有（或不同）的細節，畫在前胸（第 12 欄 → 前胸第一欄，第 13–15 欄 → 第二欄），
+     不放到背上：正面外側的欄在側面當背的明暗用，胸前的東西不該跑到背後。手臂（第 16、17 欄）照原本的位置。
+   - 只在看不到那半的細節換成看得到那半同位置的顏色。兩半都有的（腰帶、對稱的領子）不動。 */
+const sideDet = ch => ch !== undefined && !".O1234Ss".includes(ch);
+function sideSrc(row) {
+  const o = row.split("");
+  for (let c = 6; c <= 11; c++) {                                                 // c：上面取的左半欄，23 − c：看得到那半的同位置
+    const h = row[c], v = row[23 - c];
+    if (h === v || !sideDet(h) && !sideDet(v) || c === 11 && !sideDet(v)) continue;   // 第 11 欄自己的細節是中線，留著
+    o[c] = v;
+  }
+  for (const c of [9, 8]) if (sideDet(o[c]) && o[c] !== row[c]) {                // 外側（第 14、15 欄）的細節搬到前胸第二欄，背上留明暗
+    if (!sideDet(o[10])) o[10] = o[c];
+    o[c] = sideDet(row[c]) ? [row[c - 1], row[c + 1], row[22 - c], row[24 - c]].find(ch => !sideDet(ch) && ch !== "." && ch !== "O") || row[c] : row[c];
+  }
+  return o.join("");
+}
 function sideUpper(row, y) {
+  row = sideSrc(row);
   const ok = ch => ch !== undefined && ch !== "." && ch !== "O";
   const pair = (a, b) => [ok(a) ? a : ok(b) ? b : ".", ok(b) ? b : ok(a) ? a : "."];
   const [f1, f2] = pair(row[11], row[10]), [b1, b2] = pair(row[9], row[8]);
@@ -2519,7 +2542,8 @@ function sideWide(key, part) {
     if (y < 21 || y > 26 || !/[^.]/.test(row)) return row;
     /* 外套比身體寬的那一邊（斗篷、披肩往前後飄的部分）不再撐開，只撐開還貼著身體的那一邊 */
     const s = span(row), front = y < 26 && (key !== "coat" || s[0] >= 8), back = key !== "coat" || s[1] <= 17;
-    if (front) row = row.slice(1, 10) + row.slice(9);
+    /* 前胸第一欄（第 9 欄）是中線的細節（法師袍的前襟、領帶、釦子）時改複製第 10 欄（底色、明暗才換），細節才不會變兩格寬（2026-12-12，混搭檢查 M5） */
+    if (front) row = sideDet(row[9]) && /[1-4Ss]/.test(row[10]) ? row.slice(1, 11) + row.slice(10) : row.slice(1, 10) + row.slice(9);
     return back ? row.slice(0, 16) + row.slice(15, 23) : row;
   }) };
   sideWideCache.set(part, out);
