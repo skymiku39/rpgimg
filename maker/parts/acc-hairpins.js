@@ -200,7 +200,50 @@
     diag: { y:0, rows: bowDiag }, rdiag: { y:0, rows: relit(bowDiag) },
     bdiag: { y:0, rows: bowBdiag }, rbdiag: { y:0, rows: relit(bowBdiag) },
   });
-  FIT["大蝴蝶結（後）"] = fit(dir => dir === "front" || dir === "diag");
+  /* 正面、左前：擦掉跟瀏海、頭重疊的格子。2026-12-12（混搭檢查 P5）：主角刺頭、爆炸頭比蝴蝶結還寬，整片翅膀幾乎都被擦掉、
+     只剩幾顆零碎的色點。改成逐片翅膀（相連的一塊）看擦完剩下最大的一塊，小於 BOW_MIN 格（一般髮型剩 19 格以上，刺刺短髮正面 12–14 格；主角刺頭、爆炸頭只剩 0–10 格）就不照瀏海擦、只擦跟頭重疊的格子，
+     切口補描邊：翅膀改從頭的兩角露在頭髮外面（像從頭後面探出來），讀得出是蝴蝶結。左前的遠側那片（第 12 欄以左）
+     本來就被頭擋住，不改畫法；只剩不到 BOW_DOT 格的碎點時整片拿掉（一般髮型剩 10 格不動；平頭、光頭、刺刺短髮原本剩 1 格落單的點，也一起拿掉）。一般髮型剩下的塊夠大，照舊。 */
+  const BOW_MIN = 12, BOW_DOT = 6;
+  const bowFit = fit(dir => dir === "front" || dir === "diag");
+  FIT["大蝴蝶結（後）"] = (acc, hair, dir) => {
+    const out = bowFit(acc, hair, dir);
+    if (dir !== "front" && dir !== "diag") return out;
+    const src = grid(acc).g, y0 = out.y, kept = out.rows.map(r => [...r]), H = src.length;
+    const on = (g, r, c) => r >= 0 && r < H && c >= 0 && c < 24 && g[r][c] !== ".";
+    const flood = (g, r0, c0, inC) => {                                     // 4 向相連的一塊（inC：只在這些格子裡找）
+      const st = [[r0, c0]], got = new Set([r0 * 24 + c0]);
+      while (st.length) {
+        const [r, c] = st.pop();
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const k = (r + dr) * 24 + c + dc;
+          if (on(g, r + dr, c + dc) && !got.has(k) && (!inC || inC.has(k))) { got.add(k); st.push([r + dr, c + dc]); }
+        }
+      }
+      return got;
+    };
+    const done = new Set();
+    for (let r = 0; r < H; r++) for (let c = 0; c < 24; c++) {
+      if (!on(src, r, c) || done.has(r * 24 + c)) continue;
+      const comp = flood(src, r, c);
+      comp.forEach(k => done.add(k));
+      let best = 0; const left = new Set();
+      for (const k of comp) if (!left.has(k) && kept[k / 24 | 0][k % 24] !== ".") { const p = flood(kept, k / 24 | 0, k % 24, comp); p.forEach(q => left.add(q)); best = Math.max(best, p.size); }
+      if (dir === "diag" && Math.max(...[...comp].map(k => k % 24)) < 12) {     // 左前遠側那片在頭後面：頭髮大到只剩碎點就整片拿掉
+        if (best < BOW_DOT) comp.forEach(k => { kept[k / 24 | 0][k % 24] = "."; });
+        continue;
+      }
+      if (best >= BOW_MIN) continue;
+      const keep = k => !inHead(k % 24, y0 + (k / 24 | 0));
+      for (const k of comp) {
+        const rr = k / 24 | 0, cc = k % 24;
+        if (!keep(k)) { kept[rr][cc] = "."; continue; }
+        const cut = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => { const q = (rr + dr) * 24 + cc + dc; return comp.has(q) && !keep(q); });
+        kept[rr][cc] = cut ? "O" : src[rr][cc];
+      }
+    }
+    return { ...out, rows: kept.map(r => r.join("")) };
+  };
 
   /* ================= 星星髮夾 =================
      頭側（角色的右邊、耳朵上方）一顆金色星星（G 底、W 高光），描邊是配件色，所以配件選黃色時描邊是深黃褐。
@@ -228,4 +271,20 @@
     bdiag: { y:4, rows: flipRows(lay(6, [2, 0, STAR_EDGE])) },
     rbdiag: { y:3, rows: lay(7, [3, 0, STAR]) },
   });
+  /* 配光頭（2026-12-12，混搭檢查 P8）：星星的位置是照一般髮型（頭髮寬到第 3、20 欄）定的，光頭只有素體的頭（第 5–18 欄），
+     正面、背面的星星大半浮在頭外。這兩個方向把星星左右挪到中心落在頭的外框往內一格（以星星中間那列量），一半壓在頭上。
+     斜向、側面的星星本來就貼著頭，不動；其他髮型不動。 */
+  FIT["星星髮夾"] = (acc, hair, dir) => {
+    if ((hair.mir || hair.name) !== "光頭" || (dir !== "front" && dir !== "back")) return acc;
+    const a = grid(acc), cols = a.g.flatMap(r => r.map((ch, c) => ch !== "." ? c : -1)).filter(c => c >= 0);
+    if (!cols.length) return acc;
+    const c0 = Math.min(...cols), c1 = Math.max(...cols), mid = (c0 + c1) / 2, y = a.y0 + (a.g.length >> 1);
+    let lo = 99, hi = -1;
+    for (let c = 0; c < 24; c++) if (inHead(c, y)) { lo = Math.min(lo, c); hi = Math.max(hi, c); }
+    if (hi < 0) return acc;
+    const dx = Math.round(mid < 12 ? Math.max(0, lo + 1 - mid) : Math.min(0, hi - 1 - mid));
+    if (!dx) return acc;
+    const { x, mirror, ...rest } = acc;
+    return { ...rest, y: a.y0, rows: a.g.map(row => { const o = Array(24).fill("."); row.forEach((ch, c) => { if (ch !== ".") o[c + dx] = ch; }); return o.join(""); }) };
+  };
 })();
