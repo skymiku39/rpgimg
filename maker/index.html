@@ -2542,7 +2542,8 @@ function sideWide(key, part) {
     if (y < 21 || y > 26 || !/[^.]/.test(row)) return row;
     /* 外套比身體寬的那一邊（斗篷、披肩往前後飄的部分）不再撐開，只撐開還貼著身體的那一邊 */
     const s = span(row), front = y < 26 && (key !== "coat" || s[0] >= 8), back = key !== "coat" || s[1] <= 17;
-    if (front) row = row.slice(1, 10) + row.slice(9);
+    /* 前胸第一欄（第 9 欄）是中線的細節（法師袍的前襟、領帶、釦子）時改複製第 10 欄（底色、明暗才換），細節才不會變兩格寬（2026-12-12，混搭檢查 M5） */
+    if (front) row = sideDet(row[9]) && /[1-4Ss]/.test(row[10]) ? row.slice(1, 11) + row.slice(10) : row.slice(1, 10) + row.slice(9);
     return back ? row.slice(0, 16) + row.slice(15, 23) : row;
   }) };
   sideWideCache.set(part, out);
