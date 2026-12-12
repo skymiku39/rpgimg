@@ -2405,9 +2405,11 @@ function diagArms(key, part, f, b, lf) {
   const g = part.rows.concat([N]).map(r => r.split("")), src = part.rows.map(r => r.split(""));
   const at = y => g[y - y0], was = y => src[y - y0];
   const nearBack = f === 1;
-  /* [手臂在身體的哪一邊（1 右、-1 左）, 共用描邊的欄, 往前擺嗎, 是近側嗎] */
-  const arms = !b ? [[1, 15 + ws, !nearBack, true], [-1, 7 - ws, nearBack, false]]
-                  : [[-1, 6 - ws, !nearBack, true], [1, 14 + ws, nearBack, false]];
+  /* [手臂在身體的哪一邊（1 右、-1 左）, 共用描邊的欄, 往前擺嗎, 是近側嗎]
+     寬肩只有近側往外一格：遠側在 diagTorso() 已經收回一般體型的位置，界線照一般的第 7、14 欄（2026-12-12，混搭檢查 M6）。
+     以前遠側也往外一格，界線落在手臂中間，擺手時手臂外緣的描邊被複製一次，手掌被兩格寬的描邊蓋住 */
+  const arms = !b ? [[1, 15 + ws, !nearBack, true], [-1, 7, nearBack, false]]
+                  : [[-1, 6 - ws, !nearBack, true], [1, 14, nearBack, false]];
   for (const [s, edge, fwd, near] of arms) {
     const inArm = c => s > 0 ? c >= edge : c <= edge;
     const isArm = y => y <= 26 || key === "base" || (was(y) && was(y)[edge] === ".");
@@ -2759,10 +2761,13 @@ const DETAIL = ["W", "G", "R", "r", "w", "H"];
    - 從頭上垂下來的（鬍子、單片眼鏡的鍊子、兜帽、垂耳、頭紗；部件寫 plump:false 也算）：不搬，跟頭對齊；只把它旁邊身體搬走後留下的洞補起來。
    頭上（y18 以上）的格子兩種都不動。ACC_FIT 換短版照舊在 stamp 之前做，跟這裡無關。 */
 const wornAcc = it => !!it && !!it.rows && (it.plump ?? it.y >= 17);
-function plump(img, dir, chub, close, col) {
+function plump(img, dir, chub, close, col, wide) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
   let P = PLUMP[dir];
+  /* 寬肩的手臂整隻往外一格（widePart()），手臂中間那欄也要跟著往外一格（2026-12-12，混搭檢查 M6、U8）：
+     不然複製到的是手臂內側的描邊，手腕、手掌旁邊多一條描邊，正面像戴了護腕，斜向全套擺手時手掌被 2×2 的描邊蓋住 */
+  if (wide && P.arm) P = { ...P, arm: [P.arm[0] - 1, P.arm[1] + 1] };
   if (chub && P.tc) {
     const a = seamPick(m, P.tc[0], 99, true), b = seamPick(m, P.tc[1], a ?? P.t[0], false);
     P = { ...P, t: [a ?? P.t[0], b ?? P.t[1]] };
@@ -3073,7 +3078,7 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
-  plump(img, dir, state.heads === 2.5, !state.gap, state.col);
+  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide);
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
   delete img.meta;
