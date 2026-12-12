@@ -2428,9 +2428,11 @@ function diagArms(key, part, f, b, lf) {
   const g = part.rows.concat([N]).map(r => r.split("")), src = part.rows.map(r => r.split(""));
   const at = y => g[y - y0], was = y => src[y - y0];
   const nearBack = f === 1;
-  /* [手臂在身體的哪一邊（1 右、-1 左）, 共用描邊的欄, 往前擺嗎, 是近側嗎] */
-  const arms = !b ? [[1, 15 + ws, !nearBack, true], [-1, 7 - ws, nearBack, false]]
-                  : [[-1, 6 - ws, !nearBack, true], [1, 14 + ws, nearBack, false]];
+  /* [手臂在身體的哪一邊（1 右、-1 左）, 共用描邊的欄, 往前擺嗎, 是近側嗎]
+     寬肩只有近側往外一格：遠側在 diagTorso() 已經收回一般體型的位置，界線照一般的第 7、14 欄（2026-12-12，混搭檢查 M6）。
+     以前遠側也往外一格，界線落在手臂中間，擺手時手臂外緣的描邊被複製一次，手掌被兩格寬的描邊蓋住 */
+  const arms = !b ? [[1, 15 + ws, !nearBack, true], [-1, 7, nearBack, false]]
+                  : [[-1, 6 - ws, !nearBack, true], [1, 14, nearBack, false]];
   for (const [s, edge, fwd, near] of arms) {
     const inArm = c => s > 0 ? c >= edge : c <= edge;
     const isArm = y => y <= 26 || key === "base" || (was(y) && was(y)[edge] === ".");
@@ -2491,9 +2493,12 @@ function diagView(key, part, dir, walk, two, lf = 0) {
 const WIDE_KEYS = ["base", "body", "under", "top", "suit", "coat", "hem", "bottom"];
 const wideCols = (row, r = 15) => row.slice(1, 10) + row.slice(9, r) + row.slice(r - 1, 23);
 const wideRow = (row, y, r = 15) => y < 19 || y > 28 ? row : wideCols(row, r);
-/* 外套裡本來就比手臂寬的列（斗篷、披肩、羽織：兩邊都伸到手臂外緣描邊以外）不再外擴，寬肩的手臂收在裡面。
+/* 外套裡本來就比手臂寬的列（斗篷、披肩：兩邊都伸到手臂外緣描邊以外）不再外擴，寬肩的手臂收在裡面。
    上衣、全套（和服、法師袍的寬袖、鎧甲的護肩）照常外擴 */
 const overArm = (row, r = 15) => { const s = span(row); return !!s && s[0] <= 4 && s[1] >= r + 4; };
+/* 袖口在手掌那欄開一格、讓手露出來的寬袖（羽織：第 6、17 欄透明，兩旁是袖袋和身頃）：寬肩的手往外一格，開口不跟著動的話
+   露出來的是手臂內側的描邊和褲子，袖口裡一塊深色（2026-12-12，混搭檢查 P14）。這種外套整件照常外擴，袖子跟著寬一格 */
+const cuffOpen = (row, r = 15) => [6, r + 2].some(c => row[c] === "." && row[c - 1] !== "." && row[c + 1] !== ".");
 const legGap = row => row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11));
 /* y19–28 每列外擴（比手臂寬的列除外）。y29 以後：
    全套、外套、下身的下襬從 y28 一路連續比臀部寬的列也跟著外擴，和服、長袍、洋裝、長外套、長裙的下襬才不會在腰下內縮一格。
@@ -2502,7 +2507,8 @@ const legGap = row => row[11] === "." && row[12] === "." && /[^.]/.test(row.slic
    hit(y)：那一列有外擴（斜向用它把遠側收回來）；cols：手畫斜向只擴近側用的換欄函式 */
 function wideRows(key, rows, y0, r = 15, hit, cols, long) {   // long：上衣的長下襬（topHem()），y29 以後照全套、外套的下襬連續外擴
   const legs = (key === "suit" || key === "bottom") && rows.some((row, i) => y0 + i >= 30 && legGap(row));
-  const grow = (row, y) => { if (key === "coat" && overArm(row, r)) return row; const w = cols ? cols(row) : wideCols(row, r); if (hit && w !== row) hit(y); return w; };
+  const cuff = key === "coat" && rows.some((row, i) => y0 + i >= 19 && y0 + i <= 28 && overArm(row, r) && cuffOpen(row, r));
+  const grow = (row, y) => { if (key === "coat" && !cuff && overArm(row, r)) return row; const w = cols ? cols(row) : wideCols(row, r); if (hit && w !== row) hit(y); return w; };
   let go = key === "suit" || key === "coat" || key === "bottom" || !!long;
   return rows.map((row, i) => {
     const y = y0 + i;
@@ -2783,10 +2789,13 @@ const DETAIL = ["W", "G", "R", "r", "w", "H"];
    - 從頭上垂下來的（鬍子、單片眼鏡的鍊子、兜帽、垂耳、頭紗；部件寫 plump:false 也算）：不搬，跟頭對齊；只把它旁邊身體搬走後留下的洞補起來。
    頭上（y18 以上）的格子兩種都不動。ACC_FIT 換短版照舊在 stamp 之前做，跟這裡無關。 */
 const wornAcc = it => !!it && !!it.rows && (it.plump ?? it.y >= 17);
-function plump(img, dir, chub, close, col) {
+function plump(img, dir, chub, close, col, wide) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
   let P = PLUMP[dir];
+  /* 寬肩的手臂整隻往外一格（widePart()），手臂中間那欄也要跟著往外一格（2026-12-12，混搭檢查 M6、U8）：
+     不然複製到的是手臂內側的描邊，手腕、手掌旁邊多一條描邊，正面像戴了護腕，斜向全套擺手時手掌被 2×2 的描邊蓋住 */
+  if (wide && P.arm) P = { ...P, arm: [P.arm[0] - 1, P.arm[1] + 1] };
   if (chub && P.tc) {
     const a = seamPick(m, P.tc[0], 99, true), b = seamPick(m, P.tc[1], a ?? P.t[0], false);
     P = { ...P, t: [a ?? P.t[0], b ?? P.t[1]] };
@@ -3097,7 +3106,7 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
-  plump(img, dir, state.heads === 2.5, !state.gap, state.col);
+  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide);
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
   delete img.meta;
