@@ -2675,9 +2675,13 @@ function hemRange(part, open) {
   if (!open) hemCache.set(part, out);
   return out;
 }
-function swayHem(part, dx, dy = 0, open) {
+/* stand：同一個部件站立時的樣子（已轉方向、還沒走路）。裙襬要用站姿判斷：走路時抬起的褲管往內偏一格，
+   兩腿之間只剩一格空隙，會被當成沒有腿縫的裙襬一起晃，褲管下緣就多出一條橫線（2026-12-12 修） */
+const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖層（compose() 的 sway）
+function swayHem(part, dx, dy = 0, open, stand) {
   if (!dx || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
-  const h = part.sway || hemRange(part, open);              // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
+  const ref = stand && stand.rows && stand.rows[0].length === 24 ? stand : part;
+  const h = part.sway || hemRange(ref, open);               // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   return h ? { ...part, shift: { from: h[0], to: h[1], dx, dy } } : part;
 }
 
@@ -2769,11 +2773,15 @@ function plump(img, dir, chub, close, col) {
     let lo = 99, hi = -1;
     for (let c = 0; c < 24; c++) if (body(row + OX + c)) { lo = Math.min(lo, c); hi = c; }
     if (hi < 0) continue;
-    const gap = fb && y >= 30 && !body(row + OX + 11) && !body(row + OX + 12);
+    const e11 = !body(row + OX + 11), e12 = !body(row + OX + 12);
+    /* 走路抬起的腳往內偏一格，兩腿之間只剩一格空隙（第 11 或 12 欄）：抬起的那條已經往內，不動；另一條照併攏往內長一格。
+       不這樣的話這幾列不算腿縫、改走撐寬，另一條腿在抬起的腳旁邊往外凸一格（2026-12-12） */
+    const half = fb && close && y >= 30 && e11 !== e12 && body(row + OX + (e11 ? 10 : 11)) && body(row + OX + (e11 ? 12 : 13));
+    const gap = fb && y >= 30 && e11 && e12 || half;
     let map;                                                   // 部件欄 c → 新的欄（一或兩個）
     if (gap && close) {
-      const [a, b] = P.l;
-      map = c => c < a || c > b ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
+      const [a, b] = P.l, still = c => half && (e12 ? c <= 11 : c >= 12);   // half：抬起的那條腿不動
+      map = c => c < a || c > b || still(c) ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
     } else if (chub) {
       const [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
@@ -2952,8 +2960,8 @@ function compose(state) {
   /* 頭髮、裙襬、長外套下襬的晃動：正面、背面左右；側面前後；斜向沿前後軸（左前是右上↔左下，左後是右下↔左上） */
   const sdx = !walk ? 0 : side ? (walk === 1 ? 1 : 0) : (walk === 1 ? 1 : -1);
   const sdy = !walk ? 0 : dir === "diag" ? -sdx : dir === "bdiag" ? sdx : 0;
-  const sway = (key, part) => key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy)
-    : key === "coat" ? swayHem(part, sdx, sdy, true) : part;
+  const sway = (key, part, stand) => key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand)
+    : key === "coat" ? swayHem(part, sdx, sdy, true, stand) : part;
   const two = false, dg = dir === "diag" || dir === "bdiag";   // 兩頭身、兩頭半都先照三頭身疊再抽列（render），walkPart 的 two 分支不用
   /* 側面走路：長裙、和服這類蓋住腿的下襬，最下面那列以上的腿不張開（張開會從裙子前後凸出來） */
   let lf = 0;
@@ -2970,7 +2978,8 @@ function compose(state) {
     if (p && p.rows && (k === "suit" || !it("suit").rows)) p.rows.forEach((row, r) => { const sp = span(row); if (sp && p.y + r >= 34 && sp[1] - sp[0] + 1 > 6) lf = Math.max(lf, p.y + r); });
   }
   const waist = !!it("body").waist;                       // 收腰：衣服腰側暗一階（waistPart）
-  const V = (key, part) => waistPart(key, waist, dir, sway(key, dg ? diagView(key, W(key, part), dir, walk, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), walk, dir, two, lf)));
+  const turn = (key, part, f) => dg ? diagView(key, W(key, part), dir, f, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), f, dir, two, lf);
+  const V = (key, part) => waistPart(key, waist, dir, sway(key, turn(key, part, walk), walk && SWAY_KEYS.includes(key) ? turn(key, part, 0) : null));
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
   /* 背後（wing）：翅膀在正面、側面、斜前畫在最底下，背面、斜後畫在衣服上面、後髮下面（長髮蓋住根部）；
      尾巴（tail）在側面畫在後髮上面，背面、斜後畫在瀏海與後髮的 over 之後（尾巴離身體比垂在背上的頭髮遠，長髮不蓋住尾巴） */
