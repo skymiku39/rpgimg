@@ -1968,12 +1968,17 @@ function sideUpper(row, y) {
   else if (row[6] === "O" && row[7] === "O") for (let c = 11; c <= 14; c++) o[c] = "O";
   return o.join("");
 }
-function sideRow(row, y) {
+function sideRow(row, y, key) {
   if (y < 19 || !/[^.]/.test(row)) return row;
   if (y <= 26) return sideUpper(row, y);                                          // 上身：前胸、手臂、背
   if (y >= 34 && row[11] === "." && row[12] === "." && /[^.]/.test(row.slice(0, 11)) && /[^.]/.test(row.slice(13)))
     return ("..." + row.slice(0, 10) + row[9] + row.slice(10, 12)).padEnd(24, ".").slice(0, 24);   // 兩條腿疊成一條（加寬一格），第 10–14 欄
   const s = span(row);
+  /* 腿縫從 y33 以上就開始的褲子（長褲、運動褲、睡衣、寬褲…）：臀部那幾列的腿縫在側面落在第 12–13 欄，
+     下面素體的臀部是膚色，會露出兩格膚色的洞（2026-12-12，混搭檢查 M11）。側面看不到兩腿之間，補成褲子的暗面。
+     只管下身、全套，而且腿縫兩邊是褲管（描邊內側有布）；褲口那種整列描邊（短褲、吊帶短褲）補了會被當成裙襬跟著晃，
+     內衣褲、襪子（吊帶）、外套的前襟開口、紗裙下緣的間隔像素也照舊 */
+  if ((key === "bottom" || key === "suit") && row[11] === "." && row[12] === "." && row[10] === "O" && row[13] === "O" && !".O".includes(row[9]) && !".O".includes(row[14])) row = row.slice(0, 11) + "33" + row.slice(13);
   if (s[1] - s[0] + 1 >= 13) return "." + row.slice(0, 23);                       // 裙子是圓的，側面一樣寬（跟軀幹一起往後一格）
   return ".." + rm(rm(row, 14), 9).slice(0, 22);                                  // 褲子的臀部收窄兩格：第 9–16 欄
 }
@@ -2098,9 +2103,13 @@ function makeView(key, part, dir) {
     const { x, mirror, ...rest } = part, y0 = hand[dir].y;
     let rows = hand[dir].rows.map(r => r.trim());
     const wideY = new Set();
-    /* 手畫的方向也一起外擴；斜向只擴近側（左前是右邊、左後是左邊），遠側的手臂才不會比一般體型外面一格 */
+    /* 手畫的方向也一起外擴；斜向只擴近側（左前是右邊、左後是左邊），遠側的手臂才不會比一般體型外面一格。
+       帶 arms 的斜向（照規則轉出來的圖，見 diagView()）照規則的結果複製欄（左前複製第 12 欄、左後第 9 欄，插進去的身體側面不複製），
+       寬肩時跟規則轉的只差改過的那幾格（2026-12-12） */
+    const ar = hand[dir].arms;
     if (part.wide && dir !== "side") rows = wideRows(key, rows, y0, dir === "back" ? 15 : 14, y => wideY.add(y),
-      dir === "diag" ? row => row.slice(0, 14) + row.slice(13, 23) : dir === "bdiag" ? row => row.slice(1, 10) + row.slice(9) : null, part.long);
+      dir === "diag" ? (ar ? row => row.slice(0, 14) + row[12] + row.slice(14, 23) : row => row.slice(0, 14) + row.slice(13, 23))
+      : dir === "bdiag" ? (ar ? row => row.slice(1, 8) + row[9] + row.slice(8) : row => row.slice(1, 10) + row.slice(9)) : null, part.long);
     if (dir === "side" && CLOTH.includes(key) && !hand[dir].fit) rows = sideFix(rows, y0);     // 舊的窄版側面撐開成新的寬度（fit：已經照新座標畫）
     return { ...rest, ...hand[dir], rows, wideY: dir === "back" ? wideY : new Set() };
   }
@@ -2140,7 +2149,7 @@ function makeView(key, part, dir) {
       if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
     }
     if (side) {
-      row = sideRow(row, y);
+      row = sideRow(row, y, key);
       if (key === "coat" && y >= 20) row = row.slice(0, 9) + row.slice(9, 11).replace(/1/g, "2") + row.slice(11);   // 翻領的亮面在側面變成前緣一整條直線，改回底色
       return row;
     }
@@ -2332,11 +2341,13 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   const legs = LEGS.includes(key), far = a.rows.map(() => N);
   let farTop = null;                                                               // 部件第一列就有腿縫時（例如從 y41 畫起的鞋子），遠側往上一列會超出部件，另外補一列
   const nearL = new Map(), farL = new Map();                                     // 走路：兩腿分層，各自跨步（diagStride()）
+  const split = new Set();                                                         // 分成近側、遠側的列（胯下那列不算）
   const rows = a.rows.map((row, i) => {
     const y = a.y + i;
     if (y < 19) return key === "base" && y >= 3 ? (b ? BDIAG_HEAD : DIAG_HEAD)[y - 3] : row;
     const lg = legs && y >= 30 && diagLegs(row, b, key);
     if (!lg) return diagTorso(row, b, y, !!(a.wide && a.wideY && a.wideY.has(y)), key);
+    if (!lg.crotch) split.add(i);
     if (f && !lg.crotch) { nearL.set(y, lg.near); farL.set(y - 1, lg.far); return N; }
     if (!lg.crotch) { if (i > 0) far[i - 1] = lg.far; else farTop = lg.far; }   // 遠側的腿往上一列
     return lg.near;
@@ -2344,7 +2355,9 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   if (!f || !nearL.size) {
     const leg = new Map();                                                         // 哪幾格是近側、遠側的腿（stamp() 用：遠側不蓋到別的部件的近側腿）
     const merged = rows.map((r, i) => far[i] === N ? r : r.split("").map((ch, c) => {
-      if (ch !== ".") { if (legs) leg.set((a.y + i) * 24 + c, 1); return ch; }
+      /* 只有分開的腿算近側。胯下那列（素體 y33）不算：長褲、運動褲、睡衣這類腿縫從 y33 就開始的，
+         遠側的腿往上一列會落在素體的胯下那列，算近側的話被擋住、露出兩格膚色（2026-12-12，混搭檢查 M11）。走路格本來就這樣 */
+      if (ch !== ".") { if (legs && split.has(i)) leg.set((a.y + i) * 24 + c, 1); return ch; }
       if (far[i][c] !== ".") leg.set((a.y + i) * 24 + c, 2);
       return far[i][c];
     }).join(""));
@@ -2473,7 +2486,9 @@ function diagView(key, part, dir, walk, two, lf = 0) {
   if (key !== "face" && diagCache.has(ck)) return diagCache.get(ck);
   const b = dir === "bdiag", hand = handOf(key, part) || {};
   let out;
-  if (dir in hand) out = walkPart(key, makeView(key, part, dir), walk, dir, two, lf);   // 手畫的斜向
+  /* 手畫的斜向。帶 arms:true 的（球衣，2026-12-12）是照規則轉出來的圖只改幾格細節，走路照規則在斜向座標擺手（diagArms），
+     手臂才會跟素體一起動；沒帶的照舊走 walkPart() */
+  if (dir in hand) out = hand[dir] && hand[dir].arms ? diagArms(key, makeView(key, part, dir), walk, b, lf) : walkPart(key, makeView(key, part, dir), walk, dir, two, lf);
   else {
     let a = b ? viewPart(key, part, "back") : part;                              // 先轉成正面（左後是背面）的排法、做走路，再轉斜向
     if (b && key === "coat" && a && a.rows && !hand.back) a = { ...a, rows: coatSeams(a.rows, a.y) };
@@ -2997,6 +3012,20 @@ function topHem(tp) {
 }
 
 const tucksHair = state => ["acc", "acc2"].some(k => (window.MASK_HAIR || {})[PARTS[k].items[state.part[k] || 0].name] === "all");
+/* 外套每一列在畫布上的左右範圍（部件座標的欄，含 x、mirror、走路晃動的左右平移；stamp() 的 clip 用同一套座標）：y → [左, 右] */
+function coatSpans(part) {
+  const out = new Map();
+  if (!part || !part.rows) return out;
+  const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
+  part.rows.forEach((row, r) => {
+    const y = part.y + r, dx = (sh && y >= sh.from && y <= sh.to ? sh.dx : 0) + (part.ox || 0);
+    for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) {
+      const gx = (f ? 23 - (x0 + c) : x0 + c) + dx, sp = out.get(y);
+      out.set(y, sp ? [Math.min(sp[0], gx), Math.max(sp[1], gx)] : [gx, gx]);
+    }
+  });
+  return out;
+}
 function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
@@ -3077,6 +3106,14 @@ function compose(state) {
     }
     else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
       stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 9 || x > 16) : dg ? (x < 7 || x > 14) : (x < 7 || x > 16)), "bottom");
+    /* 披在身後的斗篷（backCover：吸血鬼斗篷、勇者披風，2026-12-12，混搭檢查 M12）：背面、左後（右後）整片蓋住身體，
+       比斗篷寬的下身（紗裙、寬肩的蓬蓬裙）在斗篷有畫的那幾列不畫到斗篷輪廓外面，不然腰的高度左右各多出一格裙子；側面只裁背後那一邊。
+       只裁到 y33（臀部）：再下面是長裙、禮服長裙從斗篷下襬兩側張開的裙襬，照樣露出來。
+       正面、左前斗篷在身後，裙子照樣從前面張開，不裁。cover 是裁到臀部寬，正面的蓬裙也會被切掉，所以另外一條 */
+    else if (key === "bottom" && coat.backCover && (back || side)) {
+      const cs = coatSpans(coat);
+      stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => { const sp = y <= 33 && cs.get(y); return !!sp && (x > sp[1] || !side && x < sp[0]); }, "bottom");
+    }
     else if (key === "face") {
       stamp(img, dg ? blinkFace(V("face", it("face")), state.blink || 0, DIAG_EYES)   // 斜向先轉再眨眼
         : V("face", blinkFace(it("face"), state.blink || 0)), "eye", state.col, null, "face");
