@@ -1,0 +1,2 @@
+{"scale":5,"cols":12,"crop":[8,12,32,36],"base":{"part":{"coat":"勇者披風","top":"T恤","bottom":"長褲","body":"直筒","back":0}},
+"grid":{"rows":[{"heads":3},{"heads":2.5},{"heads":2},{"heads":2,"part":{"coat":"勇者披風","top":"T恤","bottom":"百褶裙","body":"收腰","back":0}}],"dirs":[0,1,2,3,4,5,6,7],"walks":[0,1,2]}}
