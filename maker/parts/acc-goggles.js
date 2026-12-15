@@ -56,7 +56,12 @@
         const A = sp.L, ch = row[A], t = Math.max(0, fb ? L - 1 : Math.min(L - 1, A - 1));
         for (let c = 0; c <= A; c++) row[c] = c < t ? "." : c === t ? "O" : ch;
       }
-      if (sp.R != null) {
+      if (sp.R != null && sp.edge) {
+        /* 斜向（2026-12-16，混搭 U13）：帶子是繞到頭後面去的，收在頭髮或頭的外框上（描邊 O 蓋在外框那格），不伸出輪廓。
+           sp.edge[i] 是第 i 條帶子列的頭外框欄（左前 18；左後耳朵那兩列 19、20）；頭髮比頭寬時收在頭髮最外面那格。 */
+        const A = sp.R, ch = row[A], t = Math.min(23, Math.max(R, sp.edge[sp.ys.indexOf(y0)]));
+        for (let c = Math.min(A, t); c < 24; c++) row[c] = c > t ? "." : c === t ? "O" : c >= A ? ch : row[c];
+      } else if (sp.R != null) {
         const A = sp.R, ch = row[A], t = Math.min(23, fb ? R + 1 : Math.max(R + 1, A + 1));
         for (let c = A; c < 24; c++) row[c] = c > t ? "." : c === t ? "O" : ch;
       }
@@ -114,8 +119,8 @@
     front: { ys:[12, 13], L:3, R:20 },
     side:  { ys:[12, 13], R:20 },
     back:  { ys:[12, 13], L:9, R:14 },
-    diag:  { ys:[12, 13], R:19 },
-    bdiag: { ys:[12, 13], R:20 },
+    diag:  { ys:[12, 13], R:19, edge:[18, 18] },
+    bdiag: { ys:[12, 13], R:20, edge:[19, 20] },
   };
   FIT[ON] = fitStrap(ON, false);
 
