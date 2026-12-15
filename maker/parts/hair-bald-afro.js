@@ -165,7 +165,8 @@
   }
   /* 光環（2026-12-12）：從 y-2 起，照上面的規則不抬，圈直接壓在爆炸頭的頂上（兩頭身正面像一條平線）。
      兩頭半、兩頭身抽列後畫布上面有空位（img.over，5／9 列），所以整圈抬三列到 y-5，跟頭髮之間留一列空隙，同一般髮型浮在頭頂上的樣子。
-     三頭身沒有空位，照舊。 */
+     三頭身（2026-12-16，P6 剩下的）：主程式 headRoom() 會把整個角色往下移、讓出畫布上面的列，但腳底下最多只剩一列，
+     所以只抬一列到 y-3，圈少壓進頭髮一列，背面方向從只剩畫布第 0 列變成露出兩列。厚底鞋、木屐沒有空位，抬上去那列照舊切掉。 */
   const haloFit = FIT["光環"];
-  FIT["光環"] = (acc, hair, dir, heads) => isAfro(hair) && heads && heads !== 3 ? { ...acc, y: acc.y - 3 } : haloFit(acc, hair, dir, heads);
+  FIT["光環"] = (acc, hair, dir, heads) => isAfro(hair) && heads ? { ...acc, y: acc.y - (heads !== 3 ? 3 : 1) } : haloFit(acc, hair, dir, heads);
 })();
