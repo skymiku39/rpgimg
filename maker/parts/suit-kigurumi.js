@@ -25,7 +25,8 @@
     "......O2222222222O......",
     ".....O222222222222O.....",
   ];
-  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, sideHand:"2", rows: TORSO_TOP.concat([
+  /* feet:true（2026-12-16）：連腳睡衣自己畫了腳，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從腳下面露出來 */
+  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, sideHand:"2", feet:true, rows: TORSO_TOP.concat([
     ".....O232222222232O.....",                           // y22 袖子的皺褶
     ".....O2322WWWW2232O.....",                           // y23 肚子的淺色圓
     ".....O232WWWWWW232O.....",
