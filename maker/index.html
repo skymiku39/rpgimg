@@ -3024,7 +3024,10 @@ function wingView(it, dir, flip, sdx) {
   const ck = it.name + "|" + dir + "|" + (flip ? 1 : 0);
   let v = wingCache.get(ck);
   if (!v) {
-    v = dir === "front" ? it : (it.views || {})[dir];
+    /* 面向右可以有手畫的 r 版（views.rbdiag 等，2026-12-16）：照翻轉前的座標畫，render() 整張翻轉後才是成品。
+       尾巴用它：右後不能只拿左後翻轉，不然長在背的同一側（角色右邊）的尾巴會換到角色左邊（混搭檢查 P12） */
+    const vs = it.views || {};
+    v = dir === "front" ? it : (flip && vs["r" + dir]) || vs[dir];
     if (!v) return null;
     if (flip && dir !== "front" && dir !== "back" && litLeft(v.rows)) v = { ...v, rows: v.rows.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1")) };
     v = { name: it.name, ...v };

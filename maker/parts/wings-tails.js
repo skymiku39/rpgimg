@@ -55,16 +55,24 @@
      背面卻往畫面右邊（角色右邊）甩，轉一圈尾巴在身上換了邊。背面、左後（背面往右一格）、右前（左前整張翻轉）都在角色右邊，
      正面是少數，所以只把正面左右反過來，背面、側面、斜向不動。整列反過來會把亮面 1 換到右邊，
      所以只反每一段連著的格子的位置、段內照原樣（輪廓左右反、光仍從左上）。x 照畫布中線（部件第 11、12 欄之間）對稱。
-     還不對的：右後是左後整張翻轉（wingView() 沒有 r 版），尾巴在畫面左邊、是角色左邊；要分開畫得改主程式。
+     右後（2026-12-16）：wingView() 收 views.rbdiag（照翻轉前的座標畫）。角色面向右上時尾巴那側轉到遠側，
+     成品仍在畫面右邊、比背面往中線靠一格（左後是近側，往外一格），樣子跟背面完全一樣。翻轉前就是背面往左一格、整列左右反過來：
+     render() 整張翻回來後輪廓與亮面都還原成背面的樣子（反過來的列「右亮左暗」，litLeft() 不成立，wingView() 不對調 1、3）。
+     不能用 flipFront（只反段落位置、段內照原樣）：翻回來後段內反了，輪廓變形、亮面跑到右邊。
      左前、右的尾巴畫在身體後面那側，看成從背的正中往後甩，不算哪一邊 */
   const flipFront = v => {
     const w = v.rows[0].length;
     return { ...v, x: 24 - (v.x || 0) - w, rows: v.rows.map(r => rev(r).replace(/[^.]+/g, rev)) };
   };
+  const mirrorAll = v => {                                       // 整張左右反過來（x 照畫布中線對稱），給面向右的 r 版用
+    const w = v.rows[0].length;
+    return { ...v, x: 24 - (v.x || 0) - w, rows: v.rows.map(rev) };
+  };
   function tail(name, front0, back, side, sway, g) {
     const front = flipFront(front0);
     return { key: "wing", cat: "尾巴", g, item: { name, tail: true, sway, y: front.y, x: front.x || 0, rows: front.rows, views: {
       back, side, diag: { ...side, x: (side.x || 0) - 1 }, bdiag: { ...back, x: (back.x || 0) + 1 },
+      rbdiag: mirrorAll({ ...back, x: (back.x || 0) - 1 }),
     } } };
   }
 
