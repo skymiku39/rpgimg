@@ -20,12 +20,14 @@
   const H = s => s.split("\n").map(r => r.trim()).filter(Boolean);
   const rev = r => r.split("").reverse().join("");
   const dark = r => r.replace(/[123]/g, c => String(+c + 1));
-  /* 遠側的翅膀：外側 12 欄兩欄併一欄（描邊優先；透明和膜各半時棋盤格交錯，妖精翅膀的遠側也透），內側 6 欄不動 */
-  const squeeze = half => half.map((r, y) => {
+  /* 遠側的翅膀：外側 12 欄兩欄併一欄（描邊優先；透明和膜各半時，sheer（妖精翅膀）棋盤格交錯、遠側也透，其他翅膀留不透明的那格），內側 6 欄不動。
+     2026-12-16：以前不分翅膀一律棋盤格，惡魔翅膀左前、右前遠側那片最下面的指骨尖（y20 第 8–9 欄「3.」）被丟成透明，
+     下一列的爪尖描邊只靠斜角連著，像一顆落單的點（三頭身右前走 1 的畫布 (31,24)） */
+  const squeeze = (half, sheer) => half.map((r, y) => {
     let o = "";
     for (let i = 0; i < 12; i += 2) {
       const a = r[i], b = r[i + 1];
-      o += a === "O" || b === "O" ? "O" : a === "." ? b : b === "." ? ((y + i / 2) % 2 ? "." : a) : b;
+      o += a === "O" || b === "O" ? "O" : a === "." ? b : b === "." ? (sheer && (y + i / 2) % 2 ? "." : a) : b;
     }
     return "......" + o + r.slice(12);
   });
@@ -37,18 +39,18 @@
     });
   }
   /* 斜向：左前近側在畫面右邊（正面的右半），左後近側在畫面左邊（背面的左半）；遠側壓窄、暗一階、高一列 */
-  function diagOf(half, y, back) {
+  function diagOf(half, y, back, sheer) {
     const base = Array(half.length + 1).fill(".".repeat(36));
-    if (!back) { over(base, squeeze(half).map(dark), 0, 0); over(base, half.map(rev), 1, 18); }
-    else { over(base, squeeze(half).map(dark).map(rev), 0, 18); over(base, half, 1, 0); }
+    if (!back) { over(base, squeeze(half, sheer).map(dark), 0, 0); over(base, half.map(rev), 1, 18); }
+    else { over(base, squeeze(half, sheer).map(dark).map(rev), 0, 18); over(base, half, 1, 0); }
     return { y: y - 1, x: -6, rows: base };
   }
-  function wing(name, y, front, back, side, sideY) {
+  function wing(name, y, front, back, side, sideY, sheer) {
     return { key: "wing", cat: "翅膀", item: { name, y, x: -6, mirror: "both", rows: front, views: {
       back: { y, x: -6, mirror: "both", rows: back },
       side: { y: sideY, x: 3, rows: side },                      // 往後 3 欄，才不會整片被側面的長髮蓋住
-      diag: diagOf(front, y, false),
-      bdiag: diagOf(back, y, true),
+      diag: diagOf(front, y, false, sheer),
+      bdiag: diagOf(back, y, true, sheer),
     } } };
   }
   /* 尾巴的正面換到角色右邊（2026-12-12，混搭檢查 P12）：四種尾巴的正面原本都從畫面右邊（角色左邊）露出來，
@@ -230,7 +232,7 @@
   window.EXTRA.push(
     wing("天使翅膀", 7, ANGEL, ANGEL_B, ANGEL_S, 6),
     wing("惡魔翅膀", 6, DEMON, DEMON_B, DEMON_S, 5),
-    wing("妖精翅膀", 5, FAIRY, FAIRY_B, FAIRY_S, 6),
+    wing("妖精翅膀", 5, FAIRY, FAIRY_B, FAIRY_S, 6, true),   // 膜是半透明的（棋盤格）
   );
 
   /* ---------- 狐尾：大而蓬，往外甩再往上捲，尾尖白（W） ---------- */
