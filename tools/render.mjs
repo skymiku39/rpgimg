@@ -63,6 +63,7 @@ function check() {
         if (seen.has(it.name)) bad.push(k + "/" + it.name + " 名稱重複");
         seen.add(it.name);
         if (it.over) it.over.rows.forEach((r, i) => { if (r.trim().length !== 24) bad.push(k + "/" + it.name + " over 第 " + i + " 列寬 " + r.trim().length); });   // 正面的 over（後髮蓋在瀏海上面那層）
+        if (it.hem) for (const [d, v] of [["", it.hem], ...Object.entries(it.hem).filter(([d, v]) => v && v.rows)]) v.rows.forEach((r, i) => { if (r.trim().length !== 24) bad.push(k + "/" + it.name + " hem " + d + " 第 " + i + " 列寬 " + r.trim().length); });   // 上衣的長下襬（topHem()）與它的手畫方向
         if (it.rows) { const w = it.rows[0].length; it.rows.forEach((r, i) => { if (r.length !== w) bad.push(k + "/" + it.name + " 第 " + i + " 列寬 " + r.length + "（應為 " + w + "）"); if (/[^.O1234SsAaRrWGPTwelBmMKVvYyH]/.test(r)) bad.push(k + "/" + it.name + " 第 " + i + " 列有不認得的字元"); }); if (!it.mirror && !it.x && !it.views && w !== 24) bad.push(k + "/" + it.name + " 寬 " + w + "，應為 24"); }
         if (it.rows && !it.cat && k !== "body") bad.push(k + "/" + it.name + " 沒有分類");
         for (const [dir, v] of Object.entries(it.views || {})) {   // 背後（翅膀、尾巴）每個方向的手畫圖：列寬一致、字元認得

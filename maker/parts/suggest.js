@@ -23,7 +23,6 @@
     "燕尾服": { main: BLACK },
     "修女服": { main: BLACK },
     "聖誕裝": { main: RED },
-    "城鎮衛兵": { accent: STEEL },
     /* 上衣、下身、鞋子 */
     "鎧甲": { main: STEEL },
     "輕甲": { main: STEEL },
@@ -53,6 +52,7 @@
     "狗耳": { main: "@hair" },
     "垂耳兔耳": { main: "@hair" },
     "狐尾": { main: "@hair" },
+    "狼尾巴": { main: "@hair" },
     "貓尾": { main: "@hair" },
     "動物帽兜": { main: "@suit" },
   };

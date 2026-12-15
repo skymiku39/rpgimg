@@ -51,7 +51,18 @@
       bdiag: diagOf(back, y, true),
     } } };
   }
-  function tail(name, front, back, side, sway, g) {
+  /* 尾巴的正面換到角色右邊（2026-12-12，混搭檢查 P12）：四種尾巴的正面原本都從畫面右邊（角色左邊）露出來，
+     背面卻往畫面右邊（角色右邊）甩，轉一圈尾巴在身上換了邊。背面、左後（背面往右一格）、右前（左前整張翻轉）都在角色右邊，
+     正面是少數，所以只把正面左右反過來，背面、側面、斜向不動。整列反過來會把亮面 1 換到右邊，
+     所以只反每一段連著的格子的位置、段內照原樣（輪廓左右反、光仍從左上）。x 照畫布中線（部件第 11、12 欄之間）對稱。
+     還不對的：右後是左後整張翻轉（wingView() 沒有 r 版），尾巴在畫面左邊、是角色左邊；要分開畫得改主程式。
+     左前、右的尾巴畫在身體後面那側，看成從背的正中往後甩，不算哪一邊 */
+  const flipFront = v => {
+    const w = v.rows[0].length;
+    return { ...v, x: 24 - (v.x || 0) - w, rows: v.rows.map(r => rev(r).replace(/[^.]+/g, rev)) };
+  };
+  function tail(name, front0, back, side, sway, g) {
+    const front = flipFront(front0);
     return { key: "wing", cat: "尾巴", g, item: { name, tail: true, sway, y: front.y, x: front.x || 0, rows: front.rows, views: {
       back, side, diag: { ...side, x: (side.x || 0) - 1 }, bdiag: { ...back, x: (back.x || 0) + 1 },
     } } };
@@ -370,8 +381,49 @@
     ...............OO2222O......
     ...............OOOOOO.......`) };
 
+  /* ---------- 狼尾巴（2026-12-12）：垂著的粗尾巴，不往上捲；中段最蓬、往下收成尖，尾尖最暗（4），沒有白尖。
+     名稱不用「狼尾」：那是瀏海（狼尾頭）的名字，SUGGEST 用名稱當鍵會撞。
+     跟狐尾分開的重點是輪廓：狐尾往外甩再往上捲、白尖在上；狼尾從腰後（y27）斜垂到小腿（y39），左上亮、右下暗。
+     正面只看得到從身體右側露出來的那半（2026-12-12 起由 flipFront() 換到畫面左邊）；背面從腰的正中垂下來、蓋在衣服上；側面（面向左）在背後（右邊）。
+     sway 取下半段（尾尖），根部不動。 ---------- */
+  const seg = (x, r) => (".".repeat(x) + r + ".".repeat(28)).slice(0, 28);
+  const WOLF_F = { y: 27, rows: [
+    seg(15, "OOOO"),
+    seg(15, "O1222O"),
+    seg(15, "O12222O"),
+    seg(16, "O122223O"),
+    seg(16, "O1222233O"),
+    seg(16, "O12222333O"),
+    seg(17, "O12223334O"),
+    seg(17, "O12233334O"),
+    seg(18, "O1233344O"),
+    seg(18, "OO233444O"),
+    seg(19, "O33444OO"),
+    seg(20, "OO3444O"),
+    seg(22, "O44O"),
+    seg(23, "OO"),
+  ] };
+  const WOLF_B = { y: 27, rows: [
+    seg(10, "OOOO"),
+    seg(9, "O1222O"),
+    seg(9, "O12223O"),
+    seg(9, "O122233O"),
+    seg(9, "O1222333O"),
+    seg(9, "O1222333O"),
+    seg(10, "O122333O"),
+    seg(10, "O1223334O"),
+    seg(10, "OO233344O"),
+    seg(11, "O233444O"),
+    seg(12, "O33444O"),
+    seg(12, "OO444O"),
+    seg(14, "O44O"),
+    seg(15, "OO"),
+  ] };
+  const WOLF_S = { y: 27, rows: WOLF_F.rows.map(r => "." + r.slice(0, 27)) };
+
   window.EXTRA.push(
     tail("狐尾", FOX_F, FOX_B, FOX_S, [17, 27]),
+    tail("狼尾巴", WOLF_F, WOLF_B, WOLF_S, [34, 40]),
     tail("貓尾", CAT_F, CAT_B, CAT_S, [17, 26]),
     tail("惡魔尾巴", DTAIL_F, DTAIL_B, DTAIL_S, [19, 27]),
   );
