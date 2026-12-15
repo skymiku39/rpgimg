@@ -2612,6 +2612,9 @@ const ARMS = ["base", "body", "under", "top", "suit", "coat"];
 const walkCache = new Map();
 const FAR = { "1":"2", "2":"3", "3":"4", S:"s", A:"a", R:"r" };                       // 遠側的腿暗一階
 const sideSwing = y => y <= 21 ? 0 : y <= 23 ? 1 : 2;                              // 側面手臂各列往前後偏幾格（手掌另外偏兩格）
+/* 正面、背面、手畫斜向的走路：這一列是不是分成兩條的腿（y39 以下、左右兩半都有東西；正面中間第 11 欄空著，手畫斜向不能整列連成 12 格以上） */
+const legRow = (row, y, hand) => hand ? y >= 39 && /[^.]/.test(row.slice(0, 11)) && /[^.]/.test(row.slice(11)) && !/[^.]{12,}/.test(row)
+                                      : y >= 39 && row[11] === "." && /[^.]/.test(row.slice(0, 11)) && /[^.]/.test(row.slice(12));
 /* two：兩頭身。腿被抽到只剩幾列，抬腳收兩格會整段被抽掉、鞋子貼著裙襬，所以只收一格，另外往外側偏一格 */
 function walkPart(key, part, f, dir, two, lf = 0) {
   const legs = LEGS.includes(key), arms = ARMS.includes(key);
@@ -2634,10 +2637,22 @@ function walkPart(key, part, f, dir, two, lf = 0) {
       continue;
     }
     const hand = dir === "diag" || dir === "bdiag";                             // 手畫的斜向：兩腿靠攏，以第 11 欄為界
-    if (hand ? (y < 39 || !/[^.]/.test(row.slice(0, 11)) || !/[^.]/.test(row.slice(11)) || /[^.]{12,}/.test(row))
-             : (y < 39 || row[11] !== "." || !/[^.]/.test(row.slice(0, 11)) || !/[^.]/.test(row.slice(12)))) continue;
+    if (!legRow(row, y, hand)) continue;
     const m = hand ? 11 : 12, a = f === 1 ? 0 : m, b = f === 1 ? 11 : 24;
-    if (y >= 40) for (let c = 0; c < 24; c++) if ((c < a || c >= b) && row[c] !== "." && (hand || c !== 11)) g[r + 1][c] = row[c];   // 往前踩的腳多伸一格
+    /* 往前踩的腳多伸一格（2026-12-16 改）：y40（腳踝）拉長一列，y41 以下整段往下移一格。
+       以前只把每列不透明的格子疊到下一列、沒先清掉，下一列原本的內容跟上一列混在一起：
+       從 y41 開始畫的鞋（木屐）第一列沒人蓋掉，鼻緒變兩列、鼻緒的紅疊到木板上；瑪莉珍鞋 y40 的描邊疊到扣帶上，金扣不見、扣帶像兩列。
+       現在下一列也是腿的列（或已經在部件外）就整列照搬，透明也搬，露出下面同樣往下移的素體、襪子；
+       y41 以下的第一列腿（上面那列不是會往下移的腿，例如從 y41 才開始畫的鞋）原位清空，由下面圖層拉長的腳踝補上。
+       下一列不是腿（少見）照舊只疊不透明的格子。 */
+    if (y >= 40) {
+      const below = src(y + 1), full = !below || legRow(below, y + 1, hand);
+      const first = y >= 41 && !(y - 1 >= 40 && src(y - 1) && legRow(src(y - 1), y - 1, hand));
+      for (let c = 0; c < 24; c++) if ((c < a || c >= b) && (hand || c !== 11)) {
+        if (full || row[c] !== ".") g[r + 1][c] = row[c];
+        if (first) g[r][c] = ".";
+      }
+    }
     if (two && !hand) {                                                    // 收一格、往外偏一格；下面一列先清掉，上面一列整段蓋上
       const dx = f === 1 ? -1 : 1;
       for (let c = a; c < b; c++) g[r][c] = g[r - 1][c] = ".";
