@@ -2751,6 +2751,25 @@ function fitAcc(acc, hair, dir, heads) {                      // heads：頭身�
   return f && (f.always || (hair && hair.rows)) ? f(acc, hair, dir, heads) || acc : acc;
 }
 
+/* 衣服依頭身比換圖（2026-12-16，條紋過膝襪在兩頭身走路時襪口被抽掉）：部件帶 heads：{ 頭身比: { y, rows } }，
+   在那個頭身比把 y、rows 換掉再走原本的流程（鏡像、側面／斜向的規則轉、寬肩、走路、抽列都照舊）。
+   換掉的版本名稱後面加「｜兩頭身」這類字尾（同 topHem() 的「｜hem」），viewPart() 等以名稱為鍵的快取才不會跟原本的混在一起；
+   它沒有手畫方向（VIEWS 用名稱查不到），所以只適合靠規則轉方向的部件（襪子、腿上的東西）。
+   twoHeadRows() 用同一個 state 疊圖，挑抽哪幾列時看到的就是換過的版本，所以可以畫成「抽完以後剛好留下想要的列」。
+   參考：Universal LPC Spritesheet Character Generator（https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator）
+   的 sheet_definitions 每件衣服對每種體型（male、female、child…）各指一張圖，體型差太多時不硬套同一張；
+   LPC 角色素體說明（https://opengameart.org/content/lpc-character-bases）也提到兒童體型跟其他體型位置不同、衣服要另外畫。
+   借鏡：同一件衣服依體型帶不同畫法，沒帶的就用預設那張；這裡沿用「一個欄位、沒有就照舊」的做法，不另開一張表。 */
+const HEADS_NAME = { 2: "｜兩頭身", 2.5: "｜兩頭半", 3: "｜三頭身" };
+const headsCache = new WeakMap();
+function byHeads(part, heads) {
+  const h = part && part.heads && part.heads[heads];
+  if (!h) return part;
+  let m = headsCache.get(part);
+  if (!m) headsCache.set(part, m = {});
+  return m[heads] || (m[heads] = (({ heads: _, ...rest }) => ({ ...rest, ...h, name: part.name + (HEADS_NAME[heads] || "｜" + heads) }))(part));
+}
+
 /* 把各圖層疊成一張 48×48（還沒做踏步下沉、兩頭身、左右翻轉） */
 /* 斜向兩腿交疊：不同部件（例如近側的褲管和遠側的鞋子）的描邊挨在一起時，遠側那格改成它旁邊的暗面，旁邊是空的就拿掉 */
 function legSeam(img, col) {
@@ -3073,7 +3092,7 @@ function compose(state) {
   img.over = new Uint8ClampedArray(12 * 48 * 4);            // 畫布上緣以上 12 列（render() 抽列後用）
   img.meta = { ch: Array(2304).fill(""), slot: Array(2304), key: Array(2304), z: Array(2304).fill(0), leg: Array(2304).fill(0), n: 0, worn: new Set() };   // 每一格是哪個圖層、哪個字元畫的（自動明暗、矮胖用）
   const walk = state.walk || 0;
-  const it = k => D.flip ? mirrorPart(PARTS[k].items[state.part[k]], k) : PARTS[k].items[state.part[k]];   // 面向右：先鏡像（見「面向右」）
+  const it = k => { const p = byHeads(PARTS[k].items[state.part[k]], state.heads); return D.flip ? mirrorPart(p, k) : p; };   // 先依頭身比換圖（byHeads），面向右再鏡像（見「面向右」）
   const wide = !side && !!it("body").wide, W = (key, part) => wide ? widePart(key, part) : part;
   const SW = (key, part) => side && it("body").wide ? sideWide(key, part) : part;   // 寬肩的側面：胸背各厚一格
   /* 頭髮、裙襬、長外套下襬的晃動：正面、背面左右；側面前後；斜向沿前後軸（左前是右上↔左下，左後是右下↔左上） */
@@ -3199,6 +3218,7 @@ function compose(state) {
     (x, y) => { const j = (y + OY) * 48 + x + OX; return j >= 0 && j < 2304 && img.meta.key[j] === "acc" && !!img.meta.ch[j]; }, "wing");
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
+  if (state.keepKeys) img.keys = img.meta.key;               // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
   delete img.meta;
   return img;
 }
@@ -3223,7 +3243,18 @@ function twoHeadRows(state) {
   const CUT = TWO_CUTS[state.heads];
   const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col, base.tuck]);
   if (twoCache.has(ck)) return twoCache.get(ck);
-  const ds = TWO_VIEWS.map(dir => new Uint32Array(compose({ ...base, dir, walk: 0, blink: 0, talk: 0 }).data.buffer));
+  const imgs = TWO_VIEWS.map(dir => compose({ ...base, dir, walk: 0, blink: 0, talk: 0, keepKeys: dir === 0 }));
+  const ds = imgs.map(im => new Uint32Array(im.data.buffer));
+  /* 部件指定不要抽的列（byHeads() 換上的版本帶 keep：rows 的第幾列，2026-12-16，條紋過膝襪的襪口）：
+     正面看得到那件衣服的格子（沒被裙子蓋住）才算，抽這列加價 2000；踏步多抽的那列（bob）也照這個挑 */
+  const keep = new Set();
+  for (const k of CLOTHK) {
+    const p = byHeads(PARTS[k].items[base.part[k] || 0], state.heads);
+    if (p && p.keep) for (const r of p.keep) {
+      const y = OY + p.y + r;
+      if (y >= 0 && y < 48 && imgs[0].keys.slice(y * 48, y * 48 + 48).includes(k)) keep.add(y);
+    }
+  }
   const del = new Set(), memo = new Map();
   const diff = (v, a, b) => {                                // 不一樣的格子越多、顏色差越大，越不該抽（金鈕釦、領結這種小細節才留得住）
     const k = (v * 48 + a) * 48 + b;
@@ -3274,7 +3305,7 @@ function twoHeadRows(state) {
     return out + Math.min(inl, keepLegs) < 2;
   };
   const W = [3, 2, 1, 1, 1];                                   // 正面最常看到，權重最高；左前其次
-  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0)), 0);
+  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0)), keep.has(y) ? 2000 : 0);
   const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
   const cheapest = band => {
     let best = -1, c = Infinity;
