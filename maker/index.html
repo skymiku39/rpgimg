@@ -3299,6 +3299,7 @@ const TWO_PREF = { torso: [24, 22, 31, 25, 32, 23, 30, 21, 27, 28, 26, 29, 33], 
 /* 抽幾列：兩頭身軀幹 6（上下半各最多 3）、腿 3；兩頭半（矮胖）軀幹 3（胸口有細節，上半最多 1、下半最多 2）、腿 2 */
 const TWO_CUTS = { 2: { torso: 6, legs: 3, up: 3, low: 3 }, 2.5: { torso: 3, legs: 2, up: 1, low: 2 } };
 const TWO_CHEST = 26;                                        // 軀幹的上半 y21–26、下半 y27–33，各有抽列上限，胸口和臀部都不會被抽光
+const TWO_DIAG = 100;                                         // 斜線格接連抽掉的加價（每格；見 twoHeadRows() 的 diag）
 const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方向是左邊的翻轉，抽列結果一樣
 const twoCache = new Map();
 function twoHeadRows(state) {
@@ -3368,8 +3369,25 @@ function twoHeadRows(state) {
     for (let r = near(y, 1); r <= 47 && out2(r); r = near(r, 1)) legY(r) ? inl++ : out++;
     return out + Math.min(inl, keepLegs) < 2;
   };
+  /* 斜線（2026-12-16，混搭檢查 M3）：冒險者的帶子、盜賊皮甲的斜背帶這種一格寬的斜線，連續抽掉兩三列，那一段就整段不見
+     （冒險者的帶子在兩頭身只剩接腰帶的一格）。每列先數「斜線格」：身體裡面、左右至少一邊不是同色（細），
+     上一列、下一列都只在斜對角接著同色（不是直線）。抽這列時，如果上一列或下一列已經抽掉，每個斜線格加價，
+     讓抽列隔一列錯開；隔列抽掉的斜線由 squash() 的 bridgeLines() 補成緩坡接起來。 */
+  const like = (a, b) => (a >>> 24) && (b >>> 24) && Math.max(Math.abs((a & 255) - (b & 255)), Math.abs((a >>> 8 & 255) - (b >>> 8 & 255)), Math.abs((a >>> 16 & 255) - (b >>> 16 & 255))) <= 64;
+  const diag = ds.map(d => Array.from({ length: 48 }, (_, y) => {
+    let n = 0;
+    if (y < 1 || y > 46) return 0;
+    for (let x = 1; x < 47; x++) {
+      const p = d[y * 48 + x], at = (yy, xx) => d[yy * 48 + xx];
+      if (!(p >>> 24) || [at(y, x - 1), at(y, x + 1), at(y - 1, x), at(y + 1, x)].some(q => !(q >>> 24))) continue;
+      if (like(at(y, x - 1), p) && like(at(y, x + 1), p)) continue;
+      const up = like(at(y - 1, x - 1), p) || like(at(y - 1, x + 1), p), dn = like(at(y + 1, x - 1), p) || like(at(y + 1, x + 1), p);
+      if (up && dn && !like(at(y - 1, x), p) && !like(at(y + 1, x), p)) n++;
+    }
+    return n;
+  }));
   const W = [3, 2, 1, 1, 1];                                   // 正面最常看到，權重最高；左前其次
-  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0)), keep.has(y) ? 2000 : 0);
+  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0) + (del.has(y - 1) || del.has(y + 1) ? diag[v][y] * TWO_DIAG : 0)), keep.has(y) ? 2000 : 0);
   const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
   const cheapest = band => {
     let best = -1, c = Infinity;
@@ -3388,6 +3406,50 @@ function twoHeadRows(state) {
   twoCache.set(ck, out);
   return out;
 }
+/* 斜線接回去（2026-12-16，混搭檢查 M3）：盜賊皮甲的斜背帶、冒險者的帶子這種斜著走的細線，抽掉中間的列以後，
+   上下兩段在橫的方向差兩格以上，連角都碰不到，就碎成一塊一塊。抽列前在這幾列一路連著（上一列、下一列在左右一格內有同色）的細線，
+   抽完上下保留的兩列之間如果斷開，就在下面保留的那列，從斷頭往上面那段的方向補同色的格子，補到兩段碰到角為止。
+   斜線因此變成「橫兩三格、往下一格」的緩坡（Bresenham 畫斜率小於 1 的線就是這樣），讀得出還是一條線。
+   參考：Kopf & Lischinski〈Depixelizing Pixel Art〉（https://johanneskopf.de/publications/pixelart/paper/pixel.pdf）
+   指出像素畫的細線靠「碰到角」連著，一斷就讀成散點；IEICE 的線畫縮小研究（https://global.ieice.org/en_transactions/Keyword/keyword=pixel%20line%20art）
+   用「允許形狀稍微變形」換線條連通。這裡借的是後者的取捨：寧可線斜得緩一點，也不要斷。
+   只補在身體裡面（補的格子本來就不透明、左右也不透明），輪廓不會變寬；描邊的顏色（跟透明相鄰的格子）不當細線，裙襬、袖子的外框不動；
+   直線（抽前就是上下同一欄）抽掉也還連著，不會補。 */
+function bridgeLines(data, src, del, to) {
+  const px = (y, x) => x < 0 || x > 47 || y < 0 || y > 47 ? 0 : (src[(y * 48 + x) * 4] << 24 | src[(y * 48 + x) * 4 + 1] << 16 | src[(y * 48 + x) * 4 + 2] << 8 | src[(y * 48 + x) * 4 + 3]) >>> 0;
+  const solid = (y, x) => (px(y, x) & 255) > 0;
+  const like = (a, b) => (a & 255) > 0 && (b & 255) > 0 && Math.max(Math.abs((a >>> 24) - (b >>> 24)), Math.abs((a >>> 16 & 255) - (b >>> 16 & 255)), Math.abs((a >>> 8 & 255) - (b >>> 8 & 255))) <= 64;   // 同一條線（明暗差一階也算：盜賊皮甲的背帶上端是暗紅）
+  const edge = (y, x) => !solid(y, x - 1) || !solid(y, x + 1) || !solid(y - 1, x) || !solid(y + 1, x);   // 跟透明相鄰：外框
+  for (let y = 0; y < 48; y++) {
+    if (!del.has(y) || del.has(y - 1) && y > 0) continue;   // 每一段連續抽掉的列只處理一次
+    let ya = y - 1, yb = y; while (yb < 48 && del.has(yb)) yb++;
+    if (ya < 0 || yb > 47) continue;
+    const seen = new Set();
+    for (let r = y; r < yb; r++) for (let x = 0; x < 48; x++) {
+      const p = px(r, x);
+      if (!(p & 255) || edge(r, x) || seen.has(p + ":" + x)) continue;
+      const run = (yy, k) => { let n = 1; for (let i = k - 1; like(px(yy, i), p); i--) n++; for (let i = k + 1; like(px(yy, i), p); i++) n++; return n; };
+      const nb = (rr, xx) => like(px(rr, xx - 1), p) || like(px(rr, xx), p) || like(px(rr, xx + 1), p);
+      if (!nb(r - 1, x) || !nb(r + 1, x)) continue;          // 上下都接著同色：一路連著的細線
+      if (run(r, x) > 2) continue;                           // 線本身要細（一列最多兩格），一片色塊（領口的皮膚）不算
+      /* 這條線在上面保留列（ya）、下面保留列（yb）的格子，只看這一段附近（左右各 4 格） */
+      const U = [], L = [];
+      for (let k = x - 4; k <= x + 4; k++) { if (like(px(ya, k), p)) U.push(k); if (like(px(yb, k), p)) L.push(k); }
+      for (let k = x - 4; k <= x + 4; k++) seen.add(p + ":" + k);
+      if (!U.length || !L.length) continue;
+      let bu = 0, bl = 0, gap = 99;
+      for (const u of U) for (const l of L) if (Math.abs(u - l) < gap) { gap = Math.abs(u - l); bu = u; bl = l; }
+      if (gap <= 1) continue;                                // 抽完還碰得到角
+      const s = bu < bl ? -1 : 1, fill = [];
+      for (let k = bl + s; k !== bu; k += s) fill.push(k);       // 補到跟上面那段碰到角（最後一格在 bu 旁邊一格）
+      if (fill.some(k => !solid(yb, k) || edge(yb, k))) continue;   // 只補在身體裡面
+      if (run(yb, bl) > 3 || run(ya, bu) > 3) continue;     // 接到腰帶、領口這種橫線：不是斷掉的斜線，不補（補了會變成一塊色塊）
+      if (fill.length > yb - y) continue;                    // 一列最多斜一格：補的格數超過抽掉的列數，就不是這條斜線斷開（例如接到腰帶那種橫線），不補
+      const w = to[yb];
+      for (const k of fill) data.set([p >>> 24, p >>> 16 & 255, p >>> 8 & 255, p & 255], (w * 48 + k) * 4);
+    }
+  }
+}
 /* 抽掉 del 裡的列，下面的不動、上面的往下補。
    背後部位（尾巴、翅膀）不參與挑列（twoHeadRows），斜斜接到身體的那一段可能整段被抽掉，尾巴就浮在半空（兩頭身配禮服的貓尾）。
    抽完後如果背後部位原本貼著身體的一塊分出了浮空的一塊（上下左右都沒貼著身體或衣服），就把被抽掉的列裡背後部位的格子
@@ -3397,6 +3459,7 @@ function squash(img, del) {
   let w = 47;
   for (let y = 47; y >= 0; y--) { to[y] = w; if (!del.has(y)) { out.set(src.subarray(y * 192, y * 192 + 192), w * 192); w--; } }
   img.data.set(out);
+  bridgeLines(img.data, src, del, to);
   if (!mask || !mask.some(Boolean)) return;
   const nm = new Uint8Array(2304);
   for (let y = 0; y < 48; y++) if (!del.has(y)) nm.set(mask.subarray(y * 48, y * 48 + 48), to[y] * 48);
