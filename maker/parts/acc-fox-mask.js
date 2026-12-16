@@ -84,5 +84,26 @@
     }
     return 0;
   };
-  FIT[NAME] = (acc, hair) => { const k = hair && hair.rows ? crownTop(hair) : 0; return k > 0 ? { ...acc, y: acc.y + k } : acc; };
+  /* 側面（近側）的綁繩尾巴（第 19–20 欄）畫在後腦外框外面，頭髮窄的時候凸出後腦 1–2 格（2026-12-16，混搭 U13）：
+     只留在那一列頭髮（瀏海圖層）最右一格以內，沒有頭髮的列以頭的外框（第 18 欄）為準。 */
+  const hairR = (hair, y) => {
+    if (!hair || !hair.rows) return 18;
+    const r = hair.rows[y - hair.y], x0 = hair.x || 0; let R = 18;
+    if (r) for (let c = 0; c < r.length; c++) if (r[c] !== ".") { R = Math.max(R, x0 + c); if (hair.mirror === "both") R = Math.max(R, 23 - x0 - c); }
+    return R;
+  };
+  FIT[NAME] = (acc, hair, dir) => {
+    const k = hair && hair.rows ? crownTop(hair) : 0;
+    let out = k > 0 ? { ...acc, y: acc.y + k } : acc;
+    /* 面向右的側面只從頭頂露出兩個耳尖（rside）。頭髮比耳尖高（爆炸頭、刺頭的髮尖）時耳尖落在頭髮裡面，變成嵌在頭髮上的零碎色塊：
+       耳尖最上面那一列（尖端）落在瀏海圖層的格子上就整組不畫（面具在遠側，被頭髮擋住）；
+       下面那一列本來就壓在頭頂的描邊上，不算。後髮（包包頭）看不到，見 notes/2026-12-16-accessory-combos.md。 */
+    if (dir === "side" && acc.mir && hair && hair.rows) {
+      const x0 = hair.x || 0, hit = out.rows.slice(0, 1).some((row, r) => { const hr = hair.rows[out.y + r - hair.y]; if (!hr) return false;
+        return [...row].some((ch, c) => ch !== "." && ((hr[c - x0] || ".") !== "." || (hair.mirror === "both" && (hr[23 - x0 - c] || ".") !== "."))); });
+      if (hit) return { ...out, rows: out.rows.map(r => r.replace(/[^.]/g, ".")) };
+    }
+    if (dir === "side" && !acc.mir) out = { ...out, rows: out.rows.map((row, r) => [...row].map((ch, c) => ch === "r" && c > hairR(hair, out.y + r) ? "." : ch).join("")) };
+    return out;
+  };
 })();
