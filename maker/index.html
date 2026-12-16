@@ -2063,9 +2063,51 @@ function handOf(key, part) {
   if (handCache.has(h)) return handCache.get(h);
   const o = {};
   if ("back" in h) o.back = flipView(h.back);
-  for (const d of ["side", "diag", "bdiag"]) if ("r" + d in h) o[d] = h["r" + d]; else if (d in h) o[d] = HAIR_KEYS.includes(key) ? autoRelight(h[d], d) : h[d];
+  for (const d of ["side", "diag", "bdiag"]) if ("r" + d in h) { const rr = relitFrom(h[d], h["r" + d]); o[d] = rr ? { ...h["r" + d], rows: rr } : h["r" + d]; }
+    else if (d in h) o[d] = HAIR_KEYS.includes(key) ? autoRelight(h[d], d) : h[d];
   handCache.set(h, o);
   return o;
+}
+/* 面向右的明暗（2026-12-16，混搭檢查 U14）：外掛檔的 relit()／withR() 把 r 版做成「整張 1、3 對調」，但 1、3 不一定是左右的光：
+   頭盔、頭巾最下面整列的 3 是底下的影子，頭巾背面的直褶 3 是材質，對調後變成亮邊、亮褶（騎士頭盔的奶油色下緣、修女頭巾的淺灰下緣與褶線）。
+   relight13() 只對調「左右的明暗」：每一段連著的 1、2、3 裡，貼著左緣的 1、貼著右緣的 3、緊挨著的 13（稜線）；
+   段裡只有 3、而且 3 佔一半以上（底下的影子帶），或只有 1、佔一半以上（妖精翅膀的膜、頂上的亮帶），長度 3 格以上的整段不動；
+   夾在 2 中間的 1、3（褶線、中縫）不動。handOf() 遇到由整張對調做出來的 r 版（relitFrom()）就改用這個重算；r 版另外畫過輪廓的照原圖。 */
+const SHADES = "123";
+function relight13(row) {
+  const n = row.length, out = [...row], keep = new Uint8Array(n);
+  for (let i = 0; i < n;) {
+    if (!SHADES.includes(row[i])) { i++; continue; }
+    let j = i; while (j < n && SHADES.includes(row[j])) j++;
+    const seg = row.slice(i, j), L = j - i, c1 = seg.split("1").length - 1, c3 = seg.split("3").length - 1;
+    if (L >= 3 && (!c1 && c3 * 2 > L || !c3 && c1 * 2 > L)) keep.fill(1, i, j);
+    i = j;
+  }
+  for (let i = 0; i < n;) {
+    const c = row[i];
+    if (c !== "1" && c !== "3" || keep[i]) { i++; continue; }
+    let j = i; while (j < n && row[j] === c) j++;
+    const prev = row[i - 1] || ".", next = row[j] || ".";
+    const lateral = c === "1" ? !SHADES.includes(prev) || next === "3" : !SHADES.includes(next) || prev === "1";
+    if (lateral) out.fill(c === "1" ? "3" : "1", i, j);
+    i = j;
+  }
+  return out.join("");
+}
+/* r 版是不是由 side 等「整張 1、3 對調」來的：每一格不是對調後的字，就得是原本那格的 1、3 沒動（例如維京角盔的角 h，對調之後才換成 1）。
+   是的話回傳 relight13() 重算的列（沒動的格照 r 版）；r 版另外畫過的回傳 null */
+const swap13 = r => r.replace(/[13]/g, c => c === "1" ? "3" : "1");
+function relitFrom(v, r) {
+  if (!v || !r || !v.rows || !r.rows || v.rows.length !== r.rows.length || !/[13]/.test(v.rows.join(""))) return null;
+  const out = [];
+  for (let i = 0; i < v.rows.length; i++) {
+    const b = v.rows[i].trim(), rr = r.rows[i].trim(), s = swap13(b);
+    if (b.length !== rr.length) return null;
+    const re = [...relight13(b)];
+    for (let c = 0; c < b.length; c++) if (rr[c] !== s[c]) { if (rr[c] === b[c] && "13".includes(b[c])) re[c] = rr[c]; else return null; }
+    out.push(re.join(""));
+  }
+  return out;
 }
 /* 沒有 r 版的手畫頭髮，面向右時頭頂（側面、左前 y5 以上，左後 y7 以上）的亮面 1 換到頭的另一邊，翻轉後高光才留在左上
    （照 parts/hair-more.js 的 relight()：側面以第 23−c 欄、斜向以 24−c 欄對調；目標格是 2、3 才換，暗線和描邊不動） */
@@ -2754,15 +2796,15 @@ function swayHem(part, dx, dy = 0, open, stand) {
 /* 加高的帽子：兩頭半、兩頭身抽列後頭往下移，畫布上面空出好幾列，帽子可以畫得比三頭身高。
    部件帶 tall（或 window.TALL["名稱"]，見 parts/tall.js）：{ 方向: { cut, rows } }，把該方向前 cut 列換成 rows（往上多出來的列 y 往上算）。三頭身不套。
    面向右（flip）只會是右前、右、右後：part 已經是鏡像角色的左前、左、左後（V() 用 r 版手畫），整張圖最後還會翻一次，
-   所以加高的列不左右反過來（2026-12-09 修正：原本在這裡反一次、整張又翻一次，加高部分左右相反），只照 withR() 把亮面 1、暗面 3 對調；
+   所以加高的列不左右反過來（2026-12-09 修正：原本在這裡反一次、整張又翻一次，加高部分左右相反），只用 relight13() 對調左右的明暗（2026-12-16）；
    部件可以另外給 rside、rdiag、rbdiag（照面向左的座標畫「鏡像後的角色」）。 */
-const relit13 = r => r.replace(/[13]/g, c => c === "1" ? "3" : "1");
+
 function tallAcc(part, src, dir, flip, heads) {
   const tall = src && heads < 3 && (src.tall || (window.TALL || {})[src.mir || src.name]);
   const t = tall && (tall[dir] || tall.front);
   if (!t || !part || !part.rows) return part;
   const r = flip && tall["r" + dir];
-  const rows = r ? r.rows : flip ? t.rows.map(relit13) : t.rows, cut = r ? r.cut : t.cut;
+  const rows = r ? r.rows : flip ? t.rows.map(relight13) : t.rows, cut = r ? r.cut : t.cut;
   return { ...part, y: part.y - (rows.length - cut), rows: rows.concat(part.rows.slice(cut)) };
 }
 function fitAcc(acc, hair, dir, heads) {                      // heads：頭身比（3、2.5、2），配件要依頭身換圖時用（長白鬍子的短版）；f.always：沒有瀏海（光頭）也呼叫
@@ -3067,7 +3109,7 @@ function wingView(it, dir, flip, sdx) {
     const vs = it.views || {};
     v = dir === "front" ? it : (flip && vs["r" + dir]) || vs[dir];
     if (!v) return null;
-    if (flip && dir !== "front" && dir !== "back" && litLeft(v.rows)) v = { ...v, rows: v.rows.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1")) };
+    if (flip && dir !== "front" && dir !== "back" && litLeft(v.rows)) v = { ...v, rows: v.rows.map(relight13) };
     v = { name: it.name, ...v };
     wingCache.set(ck, v);
   }
