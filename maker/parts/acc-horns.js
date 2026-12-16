@@ -115,14 +115,27 @@
      角尖整個落在頭髮裡，畫出來是一小塊貼在髮尖上、被畫布上緣切掉的色塊。角在額頭前面、頭髮比角尖還高時從後面本來就看不到，
      所以三頭身這幾個方向，角尖三分之二以上的格子落在頭髮裡、而且角尖最下面那列的頭髮是一整片（第 6–17 欄有 6 格以上）時整支不畫。
      呆毛短髮的呆毛（3 格寬）、亂翹、刺刺短髮只蓋到一部分，角尖照舊露出來。兩頭半、兩頭身換成 TALL 的七列長角，照舊。
-     武士髻這類後髮的髻也會蓋到，但 ACC_FIT 只拿得到瀏海，看不到後髮，沒處理。 */
-  FIT["獨角"] = (acc, hair, dir, heads) => {
+     2026-12-16：主程式的 fitAcc() 多傳第五個參數（後髮），武士髻、包包頭這類從頭頂後面冒出來、蓋在瀏海上面的髻（後髮的 over）
+     也算：角尖三分之二以上落在髻裡就整支不畫（髻比角尖高、在角的後面，從背後看不到角；以前角尖從髻的缺角露出一兩格、像落單的像素）。
+     髻只有 4 格寬，不套「一整片 6 格」那條。 */
+  FIT["獨角"] = (acc, hair, dir, heads, back) => {
     const out = sink(acc, hair);
     if (heads < 3 || (dir !== "back" && dir !== "bdiag")) return out;
-    const h = grid(hair), a = grid(out), hr = y => h.g[y - h.y0];
-    let n = 0, all = 0;
-    a.g.forEach((row, r) => row.forEach((ch, c) => { all += ch !== "."; n += ch !== "." && !!hr(a.y0 + r) && hr(a.y0 + r)[c] !== "."; }));
+    const a = grid(out);
+    const cover = p => {                                        // 角尖有幾格落在 p 裡
+      const h = grid(p), hr = y => h.g[y - h.y0];
+      let n = 0, all = 0;
+      a.g.forEach((row, r) => row.forEach((ch, c) => { all += ch !== "."; n += ch !== "." && !!hr(a.y0 + r) && hr(a.y0 + r)[c] !== "."; }));
+      return { n, all, hr };
+    };
+    const blank = { ...out, rows: out.rows.map(r => ".".repeat(r.length)) };
+    if (back && back.over && back.over.rows) {
+      const b = cover({ ...back.over, x: back.x, mirror: back.mirror });
+      if (b.all && b.n * 3 >= b.all * 2) return blank;
+    }
+    if (!hair || !hair.rows) return out;
+    const { n, all, hr } = cover(hair);
     const bot = hr(a.y0 + a.g.length - 1), wide = bot ? bot.slice(6, 18).filter(ch => ch !== ".").length : 0;
-    return n * 3 >= all * 2 && wide >= 6 ? { ...out, rows: out.rows.map(r => ".".repeat(r.length)) } : out;
+    return n * 3 >= all * 2 && wide >= 6 ? blank : out;
   };
 })();

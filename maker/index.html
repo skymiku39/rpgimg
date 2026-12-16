@@ -2822,9 +2822,9 @@ function tallAcc(part, src, dir, flip, heads) {
   const rows = r ? r.rows : flip ? t.rows.map(relight13) : t.rows, cut = r ? r.cut : t.cut;
   return { ...part, y: part.y - (rows.length - cut), rows: rows.concat(part.rows.slice(cut)) };
 }
-function fitAcc(acc, hair, dir, heads) {                      // heads：頭身比（3、2.5、2），配件要依頭身換圖時用（長白鬍子的短版）；f.always：沒有瀏海（光頭）也呼叫
-  const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];
-  return f && (f.always || (hair && hair.rows)) ? f(acc, hair, dir, heads) || acc : acc;
+function fitAcc(acc, hair, dir, heads, back) {                // heads：頭身比（3、2.5、2），配件要依頭身換圖時用（長白鬍子的短版）；f.always：沒有瀏海（光頭）也呼叫
+  const f = acc && acc.rows && (window.ACC_FIT || {})[acc.mir || acc.name];   // back：後髮（2026-12-16 起，獨角在背面要看武士髻這類頭頂的髻）
+  return f && (f.always || (hair && hair.rows)) ? f(acc, hair, dir, heads, back) || acc : acc;
 }
 
 /* 衣服依頭身比換圖（2026-12-16，條紋過膝襪在兩頭身走路時襪口被抽掉）：部件帶 heads：{ 頭身比: { y, rows } }，
@@ -3318,7 +3318,7 @@ function compose(state) {
     else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
       const n0 = img.meta.n;
-      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads), key, state.col, null, "acc");
+      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads, V("back", it("back"))), key, state.col, null, "acc");
       const src = PARTS[key].items[state.part[key]];
       if (img.meta.n > n0 && wornAcc(src)) img.meta.worn.add(img.meta.n);         // 戴在身上的配件：兩頭半撐寬時 y19 以下跟著身體搬（plump()）
       const mh = src && (window.MASK_HAIR || {})[src.name];
@@ -3563,6 +3563,31 @@ function squash(img, del) {
   }
 }
 
+/* 三頭身頭頂的空間（2026-12-16，混搭檢查 P6、P7）：三頭身沒有抽列，畫布上緣（部件 y-2）以上的格子原本整個丟掉，
+   爆炸頭上的光環只能壓在頭頂、背面只剩一列。兩頭半、兩頭身用抽列空出來的 img.over；三頭身改成整個角色往下移，把 img.over 最下面幾列畫進來。
+   往下移幾列：八個方向站姿的 img.over 裡最高用到第幾列（need），和腳底下還剩幾列（room：踏步時往前踩的腳會多伸一列，所以站姿最低到 y45 才剩一列），取小的。
+   八個方向一起算，轉方向、走路時角色不會跳一格；沒有畫到畫布上面的組合 need 是 0，位置跟以前完全一樣。
+   一般的鞋子站姿最低 y45，所以最多下移一列；厚底鞋、木屐站姿到 y46，不下移（畫布上面的格子照舊切掉）。
+   參考：https://tobishima.itch.io/tf-tallspritemz 、https://store.rpgmakerofficial.com/products/sprite-height-modifier-mz
+   （借鏡：MZ 的角色圖以格子下緣對齊，要更高的頭頂只能換更高的格子或把身體重新排；這裡格子固定 48×48，
+   所以只把腳底下用不到的那一列讓給頭頂，不拉伸身體） */
+const roomCache = new Map();
+function headRoom(state) {
+  const part = { ...state.part, face: 0, mouth: 0 };            // 表情、嘴不會畫到頭頂上面或腳底
+  const ck = JSON.stringify([part, !!state.gap]);
+  if (roomCache.has(ck)) return roomCache.get(ck);
+  let need = 0, bot = 0;
+  for (let dir = 0; dir < 8; dir++) {
+    const img = compose({ ...state, part, dir, walk: 0, blink: 0, talk: 0, heads: 3 });
+    for (let k = 1; k <= 12 && k > need; k++) { const o = (12 - k) * 192; for (let x = 0; x < 48; x++) if (img.over[o + x * 4 + 3]) { need = k; break; } }
+    for (let y = 47; y > bot; y--) { let f = 0; for (let x = 0; x < 48; x++) if (img.data[(y * 48 + x) * 4 + 3]) { f = 1; break; } if (f) { bot = y; break; } }
+  }
+  const s = { s: Math.max(0, Math.min(need, 46 - bot)), need };
+  if (roomCache.size > 3000) roomCache.clear();
+  roomCache.set(ck, s);
+  return s;
+}
+
 function render(state) {
   const D = DIRS[state.dir || 0], walk = state.walk || 0;
   const two = state.heads !== 3;
@@ -3575,9 +3600,29 @@ function render(state) {
       const y = r - 12 + del.size;
       if (y >= 0) for (let x = 0; x < 48; x++) { const i = (r * 48 + x) * 4; if (img.over[i + 3] && !img.data[(y * 48 + x) * 4 + 3]) img.data.set(img.over.subarray(i, i + 4), (y * 48 + x) * 4); }
     }
-  } else if (walk) {                                         // 踏步時上半身下沉一格
-    for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
-    img.data.fill(0, 0, 192);
+  } else {
+    if (walk) {                                              // 踏步時上半身下沉一格
+      for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
+      img.data.fill(0, 0, 192);
+    }
+    const { s, need } = headRoom(state);                     // 三頭身頭上的東西超出畫布：整個角色往下移 s 列，畫布上面的格子跟著頭畫進來（見 headRoom()）
+    if (s) {
+      img.data.copyWithin(s * 192, 0, (48 - s) * 192);
+      img.data.fill(0, 0, s * 192);
+    }
+    if (need) {
+      const b = walk ? 1 : 0;                                // 踏步時頭已經下沉一格；最上面那列照舊留空，站姿、踏步畫進來的列一樣多，走路時頭上的東西不會忽長忽短
+      for (let r = 12 - s; r < 12; r++) {
+        const y = r - 12 + s + b;
+        for (let x = 0; x < 48; x++) { const i = (r * 48 + x) * 4; if (img.over[i + 3] && !img.data[(y * 48 + x) * 4 + 3]) img.data.set(img.over.subarray(i, i + 4), (y * 48 + x) * 4); }
+      }
+      /* 腳底的空位不夠（厚底鞋、木屐）：畫不進來的下一列直接蓋在角色最上面那列（壓扁一列）。
+         例如抬到 y-3 的光環，沒有這步只剩底下兩列的圈、在爆炸頭上變成兩個點；蓋上去就跟抬之前一樣是一條圈頂 */
+      if (s < need) {
+        const r = 11 - s;
+        for (let x = 0; x < 48; x++) { const i = (r * 48 + x) * 4; if (img.over[i + 3]) img.data.set(img.over.subarray(i, i + 4), (b * 48 + x) * 4); }
+      }
+    }
   }
   if (D.flip) for (let y = 0; y < 48; y++) for (let x = 0; x < 24; x++) for (let k = 0; k < 4; k++) {
     const a = (y * 48 + x) * 4 + k, b = (y * 48 + 47 - x) * 4 + k, t = img.data[a];
