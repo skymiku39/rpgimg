@@ -44,7 +44,8 @@
     "....O33O32222223O33O....",
     ".....OO.O222222O.OO.....",                 // y29 手套下緣
   ].concat(LOW);
-  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", rows: SUIT } });
+  /* feet:true（2026-12-16）：太空衣自己畫了靴子，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從靴子下面露出來 */
+  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT } });
 
   /* 背面：背包蓋住整片背（第 7–16 欄），上緣 y21、下緣 y28，中間一條配色的帶子；手臂的內側描邊跟背包的邊共用 */
   const BACK = [

@@ -1518,6 +1518,10 @@ PARTS.suit = { label:"全套", slot:"suit", items: [
   { name:"禮服", y:19, rows: rowsOf("top", "細肩帶").slice(0, 7).concat([".....OSO22222222OSO....."], rowsOf("bottom", "禮服長裙")) },
 ]};
 const LOCKED_BY_SUIT = ["top", "coat", "bottom"];
+/* 連腳的全套（2026-12-16）：部件帶 feet:true（太空衣、動物睡衣）表示畫了腳，再鎖住襪子、鞋子，不畫也不能換。
+   不鎖的話鞋子會從全套的腳下露出來：左前站姿每雙鞋露 2–3 格，厚底鞋、木屐、鐵靴、雨靴在正面、背面露出鞋底；
+   斜向、側面走路時全套的腿跟鞋子各走各的規則，鞋襪從兩腿之間露出一塊深色（混搭檢查 U19）。 */
+const lockedBy = suit => !suit || !suit.rows ? [] : suit.feet ? [...LOCKED_BY_SUIT, "socks", "shoes"] : LOCKED_BY_SUIT;
 const SHOW = ["front", "back", "face", "mouth", "suit", "top", "coat", "bottom", "under", "body", "socks", "shoes", "acc", "acc2", "wing"];
 /* 背後（2026-12-09）：翅膀與尾巴，部件在 parts/wings-tails.js（EXTRA），每個方向都手畫（it.views），畫法見 wingView() */
 PARTS.wing = { label:"背後", slot:"wing", items: [{ name:"無" }] };
@@ -3142,7 +3146,7 @@ function compose(state) {
       const g = gs ? { ...h, rows: h.rows.map((r, i) => r.replace(/S/g, gs[Math.min(i, gs.length - 1)])) } : h;
       stamp(img, walk ? { ...g, x: walk === 1 ? 2 : -2 } : g, gs ? PARTS[gk].slot : "skin", state.col, null, "hand");
     }
-    else if (suited && LOCKED_BY_SUIT.includes(key)) continue;
+    else if (suited && lockedBy(it("suit")).includes(key)) continue;
     else if (key === "under") {                              // 有穿衣服的那一半不畫內衣褲，免得從衣服縫隙露出來
       const hasTop = suited || !!it("top").rows, hasBottom = suited || !!it("bottom").rows;
       stamp(img, V("under", it("under")), "under", state.col, (x, y) => y <= 26 ? hasTop : hasBottom, "under");
@@ -3510,7 +3514,7 @@ function build() {
     any = true;
     const outer = el("section"), h = el("h2", "", P.label);
     let sec = outer;
-    if (suit.rows && LOCKED_BY_SUIT.includes(key)) {         // 穿全套時鎖住
+    if (lockedBy(suit).includes(key)) {                      // 穿全套時鎖住（連腳的全套連襪子、鞋子一起鎖）
       const off = el("button", "", "脫掉全套");
       off.onclick = () => { pickPart("suit", 0); refresh(); };
       const note = el("div", "lock", `正在穿全套「${suit.name}」，${P.label}不能換。`);
