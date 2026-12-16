@@ -33,11 +33,13 @@ window.PRESETS = [
     col: { hair:"#6b4a3a", skin:"#ffdcc0", eye:"#3a6fd8", top:"#c83c46", accent:"#fafafc", tie:"#e8c040", coat:"#3a6fd8",
            suit:"#3c4a7c", bottom:"#6b4a3a", under:"#fafafc", socks:"#3c3a48", shoes:"#603834", acc:"#e8c040", acc2:"#f8e070" } },
 
+  /* 騎士（2026-12-16 改）：原本是鎧甲全套＋斗篷，但全套會鎖住上衣、外套、下身（LOCKED_BY_SUIT），說明寫的藍披風八個方向都看不到
+     （混搭檢查 U15）。改成可以疊外套的「鎧甲」上衣＋配套的「鎧甲裙」＋勇者披風（跟勇者的短斗篷區別），腳換成鐵靴，跟說明一致。 */
   { name: "騎士", group: "冒險者", note: "銀色鎧甲、藍披風、頭盔",
-    part: { front:"後梳短髮", back:"無", face:"粗眉", mouth:"一字嘴", top:"無", coat:"斗篷", suit:"鎧甲全套", bottom:"無",
-            under:"汗衫＋平口褲", body:"寬肩", socks:"無", shoes:"長靴", acc:"騎士頭盔", acc2:"無" },
-    col: { hair:"#ecc878", skin:"#f6c8a0", eye:"#2f9e6e", top:"#fafafc", accent:"#3c4a7c", tie:"#e8c040", coat:"#34406e",
-           suit:"#9aa0ac", bottom:"#34406e", under:"#fafafc", socks:"#3c3a48", shoes:"#2e2c38", acc:"#c0c6d0", acc2:"#f8e070" } },
+    part: { front:"後梳短髮", back:"無", face:"粗眉", mouth:"一字嘴", top:"鎧甲", coat:"勇者披風", suit:"無", bottom:"鎧甲裙",
+            under:"汗衫＋平口褲", body:"寬肩", socks:"無", shoes:"鐵靴", acc:"騎士頭盔", acc2:"無" },
+    col: { hair:"#ecc878", skin:"#f6c8a0", eye:"#2f9e6e", top:"#9aa0ac", accent:"#3c4a7c", tie:"#e8c040", coat:"#34406e",
+           suit:"#9aa0ac", bottom:"#9aa0ac", under:"#fafafc", socks:"#3c3a48", shoes:"#9aa0ac", acc:"#c0c6d0", acc2:"#f8e070" } },
 
   { name: "魔法師", group: "冒險者", note: "深紫長袍、同色魔女帽",
     part: { front:"姬髮式", back:"超長髮", face:"鳳眼", mouth:"跟表情", top:"無", coat:"無", suit:"法師長袍", bottom:"無",
