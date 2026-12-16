@@ -3081,6 +3081,22 @@ function maskHair(img, z, face, topOnly, strictBack, col) {         // strictBac
     }
     if (!touches && blob.length <= 6 && blob.every(beside)) for (const j of blob) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; }
   }
+  /* 帽身旁邊、跟頭髮連著的髮尖（2026-12-16，神官帽配刺刺短髮、主角刺頭）：上面那條只擦落單的小撮，髮根連著頭髮的髮尖擦不到，
+     從神官帽的斜邊旁一路豎到帽頂附近。帽子主體旁邊（同上 beside()）、比帽口（最寬那列的最後一列 yr）高出三列以上的頭髮擦掉，
+     帽口旁邊三列（光頭、平頭的後腦輪廓在 yr-3，鮑伯頭的頭頂在 yr-2）照舊露出來；擦掉之後露出來的上緣、側緣換成頭髮的描邊色。
+     參考：Stardew Valley 每頂帽子帶一個「顯示原本頭髮／換成戴帽的髮型／不顯示頭髮」的設定（https://stardewvalleywiki.com/Modding:Hats）；
+     Starbound 的帽子帶遮罩（見 HANDOFF 參考表）。這裡不替每頂帽子各畫遮罩，把遮罩定成「帽子主體旁邊、帽口以上三列」。 */
+  const yr = hi.reduce((b, h, y) => h - lo[y] === wmax ? y : b, 0), tall = [];   // 帽口：最寬那列的最後一列（神官帽背後垂下的帶子比帽口窄，不算）
+  /* 頭的寬度：帽口下面三列裡皮膚（臉、光頭的頭皮）的左右範圍。頭殼的描邊在這個範圍外一格，照舊留著
+     （光頭、平頭斜前的後腦在帽口上面四列，只靠列數會被擦掉）；看不到皮膚的背面不限。只擦瀏海圖層：丸子頭、武士髻的髻是後髮，本來就在頭頂兩角。 */
+  let sl = 99, sr = -1;
+  for (let j = (yr + 1) * 48; j < Math.min(48, yr + 4) * 48; j++) if (m.ch[j] && m.slot[j] === "skin") { sl = Math.min(sl, j % 48); sr = Math.max(sr, j % 48); }
+  for (let j = 0; j < (yr - 3) * 48; j++) if (isHair(j) && m.key[j] === "front" && beside(j) && (sr < 0 || j % 48 < sl - 1 || j % 48 > sr + 1)) tall.push(j);
+  for (const j of tall) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; }
+  const cut = new Set(tall);
+  for (const g of tall) for (const j of [g + 48, g - 1, g + 1]) if (j >= 0 && j < 2304 && !cut.has(j) && isHair(j) && m.ch[j] !== "O") {
+    m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4);
+  }
 }
 
 /* ---------- 背後（翅膀、尾巴，parts/wings-tails.js） ----------
