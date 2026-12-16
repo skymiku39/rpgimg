@@ -3181,6 +3181,13 @@ function coatSpans(part) {
   });
   return out;
 }
+/* 部件第 r 列每個非空格子在畫布上的欄與字元（座標同 coatSpans()）：[[x, 字元], …] */
+function cellsOf(part, r) {
+  const out = [], row = part.rows[r], x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
+  const y = part.y + r, dx = (sh && y >= sh.from && y <= sh.to ? sh.dx : 0) + (part.ox || 0);
+  for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) out.push([(f ? 23 - (x0 + c) : x0 + c) + dx, row[c]]);
+  return out;
+}
 function compose(state) {
   const D = DIRS[state.dir || 0], dir = D.view, side = dir === "side", back = dir === "back" || dir === "bdiag";
   const img = new ImageData(48, 48);
@@ -3259,8 +3266,30 @@ function compose(state) {
       const th = !bp.over && topHem(it("top"));
       if (th) { const hv = V("top", th); stamp(img, th.sway ? swayHem(hv, sdx, sdy, false, null, state.cut) : hv, "top", state.col, coat.rows ? coatClip(coat) : null, "top"); }
     }
-    else if (key === "bottom" && coat.cover)                 // 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來
-      stamp(img, V("bottom", it("bottom")), "bottom", state.col, (x, y) => y <= coat.cover && (side ? (x < 9 || x > 16) : dg ? (x < 7 || x > 14) : (x < 7 || x > 16)), "bottom");
+    /* 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來。
+       外套下襬以下（2026-12-16，混搭檢查 U2、U3、U6）：長裙、袴從外套下面露出來的那段不寬過外套最下面那列，
+       以前裙襬整片張開，兩頭半抽列後只剩一條比外套寬的扁帶；露出來的只有描邊（蓬蓬裙的下緣）時整段不畫，免得下襬下面多一條深色線 */
+    else if (key === "bottom" && coat.cover) {
+      const b = V("bottom", it("bottom")), cs = coatSpans(coat), cy = Math.max(...cs.keys()), fb = it("bottom");
+      const skirt = !!fb.rows && (fb.cat === "裙子" || ["袴"].concat(CATS.bottom["裙子"]).includes(PARTS.bottom.items[state.part.bottom].name));   // 只管裙子與袴；褲子走路時腿會伸出外套寬度，不裁
+      const hem = (x, y) => { const sp = skirt && y > coat.cover && cs.get(Math.min(y, cy)); return !!sp && (x < sp[0] || x > sp[1]); };
+      const below = [], cut = [];                            // 外套下襬以下、寬度範圍內看得到的下身字元；被裁掉的那一側補描邊的格子
+      if (b && b.rows) b.rows.forEach((row, r) => {
+        const y = b.y + r, cs0 = cellsOf(b, r), sp = skirt && y > coat.cover && cs.get(Math.min(y, cy));
+        if (y > cy) for (const [x, ch] of cs0) if (!hem(x, y)) below.push(ch);
+        if (sp) for (const [e, out] of [[sp[0], x => x < sp[0]], [sp[1], x => x > sp[1]]])
+          if (cs0.some(([x]) => out(x)) && cs0.some(([x]) => x === e)) cut.push([e, y]);
+      });
+      const edge = skirt && below.length > 0 && below.every(ch => ch === "O");
+      stamp(img, b, "bottom", state.col, (x, y) => y <= coat.cover ? (side ? (x < 9 || x > 16) : dg ? (x < 7 || x > 14) : (x < 7 || x > 16))
+        : edge && y > cy || hem(x, y), "bottom");
+      if (!edge && cut.length) {                             // 裁掉的裙襬側邊補上描邊，不然紅色直接碰到背景
+        const x0 = Math.min(...cut.map(c => c[0])), y0 = Math.min(...cut.map(c => c[1])), y1 = Math.max(...cut.map(c => c[1]));
+        const w = Math.max(...cut.map(c => c[0])) - x0 + 1, rows = Array.from({ length: y1 - y0 + 1 }, () => Array(w).fill("."));
+        for (const [x, y] of cut) rows[y - y0][x - x0] = "O";
+        stamp(img, { x: x0, y: y0, rows: rows.map(r => r.join("")) }, "bottom", state.col, (x, y) => y <= cy, "bottom");
+      }
+    }
     /* 披在身後的斗篷（backCover：吸血鬼斗篷、勇者披風，2026-12-12，混搭檢查 M12）：背面、左後（右後）整片蓋住身體，
        比斗篷寬的下身（紗裙、寬肩的蓬蓬裙）在斗篷有畫的那幾列不畫到斗篷輪廓外面，不然腰的高度左右各多出一格裙子；側面只裁背後那一邊。
        只裁到 y33（臀部）：再下面是長裙、禮服長裙從斗篷下襬兩側張開的裙襬，照樣露出來。
