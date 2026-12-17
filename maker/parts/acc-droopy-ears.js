@@ -200,6 +200,10 @@
     bdiag: { y:-1, rows: lay(21, [18, 3, flipArt(LOP_FAR)], [4, 0, flipArt(noPink(LOP_NEAR))]) },
   });
 
+  /* 垂耳兔耳的耳根在頭頂兩側，耳朵外緣比頭髮窄，刺頭類的髮尖會從耳朵外側冒出來（混搭 U12）。
+     登記 "top"：耳朵有畫的每一欄，耳朵上緣以上的頭髮擦掉；耳朵之間的頭頂與耳朵下面的頭髮不動。 */
+  window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "垂耳兔耳": "top" });
+
   /* 貼合髮型：跟貓耳一樣依頭頂高度整件往下移。用時才查 FIT["貓耳"]，
      後面載入的 hair-bald-afro.js 給貓耳包的爆炸頭處理也一起套到。 */
   for (const n of ["狗耳", "垂耳兔耳"]) FIT[n] = (acc, hair, dir) => FIT["貓耳"] ? FIT["貓耳"](acc, hair, dir) : acc;
