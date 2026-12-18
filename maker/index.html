@@ -3042,6 +3042,9 @@ function maskHair(img, z, face, topOnly, strictBack, col) {         // strictBac
     const j = y * 48 + x, k = m.key[j];
     if (!m.ch[j] || (k !== "front" && k !== "back" && k !== "cap") || (k === "back" && y >= OY + 12)) continue;   // 眼睛以下的後髮（從兩側垂下來的長髮、馬尾）留著
     if (k === "back" && m.z[j] === m.backZ && hr[y] >= 0 && (x < hl[y] || x > hr[y])) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; continue; }
+    /* 後髮的 over（髮圈、側邊的髮束）：眼睛以上（y3–y12）只留在帽子（這裡是玻璃框）的左右範圍內，框外的擦掉。
+       框以內（玻璃裡）的頭髮照畫，不能擦，否則臉側會露出綠色的洞（2026-12-18，混搭 P13）。髮髻在頭頂以上（y<3）不動。 */
+    if (k === "back" && m.z[j] !== m.backZ && y >= OY + 3 && lo[y] < 99 && (x < lo[y] || x > hi[y])) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; continue; }
     const faceSide = !(strictBack && k === "back") && x >= x0 && x <= x1 && face * (x - (x0 + x1) / 2) > 0;   // 臉那一半：帽緣下面是臉的開口，只擦帽頂以上
     const out = topOnly ? y < top[x] && top[x] < 99 : faceSide ? y < (top[x] < 99 ? top[x] : y0) || ((x < lo[y] || x > hi[y]) && notch(x, y))
       : (y < top[x] || x < lo[y] || x > hi[y]);
