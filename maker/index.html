@@ -3321,7 +3321,10 @@ function compose(state) {
     else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
       const n0 = img.meta.n;
-      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads, V("back", it("back"))), key, state.col, null, "acc");
+      /* dropOnHair（2026-12-23，狐狸面具面向右的耳尖）：這件配件的像素落在後髮（髮髻）上的格子不畫，髮髻的位置是畫布上已經畫好的 back 圖層 */
+      const fa = fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads, V("back", it("back")));
+      const onHair = fa && fa.dropOnHair ? (gx, y) => { const px = OX + gx, py = OY + y; if (px < 0 || px > 47 || py < 0 || py > 47 || !img.meta) return false; const j = py * 48 + px; return !!img.meta.ch[j] && img.meta.key[j] === "back"; } : null;
+      stamp(img, fa, key, state.col, onHair, "acc");
       const src = PARTS[key].items[state.part[key]];
       if (img.meta.n > n0 && wornAcc(src)) img.meta.worn.add(img.meta.n);         // 戴在身上的配件：兩頭半撐寬時 y19 以下跟著身體搬（plump()）
       const mh = src && (window.MASK_HAIR || {})[src.name];

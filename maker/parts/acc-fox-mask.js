@@ -104,6 +104,8 @@
       if (hit) return { ...out, rows: out.rows.map(r => r.replace(/[^.]/g, ".")) };
     }
     if (dir === "side" && !acc.mir) out = { ...out, rows: out.rows.map((row, r) => [...row].map((ch, c) => ch === "r" && c > hairR(hair, out.y + r) ? "." : ch).join("")) };
+    /* 面向右的側面：耳尖落在後髮（包包頭、武士髻的髻）上的格子不畫（2026-12-23，見 index.html 的 dropOnHair） */
+    if (dir === "side" && acc.mir) out = { ...out, dropOnHair: true };
     return out;
   };
 })();
