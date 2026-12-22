@@ -32,3 +32,8 @@ window.PRESETS.push({ name: "運動少女", group: "城鎮與其他", note: "紅
     col: { hair:"#c87840", skin:"#ffdcc0", eye:"#3a6fd8", top:"#d63442", accent:"#fafafc", tie:"#fafafc", coat:"#d63442",
            suit:"#d63442", bottom:"#34406e", under:"#fafafc", socks:"#fafafc", shoes:"#d63442", acc:"#fafafc", acc2:"#f8e070", wing:"#fafafc" } });
 
+window.PRESETS.push({ name: "太空飛行員", group: "冒險者", note: "銀灰太空衣、橘色環、玻璃頭盔",
+    part: { front:"兩側推短", back:"無", face:"一般", mouth:"跟表情", top:"無", coat:"無", suit:"太空衣", bottom:"無",
+            under:"汗衫＋平口褲", body:"直筒", socks:"無", shoes:"靴子", acc:"太空頭盔", acc2:"無", wing:"無" },
+    col: { hair:"#6b4a3a", skin:"#ffdcc0", eye:"#3a6fd8", top:"#fafafc", accent:"#e87830", tie:"#3a6fd8", coat:"#9aa0ac",
+           suit:"#c0c6d0", bottom:"#9aa0ac", under:"#fafafc", socks:"#3c3a48", shoes:"#9aa0ac", acc:"#c0c6d0", acc2:"#f8e070", wing:"#fafafc" } });
