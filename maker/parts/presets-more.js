@@ -14,9 +14,9 @@ window.PRESETS.push({ name: "吟遊詩人", group: "冒險者", note: "酒紅斗
   col: { hair:"#d9965a", skin:"#ffe6d4", eye:"#2f9e6e", top:"#fafafc", accent:"#e8c040", tie:"#e8c040", coat:"#7c2c44",
          suit:"#7c2c44", bottom:"#c9b08a", under:"#fafafc", socks:"#3c3a48", shoes:"#6b4a3a", acc:"#7c2c44", acc2:"#fafafc", wing:"#fafafc" } });
 
-window.PRESETS.push({ name: "偵探", group: "城鎮與其他", note: "米色風衣、棕禮帽、襯衫領帶",
+window.PRESETS.push({ name: "偵探", group: "城鎮與其他", note: "米色風衣、棕紳士帽、襯衫領帶",
   part: { front:"側分短髮", back:"無", face:"帥氣", mouth:"一字嘴", top:"襯衫領帶", coat:"風衣", suit:"無", bottom:"西裝褲",
-          under:"汗衫＋平口褲", body:"直筒", socks:"短襪", shoes:"皮鞋", acc:"禮帽", acc2:"無", wing:"無" },
+          under:"汗衫＋平口褲", body:"直筒", socks:"短襪", shoes:"皮鞋", acc:"紳士帽", acc2:"無", wing:"無" },
   col: { hair:"#4a3228", skin:"#ffdcc0", eye:"#5a8a6a", top:"#fafafc", accent:"#fafafc", tie:"#a83a3a", coat:"#c8a878",
          suit:"#6b4a3a", bottom:"#5a4438", under:"#fafafc", socks:"#3c3a48", shoes:"#4a2c24", acc:"#6b4a3a", acc2:"#f8e070", wing:"#fafafc" } });
 
