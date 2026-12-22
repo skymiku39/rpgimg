@@ -45,19 +45,22 @@
     "................O3O3....",
     ".................O.O....",
   ];
+  /* 兩頭半的側面：plump() 會把第 16 欄（y19 以下）複製成兩格，髮束內側的描邊剛好在那欄，會變成兩格寬的黑塊，像破洞。
+     所以 y19 以下第 16 欄改用頭髮的暗色 3，複製後是髮束的暗面；不留空，不然跟捲髮之間會透出背景 */
+  const SIDE_CHUB = SIDE.map((r, i) => i < 3 ? r : r.slice(0, 16) + (r[16] === "O" ? "3" : r[16]) + r.slice(17));
   /* 左前：髮圈在後頸（over），髮束在身體後面 */
   const DIAG_TIE = ["................O44O...."];
   const DIAG = SIDE.slice(1);
 
-  window.EXTRA.push({ key: "back", cat: "綁起來", item: { name: "低馬尾", y: 17, rows: [
-    "......O..........O......",
-    "......O3333333333O......",
-    "......O3333333333O......",
-  ] } });
   V["back|低馬尾"] = {
     back: { ...none, over: { y: 15, rows: BACK.map(r => pad(8, r)) } },
     bdiag: { ...none, over: { y: 15, rows: BACK.map(r => pad(9, r)) } },
     side: { ...none, over: { y: 16, rows: SIDE } },
     diag: { y: 17, rows: DIAG, over: { y: 16, rows: DIAG_TIE } },
   };
+  window.EXTRA.push({ key: "back", cat: "綁起來", item: { name: "低馬尾", y: 17, rows: [
+    "......O..........O......",
+    "......O3333333333O......",
+    "......O3333333333O......",
+  ], heads: { 2.5: { hand: { ...V["back|低馬尾"], side: { ...none, over: { y: 16, rows: SIDE_CHUB } } } } } } });
 })();
