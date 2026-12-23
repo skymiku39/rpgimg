@@ -3517,6 +3517,12 @@ function bridgeLines(data, src, del, to) {
       for (let k = bl + s; k !== bu; k += s) fill.push(k);       // 補到跟上面那段碰到角（最後一格在 bu 旁邊一格）
       if (fill.some(k => !solid(yb, k) || edge(yb, k))) continue;   // 只補在身體裡面
       if (run(yb, bl) > 3 || run(ya, bu) > 3) continue;     // 接到腰帶、領口這種橫線：不是斷掉的斜線，不補（補了會變成一塊色塊）
+      /* 下面那格不是這條線接過去的、補的格子又會蓋掉比線深很多的描邊：是兩塊顏色相近的東西隔著描邊，不是斷掉的線，不補（2026-12-23）。
+         例：太空衣側面走路，背包左緣的白線到背包底就沒了，下面保留列的衣服底色顏色相近，以前隔著手臂和背包的描邊補出一段白 */
+      let on = [x];
+      for (let yy = r + 1; yy <= yb && on.length; yy++) on = [...new Set(on.flatMap(k => [k - 1, k, k + 1]))].filter(k => like(px(yy, k), p));
+      const lum = q => (q >>> 24) + (q >>> 16 & 255) + (q >>> 8 & 255);
+      if (!on.includes(bl) && fill.some(k => lum(p) - lum(px(yb, k)) > 300)) continue;
       if (fill.length > yb - y) continue;                    // 一列最多斜一格：補的格數超過抽掉的列數，就不是這條斜線斷開（例如接到腰帶那種橫線），不補
       const w = to[yb];
       for (const k of fill) data.set([p >>> 24, p >>> 16 & 255, p >>> 8 & 255, p & 255], (w * 48 + k) * 4);
