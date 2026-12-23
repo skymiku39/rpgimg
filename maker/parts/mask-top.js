@@ -13,21 +13,22 @@
        用名稱判斷，不看剩幾格：同一個搭配在不同方向剩的格數不一樣，會轉個身髻就不見。其他瀏海的髻照舊，髻跟帽子之間的瀏海也不擦（擦了會露出洞）。
      不改 maskHair()：其他帽子的帽身比較寬或比較矮，套了會擦到不該擦的（見 notes/2026-12-23-mask-hair-regressions.md）。 */
   const BIG = ["刺刺短髮", "主角刺頭", "爆炸頭", "蓬蓬捲"];
-  const slope = byWidth => (img, z, dir, col, state) => {
+  const slope = (byWidth, noBun, reach = 4) => (img, z, dir, col, state) => {
     maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col);
+    const m = img.meta, wipe = j => { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; };
+    if (noBun && cornerBun(PARTS.back.items[state.part.back])) for (let j = 0; j < 2304; j++) if (m.ch[j] && m.key[j] === "back" && m.z[j] !== z) wipe(j);
     const hair = PARTS.front.items[state.part.front].name;
     if (hair === "光頭" || hair === "平頭") return;                            // 帽子旁邊露出來的是頭殼的輪廓，不是髮尖
-    const m = img.meta, lo = Array(48).fill(99), hi = Array(48).fill(-1);
+    const lo = Array(48).fill(99), hi = Array(48).fill(-1);
     for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) { const x = j % 48, y = (j / 48) | 0; lo[y] = Math.min(lo[y], x); hi[y] = Math.max(hi[y], x); }
     const w = hi.map((h, y) => h - lo[y]), max = Math.max(...w);
     if (max < 0) return;
-    let b = 47; while (byWidth ? w[b] !== max : hi[b] < 0) b--;                // 帽口在第幾列
+    let b = 47; while (b > 0 && (byWidth === true ? w[b] !== max : byWidth ? w[b] + 1 < byWidth : hi[b] < 0)) b--;   // 帽口在第幾列
     const is = (j, k) => m.ch[j] && m.key[j] === k && m.z[j] !== z;
-    const wipe = j => { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; };
     let tips = [];
     for (let j = 0; j < (b + 1) * 48; j++) if (is(j, "front")) {
       const x = j % 48, d = x < lo[b] ? lo[b] - x : x - hi[b];                  // 離帽口邊緣幾格（帽口那幾欄裡面是 0 以下，不擦）
-      if (d > 0 && d > 4 - (b - ((j / 48) | 0))) tips.push(j);
+      if (d > 0 && d > reach - (b - ((j / 48) | 0))) tips.push(j);
     }
     const seen = new Set();
     if (BIG.includes(hair)) for (let j0 = 0; j0 < (b + 1) * 48; j0++) if (is(j0, "back") && !seen.has(j0)) {
@@ -57,4 +58,10 @@
   };
   M["神官帽"] = slope(true);
   M["廚師帽"] = slope(false);
+  /* 其他戴在頭頂的帽子（2026-12-23，T51）：主角刺頭、爆炸頭在帽身兩旁豎起一兩撮髮尖（像角），一樣收成斜肩；
+     這幾頂的帽身比神官帽寬，斜肩從 2 格開始收（4 格會留下兩三列高的角）。
+     帽口：最下面一列「寬度至少這麼多格」的，才不會算到側面、斜向伸出去的帽簷，學士帽的穗、聖誕帽的毛球（寬 3–6 格）。
+     丸子頭的髻被帽子蓋掉大半，貝雷帽兩旁只剩兩條細邊，整個收進帽子裡（警帽這些本來就看不到髻）。
+     斗笠看過沒有殘留，照舊用 "top"。 */
+  for (const [n, w] of [["警帽", 18], ["棒球帽", 18], ["貝雷帽", 18], ["聖誕帽", 18], ["海盜帽", 18], ["學士帽", 14]]) M[n] = slope(w, true, 2);
 })();
