@@ -3419,6 +3419,8 @@ function compose(state) {
     }
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
       const bp = it("back"), hv = bp.rows && (dir === "front" ? bp : (handOf("back", bp) || {})[dir]);
+      const m = img.meta;
+      if (hv && hv.over && bp.keepOver) m.under = { ch: m.ch.slice(), slot: m.slot.slice(), key: m.key.slice(), z: m.z.slice(), data: img.data.slice() };   // over 底下原本的樣子：頭紗把露在紗外的蝴蝶結收起來時換回來（acc-flower.js）
       if (hv && hv.over && !(tuck && tiedTail(PARTS.back.items[state.part.back], hv.over))) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, tuck, "back");
     }
   }
