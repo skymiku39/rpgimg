@@ -1677,6 +1677,16 @@ const skinRamp = col => ramp(col.skin, true);
      LPC 的換色腳本用「來源調色盤 → 目標調色盤」逐色對應，金屬那組顏色（6 色）跟布料分開排在前面；亮的反光另外存，免得換色時被混掉。
      借鏡：金屬／灰用自己固定的一條色階，不跟衣服的色卡混。 */
 const LEAF = "#5aa850", GRAY = "#b4b8c6", HEART = [238, 64, 104];
+/* 印在衣服上的字（字元 N，2026-12-23，球衣的號碼）：平常是白色；底色太淺（白、淺粉、黃、米）時白字看不見，改用配色（跟滾邊同色），
+   配色跟底色也分不開（白衣配白滾邊）時用底色自己最暗的那階。分不分得開看 WCAG 的明度對比，INK_MIN 是可以接受的最低值：
+   色卡裡的紅、綠、紫、灰、天藍都在這以上，照舊是白字。 */
+const INK_MIN = 2.4;
+const relLum = c => c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0);
+const contrast = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function printInk(slot, col) {
+  const cloth = ramp(col[slot])[2], white = [250, 250, 252], accent = ramp(col.accent)[2];
+  return [white, accent].find(c => contrast(c, cloth) >= INK_MIN) || ramp(col[slot])[4];
+}
 function colorOf(ch, slot, col) {
   if ("1234O".includes(ch)) {
     if (slot === "skin") return skinRamp(col)[ch];
@@ -1707,6 +1717,7 @@ function colorOf(ch, slot, col) {
     case "Y": return ramp(GRAY)[2];
     case "y": return ramp(GRAY)[3];
     case "H": return HEART;
+    case "N": return printInk(slot, col);                     // 印在衣服上的字：白，底色太淺時換配色
   }
   return [255, 0, 255];
 }
@@ -2897,7 +2908,7 @@ function seamPick(m, cands, other, left) {
   }
   return best;
 }
-const DETAIL = ["W", "G", "R", "r", "w", "H"];
+const DETAIL = ["W", "G", "R", "r", "w", "H", "N"];
 /* 配件在兩頭半撐寬時怎麼辦（2026-12-12）：
    - 戴在身上的（項鍊、頸圈；判斷：部件最上面那列在 y17 以下，或部件寫 plump:true）：y19 以下的格子照身體同一套欄位對應一起搬。
    - 從頭上垂下來的（鬍子、單片眼鏡的鍊子、兜帽、垂耳、頭紗；部件寫 plump:false 也算）：不搬，跟頭對齊；只把它旁邊身體搬走後留下的洞補起來。
