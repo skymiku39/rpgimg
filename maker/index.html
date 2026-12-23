@@ -2958,8 +2958,8 @@ function plump(img, dir, chub, close, col, wide, walk) {
       if (!body(j)) {
         src.push({ ...e, x });
         /* 不搬的配件（從頭上垂到 y19 以下的鬍子、鍊子、兜帽）：它蓋住的那格身體搬不到，旁邊的身體往外搬走後中間會空一兩格，
-           用旁邊那格身體補起來（z 照身體的，不會蓋到別的東西） */
-        if (e.key === "acc") for (const sd of [-1, 1]) {
+           用旁邊那格身體補起來（z 照身體的，不會蓋到別的東西）。垂到 y19 以下的瀏海（狼尾的後頸捲髮）也不搬，同樣要補（2026-12-23，海盜走 1 的馬尾） */
+        if (e.key === "acc" || e.key === "front") for (const sd of [-1, 1]) {
           const k = j + sd;
           if (!body(k)) continue;
           const t = map(x + sd - OX).map(c => c + OX), edge = sd < 0 ? Math.max(...t) : Math.min(...t);
