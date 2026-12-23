@@ -45,7 +45,8 @@
     ".....OO.O222222O.OO.....",                 // y29 手套下緣
   ].concat(LOW);
   /* feet:true（2026-12-16）：太空衣自己畫了靴子，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從靴子下面露出來 */
-  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT } });
+  const item = { name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT };
+  EXTRA.push({ key:"suit", cat:"科幻", item });
 
   /* 背面：背包蓋住整片背（第 7–16 欄），上緣 y21、下緣 y28，中間一條配色的帶子；手臂的內側描邊跟背包的邊共用 */
   const BACK = [
@@ -95,6 +96,14 @@
     ".........OOOOOO.........",
   ];
   V["suit|太空衣"] = { back:{ y:19, rows: BACK }, side:{ y:19, fit:true, rows: SIDE } };
+
+  /* 依頭身換圖（主程式的 byHeads()，2026-12-23）。換過的版本名稱多了字尾，VIEWS 查不到，手畫方向放在 hand。
+     - 兩頭半：臀部 y30–33 收窄一格（描邊在第 7、16 欄）。plump() 撐寬時會複製第 6、17 欄（手臂中線），臀部的描邊剛好在那兩欄，
+       變成兩格寬、手套下面多出深色方塊；收窄後撐寬的結果剛好跟腿一樣寬（第 6–17 欄）。
+     - 兩頭身：背包的配色帶（y23）用 keep 留著，不然「領結・腰帶」選某些顏色（例如綠色）時整條被抽掉。 */
+  const slim = rows => rows.map((r, i) => i < 11 || i > 14 ? r : "......." + "O" + r.slice(8, 16) + "O" + ".......");
+  const at = (front, back) => ({ y:19, rows: front, hand:{ back:{ y:19, rows: back }, side:{ y:19, fit:true, rows: SIDE } } });
+  item.heads = { 2.5: at(slim(SUIT), slim(BACK)), 2: { ...at(SUIT, BACK), keep:[4] } };
 
   /* ================= 太空頭盔 =================
      玻璃只畫描邊 O（配件色的深色），裡面透明；左上兩道斜的反光（W）。y17 玻璃接到頸環，y18 頸環本體（亮面在左），y19 下緣。 */
