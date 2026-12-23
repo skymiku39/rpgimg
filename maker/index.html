@@ -1409,15 +1409,17 @@ PARTS.coat = { label:"外套", slot:"coat", items: [
 ]};
 PARTS.coat.items.find(x => x.name === "背心").sleeveless = true;
 /* 穿外套時上衣只留外套輪廓以內的部分：外套透明的地方（領口、前襟開口）看得到上衣，
-   上衣比外套寬的地方（護肩、寬袖）不會從旁邊凸出來。背心沒有袖子，不裁。 */
-function coatClip(coat) {
+   上衣比外套寬的地方（護肩、寬袖）不會從旁邊凸出來。背心沒有袖子，不裁。
+   側面（side，2026-12-23）：敞開的外套在領口那兩列（y19–20）是從手臂或肩膀才開始畫，前面一段是領口的開口，不是「上衣比外套寬」。
+   照輪廓裁會把上衣的領口、高領的底一起裁掉，露出脖子的膚色；所以這兩列前緣（第 8 欄起，素體的範圍內）不裁。 */
+function coatClip(coat, side) {
   if (!coat.rows || coat.sleeveless) return null;
   const ext = {};
   coat.rows.forEach((row, r) => {
     const a = row.search(/[^.]/);
     if (a >= 0) ext[coat.y + r] = [a, row.length - 1 - row.split("").reverse().join("").search(/[^.]/)];
   });
-  return (x, y) => ext[y] && (x < ext[y][0] || x > ext[y][1]);
+  return (x, y) => ext[y] && (x < ext[y][0] && !(side && y <= 20 && x >= 8) || x > ext[y][1]);
 }
 
 PARTS.suit = { label:"全套", slot:"suit", items: [
@@ -3272,7 +3274,7 @@ function compose(state) {
     }
     else if (key === "top") {
       const top = V("top", it("top"));
-      stamp(img, top, "top", state.col, coat.rows ? coatClip(coat) : null, "top");
+      stamp(img, top, "top", state.col, coat.rows ? coatClip(coat, side) : null, "top");
       // 上衣都只畫到腰（y26），下身從 y27 接上。沒穿下身時補兩列下襬，肚子才不會露出來
       if (top.rows && !it("bottom").rows) stamp(img, V("hem", TOP_HEM), "top", state.col, null, "top");
       // 下身帶 over（吊帶短褲的吊帶）：下身圖層在上衣下面，帶子另外照上衣的規則轉方向，畫在上衣上面、外套下面（parts/bottom-more.js）
@@ -3280,11 +3282,11 @@ function compose(state) {
       if (bp.over) {
         const { y, rows, ...hand } = bp.over, nm = (bp.mir || bp.name) + "｜over";
         stamp(img, V("top", { name: bp.mir ? nm + MIR : nm, ...(bp.mir ? { mir: nm } : {}), y, rows: bp.mir ? rows.map(flipRow) : rows, hand }),
-          "bottom", state.col, coat.rows ? coatClip(coat) : null, "bottom");
+          "bottom", state.col, coat.rows ? coatClip(coat, side) : null, "bottom");
       }
       // 上衣帶 hem（長下襬）：畫在下身上面、外套下面（topHem()）；下身有 over 時上衣是紮進去的，不畫
       const th = !bp.over && topHem(it("top"));
-      if (th) { const hv = V("top", th); stamp(img, th.sway ? swayHem(hv, sdx, sdy, false, null, state.cut) : hv, "top", state.col, coat.rows ? coatClip(coat) : null, "top"); }
+      if (th) { const hv = V("top", th); stamp(img, th.sway ? swayHem(hv, sdx, sdy, false, null, state.cut) : hv, "top", state.col, coat.rows ? coatClip(coat, side) : null, "top"); }
     }
     /* 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來。
        外套下襬以下（2026-12-16，混搭檢查 U2、U3、U6）：長裙、袴從外套下面露出來的那段不寬過外套最下面那列，
