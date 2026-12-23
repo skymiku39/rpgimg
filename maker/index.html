@@ -1730,7 +1730,12 @@ function stamp(img, part, slot, col, clip, key) {
   if (!part || !part.rows) return;
   const meta = img.meta, z = meta ? ++meta.n : 0;              // z：第幾次 stamp，矮胖變形時用來還原上下層
   const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
-  part.rows.forEach((row, r) => {
+  const order = part.rows.map((_, r) => r);
+  /* 下襬往下偏一格時最後才畫，不然同一件全套的褲管（下襬下面那列）會把剛偏下來的描邊蓋掉（2026-12-23，武僧袍、廚師服的斜向走路）；
+     只管最下面整列是描邊的下襬，褲管不管 */
+  if (sh && sh.dy > 0 && /^\.*O+\.*$/.test(part.rows[sh.to - part.y] || "")) { const inS = r => part.y + r >= sh.from && part.y + r <= sh.to; order.sort((a, b) => inS(a) - inS(b)); }
+  order.forEach(r => {
+    const row = part.rows[r];
     // 走路晃動的平移（見「走路的晃動」）；ox 是鏡像之後整個部件的平移（斜向的後髮往右偏）
     // dy：斜向的晃動也上下偏一格；往下偏時最上面那列留在原處補空隙
     const inS = sh && part.y + r >= sh.from && part.y + r <= sh.to;
@@ -2799,8 +2804,14 @@ function hemRange(part, open) {
     if (skirt(part.rows[r], part.y + r)) { if (last < 0) last = r; first = r; }
     else if (last >= 0) break;
   }
+  /* 全套的褲子在斜向兩腿靠攏、沒有腿縫，會跟上面的袍子連成同一段：段裡有一列整列都是描邊、下一列兩邊都不比它寬而且至少一邊比較窄，那列才是下襬，
+     下面是腿（2026-12-23，武僧袍斜向走路以前是袍子不動、褲管最上面兩列偏一格） */
+  if (!open && last >= 0) for (let r = first; r < last; r++) {
+    const a = span(part.rows[r]), b = span(part.rows[r + 1]);
+    if (/^O+$/.test(part.rows[r].slice(a[0], a[1] + 1)) && b[0] >= a[0] && b[1] <= a[1] && b[1] - b[0] < a[1] - a[0]) { last = r; break; }
+  }
   const top = first;                                                           // 這段裙襬真正的頂端（兩頭身往上補晃動列時不超過它，swayHem()）
-  if (last >= 0 && part.y + last >= 34 && !open) first = Math.max(first, 34 - part.y);   // 長裙照舊只算 y34 以下
+  if (last >= 0 && part.y + last >= 34 && !open) first = Math.min(Math.max(first, 34 - part.y), Math.max(top, last - 1));   // 長裙只算 y34 以下，至少兩列：剛好在 y34 結束的（窄裙、武僧袍）以前只有最下面的描邊偏一格，填色沒跟著動（2026-12-23）
   if (last >= 0 && part.y + last < 34 && last !== bot) last = -1;              // 短的那段後面還接著東西（褲子的臀部）就不是裙襬
   if (last >= 0 && open && part.y + last < 32) last = -1;                      // 短外套不晃
   const out = last < 0 ? null : [part.y + Math.max(first, last - (last - first >= 4 ? 2 : 1)), part.y + last, part.y + top];     // 第三個：這段裙襬最上面那列（兩頭身往上補晃動列時不超過它）
@@ -2827,6 +2838,27 @@ function swayHem(part, dx, dy = 0, open, stand, cut) {
   while (n < 2 && from > top) { from--; if (kept(from)) n++; }
   while (from < h[1] && !kept(from)) from++;                  // 從留下來的第一列開始（往下偏時這列留在原處補空隙）
   return n ? { ...part, shift: { from, to: h[1], dx, dy, cut } } : part;
+}
+/* 兩頭身、兩頭半走路格的下襬（2026-12-23，混搭檢查 U16、U17）：踏步多抽的那列（bob）只能從 y34–38 挑，長裙、長外套蓋住腿時那幾列全是衣服，
+   常抽掉描邊正上方最後一列填色，描邊下面沒變、上面直接接腰臀比較窄的列，每邊多凸 1–2 格。
+   這時把上面最近一列留下來的兩側換成要抽掉的那列（中間的花樣不動，圍裙底邊的深色線才不會跟描邊疊成一塊），描邊上面就還是跟它同寬的布，跟站姿一樣。
+   只在那列比上面那列寬的時候換；身體其他圖層與抽列（高度）都不變。part：這一步的部件；stand：同一件的站姿；cut、bob：見 render() */
+function hemBob(part, stand, open, cut, bob) {
+  if (!cut || bob === undefined || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
+  const h = hemRange(stand && stand.rows && stand.rows[0].length === 24 ? stand : part, open), b = bob - OY;
+  if (!h || b >= h[1] || b <= h[2]) return part;
+  let bot = h[1];                                              // 下襬留下來的最後一列（勇者披風背面的描邊列本來就會被抽掉）
+  while (bot > b && cut.has(OY + bot)) bot--;
+  if (bot <= b) return part;
+  for (let y = b + 1; y < bot; y++) if (!cut.has(OY + y)) return part;     // bob 跟描邊之間還有留下來的布，不用搬
+  let u = b - 1;
+  while (u >= h[2] && cut.has(OY + u)) u--;
+  if (u < Math.max(h[2], 30)) return part;                     // y29 以上有袖子、手掌，不搬
+  const from = part.rows[b - part.y], sf = from && span(from), su = span(part.rows[u - part.y]);
+  if (!sf || !su || sf[0] >= su[0] && sf[1] <= su[1]) return part;
+  const rows = part.rows.slice();
+  rows[u - part.y] = from.split("").map((ch, c) => c > su[0] && c < su[1] ? part.rows[u - part.y][c] : ch).join("");
+  return { ...part, rows };
 }
 
 /* 頭上配件貼合髮型（parts/hair-more.js）：window.ACC_FIT["配件名"](配件, 瀏海, 方向) 回傳調整過的配件，沒回傳就照原樣。
@@ -3270,6 +3302,7 @@ function compose(state) {
   const footed = !!(it("suit").rows && it("suit").feet);
   const sway = (key, part, stand) => key === "suit" && footed ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
     : key === "coat" ? swayHem(part, sdx, sdy, true, stand, state.cut) : part;
+  const hemmed = (key, part, stand) => stand && !(key === "suit" && footed) ? hemBob(part, stand, key === "coat", state.cut, state.bob) : part;
   const two = false, dg = dir === "diag" || dir === "bdiag";   // 兩頭身、兩頭半都先照三頭身疊再抽列（render），walkPart 的 two 分支不用
   /* 側面走路：長裙、和服這類蓋住腿的下襬，最下面那列以上的腿不張開（張開會從裙子前後凸出來） */
   let lf = 0;
@@ -3287,7 +3320,7 @@ function compose(state) {
   }
   const waist = !!it("body").waist;                       // 收腰：衣服腰側暗一階（waistPart）
   const turn = (key, part, f) => dg ? diagView(key, W(key, part), dir, f, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), f, dir, two, lf);
-  const V = (key, part) => waistPart(key, waist, dir, sway(key, turn(key, part, walk), walk && SWAY_KEYS.includes(key) ? turn(key, part, 0) : null));
+  const V = (key, part) => { const stand = walk && SWAY_KEYS.includes(key) ? turn(key, part, 0) : null; return waistPart(key, waist, dir, sway(key, hemmed(key, turn(key, part, walk), stand), stand)); };
   const suited = !!it("suit").rows, coat = suited ? {} : (V("coat", it("coat")) || {});
   /* 背後（wing）：翅膀在正面、側面、斜前畫在最底下，背面、斜後畫在衣服上面、後髮下面（長髮蓋住根部）；
      尾巴（tail）在側面畫在後髮上面，背面、斜後畫在瀏海與後髮的 over 之後（尾巴離身體比垂在背上的頭髮遠，長髮不蓋住尾巴）；
@@ -3675,7 +3708,7 @@ function render(state) {
   const two = state.heads !== 3;
   const t = two && (state.two || twoHeadRows(state));       // 部件清單的縮圖共用目前角色的抽列（state.two），換一套就不用每個選項各算一次
   const del = !two ? null : walk ? new Set([...t.del, t.bob]) : t.del;   // 踏步下沉：多抽一列腿
-  const img = compose(walk && two ? { ...state, cut: del } : state);   // 兩頭身、兩頭半先照三頭身的規則疊（走路也照三頭身抬腳；兩頭半另外撐寬），再抽列；走路格的下襬晃動要知道哪幾列會被抽掉（swayHem() 的 cut）
+  const img = compose(walk && two ? { ...state, cut: del, bob: t.bob } : state);   // 兩頭身、兩頭半先照三頭身的規則疊（走路也照三頭身抬腳；兩頭半另外撐寬），再抽列；走路格的下襬晃動要知道哪幾列會被抽掉（swayHem() 的 cut）
   if (two) {
     squash(img, del);
     for (let r = 0; r < 12; r++) {                           // 畫布上緣以上的部分（例如加高的魔女帽）跟著頭往下移進來
