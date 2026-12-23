@@ -84,5 +84,24 @@
     "...OOOOOOOOOOOOOOOOOO...",
   ] };
 
-  V["coat|毛領大衣"] = { side, rside: relit(side), back };
+  /* 左後（2026-12-23，混搭檢查 U20）：照規則轉出來的圖，只把毛披肩近側 y22–23 的外緣收一格，跟上下列、袍子對齊。
+     規則轉的那兩列比長髮多凸一格，長髮在走 1 往另一邊晃一格時，頭髮旁邊會露出兩格孤立的白毛。
+     arms:true：走路照規則擺手。noWide：寬肩不外擴，跟正面一樣（整件本來就比手臂寬）。l、r：袍子左邊、右邊那欄的明暗；spot：下襬那顆黑斑（規則轉的 rbdiag 沒有）。面向右的 l、r 對調，光仍在左上。 */
+  const bdiag = (l, r, spot) => ({ y:19, arms:true, noWide:true, rows:[
+    ".....OWWWWWWWWWO........",
+    "....OWWOWWWWWWO.........",
+    "...OWOWWWWWWWWWOO.......",
+    "...OWWWOWWWWWWWWWO......",   // y22–23 收一格
+    "...OWOWWWWWWWWWWOO......",
+    "...O2OOOOOOOOOOOO.......",
+    ...R(`...O${l}22232222233O.......`, 2),
+    ...R(`...O${l}22332222333O.......`, 2),
+    ...R(`...O${l}22332222322${r}O......`, 6),
+    ...R(`..O${l}2232322222322${r}O.....`, 4),
+    `..OWOWWWWWW${spot}WWWWOWO.....`,
+    "..OWWWOWWWWWWWOWWWO.....",
+    "..OOOOOOOOOOOOOOOOO.....",
+  ] });
+
+  V["coat|毛領大衣"] = { side, rside: relit(side), back, bdiag: bdiag("1", "3", "O"), rbdiag: bdiag("3", "1", "W") };
 })();

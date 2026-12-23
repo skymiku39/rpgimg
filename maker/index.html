@@ -2183,7 +2183,8 @@ function makeView(key, part, dir) {
        帶 arms 的斜向（照規則轉出來的圖，見 diagView()）照規則的結果複製欄（左前複製第 12 欄、左後第 9 欄，插進去的身體側面不複製），
        寬肩時跟規則轉的只差改過的那幾格（2026-12-12） */
     const ar = hand[dir].arms;
-    if (part.wide && dir !== "side") rows = wideRows(key, rows, y0, dir === "back" ? 15 : 14, y => wideY.add(y),
+    /* noWide：正面整件比手臂寬、寬肩不外擴的外套（wideRows() 的 overArm，毛領大衣），斜向只剩一邊伸出去、overArm() 認不出來，由手畫方向自己註明（2026-12-23） */
+    if (part.wide && dir !== "side" && !hand[dir].noWide) rows = wideRows(key, rows, y0, dir === "back" ? 15 : 14, y => wideY.add(y),
       dir === "diag" ? (ar ? row => row.slice(0, 14) + row[12] + row.slice(14, 23) : row => row.slice(0, 14) + row.slice(13, 23))
       : dir === "bdiag" ? (ar ? row => row.slice(1, 8) + row[9] + row.slice(8) : row => row.slice(1, 10) + row.slice(9)) : null, part.long);
     if (dir === "side" && CLOTH.includes(key) && !hand[dir].fit) rows = sideFix(rows, y0);     // 舊的窄版側面撐開成新的寬度（fit：已經照新座標畫）
