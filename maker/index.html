@@ -1917,6 +1917,12 @@ function fillSpan(row, ch, min = -1) {                                          
   for (let c = 0; c < row.length; c++) out += row[c] === "." && c > Math.max(s[0], min) && c < s[1] ? ch : row[c];
   return out;
 }
+/* 背面補前襟開口用的字元：開口兩邊同一個字元都連著兩格以上時（下襬的描邊 OOOOO..OOOOO、下襬的暗邊 3333..3333）接著補同一個，
+   風衣背面下襬中間才不會斷成一格布的底色（2026-12-23）；其他列（翻領、門襟只有一欄寬）照舊補底色 2 */
+function hemFill(row) {
+  const m = row.match(/([O34])\1\.+\1\1/);
+  return m ? m[1] : "2";
+}
 function faceSide(row) {                                                          // 側臉：留靠前的那隻眼，嘴靠到臉的前緣
   const o = Array(24).fill(".");
   for (let c = 5; c <= 9; c++) if (row[c] !== "." && !"mM".includes(row[c])) o[c + 1] = row[c];
@@ -2198,7 +2204,7 @@ function makeView(key, part, dir) {
       row = row.replace(/[RrGPH]/g, "2");                                         // 胸前的小飾品（領結、扣子、愛心）背面看不到
       if (y > 20) row = row.replace(/W/g, "2");
       if (y > 21) row = row.replace(/[Aa]+/g, m => m.length < 5 ? "2".repeat(m.length) : m);   // 胸前的印花、拉鍊邊
-      if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
+      if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, hemFill(row));
     }
     if (side) {
       row = sideRow(row, y, key);
@@ -2488,7 +2494,7 @@ function coatSeams(rows, y0) {
    - 遠側往身體那邊（左前遠側往後、左後遠側往前）：往上收兩格，手掌幾乎藏起來。
    lf < 0（裙襬蓋到手掌那幾列）時不往下伸。 */
 function diagArms(key, part, f, b, lf) {
-  if (!f || !ARMS.includes(key) || !part || !part.rows || part.rows[0].length !== 24) return part;
+  if (!f || !ARMS.includes(key) || !part || !part.rows || part.rows[0].length !== 24 || part.drape) return part;   // drape：整片罩在手臂外的布（斗篷披巾），跟 walkPart() 一樣不擺手
   const ws = part.wide ? 1 : 0, y0 = part.y;
   const g = part.rows.concat([N]).map(r => r.split("")), src = part.rows.map(r => r.split(""));
   const at = y => g[y - y0], was = y => src[y - y0];
@@ -3324,6 +3330,10 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
+    /* 披在身後的斗篷（backCover）的正面、左前（右前）：外套圖層在下身上面，比腿寬的裙子（蓬蓬裙、紗裙）兩側的描邊會被斗篷的內裡蓋掉，
+       裙子像被切成方塊（2026-12-23）。斗篷在身後，所以裙子已經畫到的格子（y27 以下）不畫斗篷；褲子不管（腿和鞋子還在斗篷下面，只提褲管會前後不一） */
+    else if (key === "coat" && coat.backCover && !back && !side && PARTS.bottom.items[state.part.bottom].cat === "裙子")
+      stamp(img, coat, "coat", state.col, (x, y) => { const j = (y + OY) * 48 + x + OX; return y >= 27 && img.meta.key[j] === "bottom" && !!img.meta.ch[j]; }, "coat");
     else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
       const n0 = img.meta.n;
