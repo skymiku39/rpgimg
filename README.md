@@ -8,4 +8,4 @@
 - 15 個部位、近 300 個部件，28 個一鍵預設角色，可搜尋部件。
 - 可下載 RPG Maker 行走圖（四方向 144×192、八方向 144×384）與臉圖。
 
-原始碼在 `maker/`（`index.html` 加 `parts/*.js`，沒有相依套件，直接用瀏覽器開也可以）。開發說明見 [HANDOFF.md](HANDOFF.md)。
+原始碼在 `maker/`（`index.html` 加 `parts/*.js`，沒有相依套件，直接用瀏覽器開也可以）。開發說明見 [HANDOFF.md](HANDOFF.md)（現況與未完成清單）與 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)（架構與規則）。
