@@ -2428,7 +2428,7 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   /* 兩腿交叉（遠側的腳往近側那邊跨：左前遠側往後、左後遠側往前）時，近側的腳跨兩格、遠側的跨到三格，從近側腳的另一邊露出來；
      沒交叉時兩腳各偏一格就分得開 */
   const fwdNear = f === 1, cross = fwdNear !== b;
-  const nl = diagStride(nearL, fwdNear, true, b, two, lf, cross), fl = diagStride(farL, !fwdNear, false, b, two, lf, cross);
+  const nl = diagStride(nearL, fwdNear, true, b, two, lf, cross), fl = diagStride(farL, !fwdNear, false, b, two, lf, cross, key === "suit" && a.feet);
   const ys = [...nl.keys(), ...fl.keys()], y0 = Math.min(a.y, ...ys), y1 = Math.max(a.y + a.rows.length - 1, ...ys);
   const out = [], leg = new Map();
   for (let y = y0; y <= y1; y++) {
@@ -2456,7 +2456,7 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
    左後是往上收（近側兩格、遠側一格）。往後的腳：y36 以下往右一格，左前往上收（近側兩格、遠側一格）、塗暗一階，左後往下伸一格。
    左右的位移從臀部往下一格一格加大，所以兩腿張開成斜的人字，腳、小腿、鞋子不會斷開。
    lf：長裙、長袍蓋住腿的最下面那列；那列以上的腿不張開（張開會從下襬兩側凸出來），兩頭身的收腳只收一格 */
-function diagStride(layer, fwd, near, b, two, lf, cross) {
+function diagStride(layer, fwd, near, b, two, lf, cross, footed) {
   const lift = (fwd ? b : !b) ? -(near && !two ? 2 : 1) : 1;                    // 負的是往上收，正的是往下伸
   const moved = new Map(), p = near ? 39 : 38;                                   // 遠側那層本來就高一列
   for (const [y, row] of layer) {
@@ -2465,7 +2465,7 @@ function diagStride(layer, fwd, near, b, two, lf, cross) {
   }
   const out = new Map();
   for (const [y, row] of moved) {
-    const k = y <= lf || y < 34 ? 0 : !cross ? (y < 36 ? 0 : 1) : near ? (y < 36 ? 1 : 2) : y < 38 ? 2 : y < 39 ? 3 : 4;   // 交叉時遠側的腳跟再往外一格，才露得出來
+    const k = y <= lf || y < 34 ? 0 : !cross ? (y < 36 ? 0 : 1) : near ? (y < 36 ? 1 : 2) : footed && y >= 37 ? 5 : y < 38 ? 2 : y < 39 ? 3 : 4;   // 交叉時遠側的腳跟再往外一格，才露得出來；連腳的全套（feet:true）腳掌寬一格，照鞋子的格數會整隻藏在近側後面、只剩靴口一截描邊，所以整隻靴子（y37 靴口以下）跨到五格
     const dx = fwd ? -k : k;
     const o = Array(24).fill(".");
     for (let c = 0; c < 24; c++) if (row[c] !== "." && c + dx >= 0 && c + dx < 24) o[c + dx] = !fwd && near && !b ? FAR[row[c]] || row[c] : row[c];
@@ -2909,7 +2909,7 @@ const DETAIL = ["W", "G", "R", "r", "w", "H"];
    - 從頭上垂下來的（鬍子、單片眼鏡的鍊子、兜帽、垂耳、頭紗；部件寫 plump:false 也算）：不搬，跟頭對齊；只把它旁邊身體搬走後留下的洞補起來。
    頭上（y18 以上）的格子兩種都不動。ACC_FIT 換短版照舊在 stamp 之前做，跟這裡無關。 */
 const wornAcc = it => !!it && !!it.rows && (it.plump ?? it.y >= 17);
-function plump(img, dir, chub, close, col, wide) {
+function plump(img, dir, chub, close, col, wide, footed) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
   let P = PLUMP[dir];
@@ -2931,20 +2931,30 @@ function plump(img, dir, chub, close, col, wide) {
        不這樣的話這幾列不算腿縫、改走撐寬，另一條腿在抬起的腳旁邊往外凸一格（2026-12-12） */
     const half = fb && close && y >= 30 && e11 !== e12 && body(row + OX + (e11 ? 10 : 11)) && body(row + OX + (e11 ? 12 : 13));
     const gap = fb && y >= 30 && e11 && e12 || half;
-    let map, soft = null;                                      // 部件欄 c → 新的欄（一或兩個）；soft：y19 的後髮用的（見下面）
+    let map, soft = null;                                      // 部件欄 c → 新的欄（一或兩個）；soft：後髮用的（y19，和連腳全套的 y30 以下，見下面）
     if (gap && close) {
       const [a, b] = P.l, still = c => half && (e12 ? c <= 11 : c >= 12);   // half：抬起的那條腿不動
       map = c => c < a || c > b || still(c) ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
     } else if (chub) {
-      const [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
+      let [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
+      /* 連腳的全套（feet:true）斜向的腿（2026-12-23）：靴子比一般鞋子寬一格，接縫、手臂那欄會剛好落在靴子的描邊上，複製成兩三格寬的深色塊。
+         接縫是描邊就改用最近的填色欄。
+         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒 */
+      const boots = footed && y >= 34 && (dir === "diag" || dir === "bdiag");
+      if (boots) {
+        const O = c => body(row + OX + c) && m.ch[row + OX + c] === "O", fill = c => body(row + OX + c) && !O(c);
+        if (O(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
+        if (O(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
+      }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
-      const arm = P.arm;
-      map = c => {
+      const spread = (arm, a, b) => c => {
         if (arm && c <= arm[0]) return c === arm[0] ? [c - 2, c - 1] : [c - 2];
         if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
         return c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
       };
+      map = spread(footed && y >= 30 ? null : P.arm, a, b);
+      if (footed && y >= 30) soft = spread(P.arm, ...(!fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t));   // 垂到臀部以下的長髮照舊，不然髮尾在 y30 往內折一格
       /* 後髮在撐寬的第一列（y19）只往外一格、不加手臂那一格（2026-12-12，混搭檢查 M9）：上面 y18 不撐，下面整段往外兩格，
          髮尾剛好在 y19 往外翹的（披肩長髮背面）會變成兩邊各凸出一個深色尖點，麻花辮在肩上錯開兩格像斷掉；這一列先過渡一格 */
       if (y === 19) soft = c => c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
@@ -3213,6 +3223,7 @@ function compose(state) {
   const sdy = !walk ? 0 : dir === "diag" ? -sdx : dir === "bdiag" ? sdx : 0;
   /* 連腳的全套（feet:true，2026-12-23）：自己畫了腳，下面不會露出素體。
      - 素體的腿（y34 以下）不畫：斜向走路時素體的腳掌往左三格、全套的靴子只往左兩格，光腳會露出來；全套遠側的腿也會被素體近側的腿擋掉（stamp() 的 leg）。
+     - 斜向的手跟全套用同一個 lf：全套蓋到手掌下面（lf < 0）時往前的手套不往下伸，素體的手照樣伸一格，手套下緣就多一截手的描邊。
      - 下襬不晃：斜向站姿兩隻靴子靠在一起、沒有腿縫，會被 hemRange() 當成裙襬，走路時靴筒整段偏一格。 */
   const footed = !!(it("suit").rows && it("suit").feet);
   const sway = (key, part, stand) => key === "suit" && footed ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
@@ -3247,7 +3258,7 @@ function compose(state) {
      眼睛以下的後髮（y12 起，從兩側、背後垂下來的長髮與馬尾）整段不畫；y12 以上照舊由 maskHair() 擦掉帽子輪廓外的。 */
   const tuck = state.tuck || tucksHair(state) ? (x, y) => y >= 12 : null;   // state.tuck：twoHeadRows() 把配件拿掉再疊時帶進來，抽列才不會被收起來的後髮影響
   for (const key of order) {
-    if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
+    if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two, footed ? lf : 0)
       : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, footed ? (x, y) => y >= 34 : null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
@@ -3357,7 +3368,7 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
-  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide);
+  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide, footed);
   /* 背面、斜後的尾巴在 plump() 之後才畫（2026-12-12，混搭檢查 M9）：尾巴不撐寬，以前先畫上去再撐，被尾巴蓋住的那段長髮
      在 meta 裡已經被蓋掉、搬不到，尾巴外側露出來的髮尾或描邊往外搬一兩格後跟頭髮斷開，浮在尾巴旁邊（兩頭半配長髮、超長髮、大波浪、麻花辮）。
      現在頭髮、身體先完整撐寬，尾巴再照原位蓋上去；配件（acc、acc2）原本畫在尾巴上面，所以有配件的格子不畫尾巴。 */
@@ -3527,6 +3538,12 @@ function bridgeLines(data, src, del, to) {
       for (let k = bl + s; k !== bu; k += s) fill.push(k);       // 補到跟上面那段碰到角（最後一格在 bu 旁邊一格）
       if (fill.some(k => !solid(yb, k) || edge(yb, k))) continue;   // 只補在身體裡面
       if (run(yb, bl) > 3 || run(ya, bu) > 3) continue;     // 接到腰帶、領口這種橫線：不是斷掉的斜線，不補（補了會變成一塊色塊）
+      /* 下面那格不是這條線接過去的、補的格子又會蓋掉比線深很多的描邊：是兩塊顏色相近的東西隔著描邊，不是斷掉的線，不補（2026-12-23）。
+         例：太空衣側面走路，背包左緣的白線到背包底就沒了，下面保留列的衣服底色顏色相近，以前隔著手臂和背包的描邊補出一段白 */
+      let on = [x];
+      for (let yy = r + 1; yy <= yb && on.length; yy++) on = [...new Set(on.flatMap(k => [k - 1, k, k + 1]))].filter(k => like(px(yy, k), p));
+      const lum = q => (q >>> 24) + (q >>> 16 & 255) + (q >>> 8 & 255);
+      if (!on.includes(bl) && fill.some(k => lum(p) - lum(px(yb, k)) > 300)) continue;
       if (fill.length > yb - y) continue;                    // 一列最多斜一格：補的格數超過抽掉的列數，就不是這條斜線斷開（例如接到腰帶那種橫線），不補
       const w = to[yb];
       for (const k of fill) data.set([p >>> 24, p >>> 16 & 255, p >>> 8 & 255, p & 255], (w * 48 + k) * 4);
