@@ -67,14 +67,15 @@
 沒有自動化測試。每個改動至少做到：
 
 1. `node tools/render.mjs --check` 要印出 `OK`。
-2. 用 `node tools/render.mjs out.png spec.json` 出總覽圖（spec 格式見 `tools/render.mjs` 開頭的註解），**實際打開圖看**：
+2. `node tools/render.mjs --compare origin/main`（還沒 commit 的修改用 `--compare HEAD`）：清單裡出現**不是這次要改的部件或角色**，就是改壞了別的東西，加 `--out 資料夾` 出並排圖查。它不比混搭，內衣褲與耳環也比不到，所以不能取代下一步的看圖；用法見 `notes/2026-12-23-render-compare.md`。
+3. 用 `node tools/render.mjs out.png spec.json` 出總覽圖（spec 格式見 `tools/render.mjs` 開頭的註解），**實際打開圖看**：
    - 三種頭身（3、2.5、2）加寬肩體型。
    - 正面、左前、左、背面，動到左右不對稱的東西時加上右邊的方向。
    - 站姿與走路兩格。
    - 動到頭上的東西：配刺頭類、爆炸頭、平頭或光頭、長髮各一種。
    - 動到身上的東西：配長髮、背後部位（翅膀、尾巴）、長外套。
-3. 動到介面或主程式時，用 `.claude/launch.json` 的 `maker` 開頁面，`window.__bad` 要是空陣列、主控台沒有錯誤。
-4. 出圖放在 `preview/check/`（不進版控）或暫存區。
+4. 動到介面或主程式時，用 `.claude/launch.json` 的 `maker` 開頁面，`window.__bad` 要是空陣列、主控台沒有錯誤。
+5. 出圖放在 `preview/check/`（不進版控）或暫存區。
 
 回報時分開寫：看過什麼、沒看什麼、留下什麼缺點。只確認「沒有例外」而沒有看圖的，要照實寫「沒看圖」。
 

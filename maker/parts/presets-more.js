@@ -1,5 +1,5 @@
 /* 預設角色第二批（2026-12-23）：盾衛、吟遊詩人、偵探、煉金術士、運動少女。
-   由子程序各自設計與渲染檢查，問題清單記在 HANDOFF.md（2026-12-23 條目）。太空飛行員的斜向破圖沒修，先不放進來。
+   由子程序各自設計與渲染檢查，問題清單在 notes/2026-12-23-presets/。太空飛行員等斜向破圖修好後才加進來（在這個檔的最後）。
    格式同 presets.js；載入順序在 presets.js 之後。 */
 window.PRESETS = Array.isArray(window.PRESETS) ? window.PRESETS : [];
 window.PRESETS.push({ name: "盾衛", group: "冒險者", note: "鋼灰重甲、深紅滾邊、角盔",
