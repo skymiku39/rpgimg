@@ -3037,12 +3037,15 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
       if (dir === "side" && body(row + OX + a) && CLOTHK.includes(m.key[row + OX + a])) a = lo - 1;
       /* 連腳的全套（feet:true）斜向的腿（2026-12-23）：靴子比一般鞋子寬一格，接縫、手臂那欄會剛好落在靴子的描邊上，複製成兩三格寬的深色塊。
          接縫是描邊就改用最近的填色欄。
-         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒 */
-      const boots = footed && y >= 34 && (dir === "diag" || dir === "bdiag");
-      if (boots) {
+         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒。
+         其他衣服只在走路格照做（2026-12-23）：踩地那條腿往中間跨，兩側描邊剛好都落在接縫，襪子、褲管只剩中間兩格。只換一兩格寬的直線描邊；
+         三格以上連在一起的是鞋底、交疊的鞋子，複製了看不出來，換掉反而在鞋底多一格亮點。站姿不換：接縫沒有落在腿的外緣，換了只是鞋面高光移一格，
+         還會連帶改變抽列（twoHeadRows() 看站姿挑列） */
+      if ((footed || walk) && y >= 34 && (dir === "diag" || dir === "bdiag")) {
         const O = c => body(row + OX + c) && m.ch[row + OX + c] === "O", fill = c => body(row + OX + c) && !O(c);
-        if (O(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
-        if (O(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
+        const line = c => { if (!O(c)) return false; let p = c, q = c; while (O(p - 1)) p--; while (O(q + 1)) q++; return footed || q - p < 2; };
+        if (line(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
+        if (line(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
       }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
