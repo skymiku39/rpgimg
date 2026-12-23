@@ -28,5 +28,9 @@
     "......OAAAOOOOAAAO......",
     "......OOOOOOOOOOOO......",
   ];
-  window.EXTRA.push({ key: "bottom", cat: "裙子", item: { name: "鎧甲裙", y: 27, rows: ROWS, sway: [99, 99], heads: { 2: { y: 27, rows: ROWS, keep: [7] } } } });
+  /* 背面（2026-12-23）：背面規則把 R、G 都當胸前的飾品換成底色，腰帶整圈會不見（盾衛）。腰帶繞一圈，背面照畫，只是沒有釦子。
+     左後由背面的圖套規則；換頭身比的版本查不到 VIEWS，另外帶 hand */
+  const back = { y: 27, rows: ROWS.map(r => r.replace(/G/g, r.includes("R") ? "R" : "r")) };
+  window.VIEWS["bottom|鎧甲裙"] = { back };
+  window.EXTRA.push({ key: "bottom", cat: "裙子", item: { name: "鎧甲裙", y: 27, rows: ROWS, sway: [99, 99], heads: { 2: { y: 27, rows: ROWS, keep: [7], hand: { back } } } } });
 })();

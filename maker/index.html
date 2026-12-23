@@ -2924,7 +2924,7 @@ const DETAIL = ["W", "G", "R", "r", "w", "H", "N"];
    - 從頭上垂下來的（鬍子、單片眼鏡的鍊子、兜帽、垂耳、頭紗；部件寫 plump:false 也算）：不搬，跟頭對齊；只把它旁邊身體搬走後留下的洞補起來。
    頭上（y18 以上）的格子兩種都不動。ACC_FIT 換短版照舊在 stamp 之前做，跟這裡無關。 */
 const wornAcc = it => !!it && !!it.rows && (it.plump ?? it.y >= 17);
-function plump(img, dir, chub, close, col, wide, footed) {
+function plump(img, dir, chub, close, col, wide, footed, walk) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
   let P = PLUMP[dir];
@@ -2963,12 +2963,19 @@ function plump(img, dir, chub, close, col, wide, footed) {
       }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
+      let near = P.arm;
+      /* 斜向走路近側手臂往身體收的那一步（左前走 2、左後走 1，diagArms() 的 "over"）：y24 以下整隻手臂往內一格，手臂中間那欄剛好變成外側描邊，
+         複製出來是兩格寬的深色，肩膀沒收的那幾列就像凸出一塊（2026-12-23，偵探的風衣最明顯）。這幾列改複製再往內一格 */
+      if (y >= 24 && y <= 30 && (dir === "diag" && walk === 2 || dir === "bdiag" && walk === 1)) {
+        const sd = dir === "diag" ? -1 : 1, i = dir === "diag" ? 1 : 0, q = row + OX + near[i];
+        if (m.ch[q] === "O" && ARMS.includes(m.key[q]) && body(q + sd) && m.ch[q + sd] !== "O") { near = near.slice(); near[i] += sd; }
+      }
       const spread = (arm, a, b) => c => {
         if (arm && c <= arm[0]) return c === arm[0] ? [c - 2, c - 1] : [c - 2];
         if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
         return c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
       };
-      map = spread(footed && y >= 30 ? null : P.arm, a, b);
+      map = spread(footed && y >= 30 ? null : near, a, b);
       if (footed && y >= 30) soft = spread(P.arm, ...(!fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t));   // 垂到臀部以下的長髮照舊，不然髮尾在 y30 往內折一格
       /* 後髮在撐寬的第一列（y19）只往外一格、不加手臂那一格（2026-12-12，混搭檢查 M9）：上面 y18 不撐，下面整段往外兩格，
          髮尾剛好在 y19 往外翹的（披肩長髮背面）會變成兩邊各凸出一個深色尖點，麻花辮在肩上錯開兩格像斷掉；這一列先過渡一格 */
@@ -2983,8 +2990,8 @@ function plump(img, dir, chub, close, col, wide, footed) {
       if (!body(j)) {
         src.push({ ...e, x });
         /* 不搬的配件（從頭上垂到 y19 以下的鬍子、鍊子、兜帽）：它蓋住的那格身體搬不到，旁邊的身體往外搬走後中間會空一兩格，
-           用旁邊那格身體補起來（z 照身體的，不會蓋到別的東西） */
-        if (e.key === "acc") for (const sd of [-1, 1]) {
+           用旁邊那格身體補起來（z 照身體的，不會蓋到別的東西）。垂到 y19 以下的瀏海（狼尾的後頸捲髮）也不搬，同樣要補（2026-12-23，海盜走 1 的馬尾） */
+        if (e.key === "acc" || e.key === "front") for (const sd of [-1, 1]) {
           const k = j + sd;
           if (!body(k)) continue;
           const t = map(x + sd - OX).map(c => c + OX), edge = sd < 0 ? Math.max(...t) : Math.min(...t);
@@ -3403,7 +3410,7 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
-  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide, footed);
+  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide, footed, walk);
   /* 背面、斜後的尾巴在 plump() 之後才畫（2026-12-12，混搭檢查 M9）：尾巴不撐寬，以前先畫上去再撐，被尾巴蓋住的那段長髮
      在 meta 裡已經被蓋掉、搬不到，尾巴外側露出來的髮尾或描邊往外搬一兩格後跟頭髮斷開，浮在尾巴旁邊（兩頭半配長髮、超長髮、大波浪、麻花辮）。
      現在頭髮、身體先完整撐寬，尾巴再照原位蓋上去；配件（acc、acc2）原本畫在尾巴上面，所以有配件的格子不畫尾巴。 */
