@@ -2083,7 +2083,7 @@ const mirCache = new WeakMap();
 function mirrorPart(part, key) {
   if (!part || !part.rows) return part;
   if (part.mirror === "both") {                             // 成對的（雙馬尾、垂耳）輪廓不用反，只有手畫了 r 版時才加名稱，handOf() 才找得到（2026-12-23，U14）
-    const h = (window.VIEWS || {})[key + "|" + part.name];
+    const h = part.hand || (window.VIEWS || {})[key + "|" + part.name];
     if (!h || !("rside" in h || "rdiag" in h || "rbdiag" in h)) return part;
     if (!mirCache.has(part)) mirCache.set(part, { ...part, name: part.name + MIR, mir: part.name });
     return mirCache.get(part);
@@ -2092,8 +2092,8 @@ function mirrorPart(part, key) {
   let out = part;
   if (part.mirror || part.x || part.rows[0].length !== 24) out = flipPart(part);    // 只畫一邊的小部件：換邊
   else if (part.rows.some(r => r !== flipRow(r))) out = { ...part, rows: part.rows.map(flipRow) };
-  /* 左右對稱、但有手畫方向的頭髮也當成鏡像版，handOf() 才會替它的手畫圖換高光（autoRelight） */
-  if (out !== part || HAIR_KEYS.includes(key) && (window.VIEWS || {})[key + "|" + part.name]) out = { ...out, name: part.name + MIR, mir: part.name };
+  /* 左右對稱、但有手畫方向的頭髮也當成鏡像版，handOf() 才會替它的手畫圖換高光（autoRelight）；依頭身換的版本名稱加了字尾、查不到 VIEWS，看它帶的 part.hand */
+  if (out !== part || HAIR_KEYS.includes(key) && (part.hand || (window.VIEWS || {})[key + "|" + part.name])) out = { ...out, name: part.name + MIR, mir: part.name };
   mirCache.set(part, out);
   return out;
 }
