@@ -38,13 +38,24 @@
     const m = img.meta, wipe = j => { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; };
     if (noBun && cornerBun(PARTS.back.items[state.part.back])) for (let j = 0; j < 2304; j++) if (m.ch[j] && m.key[j] === "back" && m.z[j] !== z) wipe(j);
     const hair = PARTS.front.items[state.part.front].name;
-    if (hair === "光頭" || hair === "平頭") return;                            // 帽子旁邊露出來的是頭殼的輪廓，不是髮尖
     const lo = Array(48).fill(99), hi = Array(48).fill(-1);
     for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) { const x = j % 48, y = (j / 48) | 0; lo[y] = Math.min(lo[y], x); hi[y] = Math.max(hi[y], x); }
     const w = hi.map((h, y) => h - lo[y]), max = Math.max(...w);
     if (max < 0) return;
     let b = 47; while (b > 0 && (byWidth === true ? w[b] !== max : byWidth ? w[b] + 1 < byWidth : hi[b] < 0)) b--;   // 帽口在第幾列
     const is = (j, k) => m.ch[j] && m.key[j] === k && m.z[j] !== z;
+    /* 馬尾被帽子蓋到只剩外緣一格寬的描邊，在帽簷上面豎成一條線（棒球帽配平頭、高馬尾的左前，2026-12-23）：從最上面那列往下，
+       帽子外側只有一格描邊的列連續兩列以上就擦掉，下一列露出來的上緣換成描邊色。只有一列的是馬尾、髻本來的圓角，不動。 */
+    if (noBun) for (const s of [-1, 1]) {
+      const run = y => { const r = []; if (hi[y] >= 0) for (let x = s < 0 ? lo[y] - 1 : hi[y] + 1; x >= 0 && x < 48; x += s) if (m.ch[y * 48 + x]) r.push(y * 48 + x); return r; };
+      let y = 0; while (y < b && !run(y).length) y++;
+      const line = []; let r;
+      while (y < b && (r = run(y)).length === 1 && is(r[0], "back") && m.ch[r[0]] === "O") { line.push(r[0]); y++; }
+      if (line.length < 2 || run(y).some(j => m.ch[j] === "R" || m.ch[j] === "r")) continue;   // 下面接著髮圈的（短雙馬尾）是髮圈的描邊
+      line.forEach(wipe);
+      for (const j of run(y)) if (is(j, "back") && !m.ch[j - 48] && m.ch[j] !== "O") { m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4); }
+    }
+    if (hair === "光頭" || hair === "平頭") return;                            // 帽子旁邊露出來的是頭殼的輪廓，不是髮尖
     let tips = [];
     for (let j = 0; j < (b + 1) * 48; j++) if (is(j, "front")) {
       const x = j % 48, d = x < lo[b] ? lo[b] - x : x - hi[b];                  // 離帽口邊緣幾格（帽口那幾欄裡面是 0 以下，不擦）
