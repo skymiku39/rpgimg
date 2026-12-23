@@ -219,6 +219,7 @@
 <script src="parts/acc-flower.js"></script>
 <script src="parts/coat-cardigan.js"></script>
 <script src="parts/coat-cape.js"></script>
+<script src="parts/facing-shade.js"></script>
 <script src="parts/tall.js"></script>
 <script src="parts/suggest.js"></script>
 <script src="parts/mask-top.js"></script>
@@ -812,7 +813,7 @@ add("face",
     .......ee......ee.......
     ......B..........B......
     ...........mm...........`) },
-  { name:"貓嘴", y:11, rows: L(`
+  { name:"貓嘴", y:11, mouthHand:{ side:{ y:15, rows:["......mm................"] } }, rows: L(`
     ......OOO......OOO......
     .......we......we.......
     .......ee......ee.......
@@ -1166,7 +1167,8 @@ PARTS.mouth = { label:"嘴巴", slot:"eye", items: [
     hand: { side: { y:15, rows: ["......mm................"] } } },
   { name:"驚訝",   y:15, rows: ["...........MM...........", "...........MM..........."] },
   { name:"一字嘴", y:15, rows: ["..........mmmm.........."] },
-  { name:"波浪嘴", y:15, rows: ["..........m.m...........", "...........m.m.........."] },
+  { name:"波浪嘴", y:15, rows: ["..........m.m...........", "...........m.m.........."],
+    hand: { side: { y:15, rows: [".......m................", "......m................."] } } },   // 側面只剩兩格寬：斜著各一格，還看得出是彎的
   { name:"吐舌",   y:15, rows: ["..........mMMm..........", "...........PP..........."] },
 ] };
 /* 內衣褲：畫在素體上、所有衣服底下。y19 起每列一格，N 是空列。 */
@@ -1573,14 +1575,15 @@ for (const [id, r] of Object.entries(window.REDRAW || {})) {
   Object.assign(it, r, { rows: r.rows.map(x => x.trim()) });
 }
 /* 把表情裡的嘴（y15–16 的 m、M）拆出來存在 it.mouth，表情本身只留眼睛、眉毛、腮紅；手畫的方向（parts/*.js 的 VIEWS["face|…"]）一樣拿掉嘴，
-   嘴巴改由「嘴巴」部件照臉的規則轉方向（斜向的位置跟手畫的開心、哭哭一致） */
+   嘴巴改由「嘴巴」部件照臉的規則轉方向（斜向的位置跟手畫的開心、哭哭一致）。
+   兩列的嘴側面會變成 2×2 的紅塊，表情帶 mouthHand（嘴的手畫方向，2026-12-23，T07）就接到 it.mouth.hand */
 (function splitMouth() {
   const strip = rows => rows.map(r => r.replace(/[mM]/g, "."));
   for (const it of PARTS.face.items) {
     if (!it.rows) continue;
     const rows = it.rows.map((r, i) => it.y + i >= 15 ? r.replace(/[^mM]/g, ".") : ".".repeat(r.length));
     const keep = rows.map((r, i) => [r, it.y + i]).filter(([r]) => /[mM]/.test(r));
-    if (keep.length) it.mouth = { name: "表情嘴|" + it.name, y: keep[0][1], rows: keep.map(([r]) => r) };
+    if (keep.length) it.mouth = { name: "表情嘴|" + it.name, y: keep[0][1], rows: keep.map(([r]) => r), ...(it.mouthHand ? { hand: it.mouthHand } : {}) };
     it.rows = strip(it.rows);
   }
   for (const [id, v] of Object.entries(window.VIEWS || {})) {
@@ -2070,7 +2073,13 @@ function flipPart(part) {
 const MIR = "（鏡像）";
 const mirCache = new WeakMap();
 function mirrorPart(part, key) {
-  if (!part || !part.rows || part.mirror === "both") return part;
+  if (!part || !part.rows) return part;
+  if (part.mirror === "both") {                             // 成對的（雙馬尾、垂耳）輪廓不用反，只有手畫了 r 版時才加名稱，handOf() 才找得到（2026-12-23，U14）
+    const h = (window.VIEWS || {})[key + "|" + part.name];
+    if (!h || !("rside" in h || "rdiag" in h || "rbdiag" in h)) return part;
+    if (!mirCache.has(part)) mirCache.set(part, { ...part, name: part.name + MIR, mir: part.name });
+    return mirCache.get(part);
+  }
   if (mirCache.has(part)) return mirCache.get(part);
   let out = part;
   if (part.mirror || part.x || part.rows[0].length !== 24) out = flipPart(part);    // 只畫一邊的小部件：換邊
@@ -2107,6 +2116,17 @@ function relight13(row) {
     const seg = row.slice(i, j), L = j - i, c1 = seg.split("1").length - 1, c3 = seg.split("3").length - 1;
     if (L >= 3 && (!c1 && c3 * 2 > L || !c3 && c1 * 2 > L)) keep.fill(1, i, j);
     i = j;
+  }
+  /* 右緣是 3 後面接 4 的漸層（狐尾、狼尾巴、惡魔翅膀的遠側，2026-12-23，U14）：以前 4 不算明暗，貼著它的 3 被當成右緣換成 1，
+     最暗的 4 旁邊就冒出一條最亮的邊。這種段左邊有亮緣 1 的（12233334）把右緣那截漸層改成亮的（3→2、4→1，翻轉後亮在左、暗在右）；
+     沒有亮緣的是底下的影子或遠側整片暗，不動；4 夾在中間、整段沒有 1 的（惡魔翅膀遠側的 33433）也不動 */
+  for (const m of row.matchAll(/[1-4]+/g)) {
+    const seg = m[0], e = seg.match(/3+4+$/);
+    if (seg.length >= 3 && seg.includes("4") && !seg.includes("1") && seg.replace(/2/g, "").length * 2 >= seg.length) { keep.fill(1, m.index, m.index + seg.length); continue; }   // 整段是暗的（33433）
+    if (!e) continue;
+    const from = m.index + e.index, to = m.index + seg.length;
+    keep.fill(1, from, to);
+    if (seg[0] === "1") for (let c = from; c < to; c++) out[c] = row[c] === "4" ? "1" : "2";
   }
   for (let i = 0; i < n;) {
     const c = row[i];
@@ -2331,7 +2351,9 @@ function diagLegs(row, b, key) {
   const ns = span(near.join(""));
   if (ns && span(far.join("")) && key !== "shoes") {                         // 鞋子前後錯開，不用另外分
     const e = b ? ns[1] : ns[0], d = b ? -1 : 1;
-    if (near[e] === "O" && LEG_LIT[near[e + d]]) near[e + d] = b ? "1" : LEG_LIT[near[e + d]];   // 左後那一格在腿的右緣，會被自動明暗壓暗，直接用亮面
+    /* 左後那一格在腿的右緣，會被自動明暗壓暗，直接用亮面。旁邊那格已經是手畫的亮面（牛仔褲的 O13O）就不加：
+       兩格寬的褲管會整條變成亮面，兩頭半撐寬後是三格寬的灰塊（2026-12-23，T32） */
+    if (near[e] === "O" && LEG_LIT[near[e + d]] && !(b && near[e + 2 * d] === "1")) near[e + d] = b ? "1" : LEG_LIT[near[e + d]];
     if (LEG_DARK[far[e - d]]) far[e - d] = LEG_DARK[far[e - d]];
   }
   return { near: near.join(""), far: far.join("") };
