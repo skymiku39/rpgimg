@@ -98,12 +98,8 @@
   V["suit|太空衣"] = { back:{ y:19, rows: BACK }, side:{ y:19, fit:true, rows: SIDE } };
 
   /* 依頭身換圖（主程式的 byHeads()，2026-12-23）。換過的版本名稱多了字尾，VIEWS 查不到，手畫方向放在 hand。
-     - 兩頭半：臀部 y30–33 收窄一格（描邊在第 7、16 欄）。plump() 撐寬時會複製第 6、17 欄（手臂中線），臀部的描邊剛好在那兩欄，
-       變成兩格寬、手套下面多出深色方塊；收窄後撐寬的結果剛好跟腿一樣寬（第 6–17 欄）。
      - 兩頭身：背包的配色帶（y23）用 keep 留著，不然「領結・腰帶」選某些顏色（例如綠色）時整條被抽掉。 */
-  const slim = rows => rows.map((r, i) => i < 11 || i > 14 ? r : "......." + "O" + r.slice(8, 16) + "O" + ".......");
-  const at = (front, back) => ({ y:19, rows: front, hand:{ back:{ y:19, rows: back }, side:{ y:19, fit:true, rows: SIDE } } });
-  item.heads = { 2.5: at(slim(SUIT), slim(BACK)), 2: { ...at(SUIT, BACK), keep:[4] } };
+  item.heads = { 2: { y:19, rows: SUIT, keep:[4], hand: V["suit|太空衣"] } };
 
   /* ================= 太空頭盔 =================
      玻璃只畫描邊 O（配件色的深色），裡面透明；左上兩道斜的反光（W）。y17 玻璃接到頸環，y18 頸環本體（亮面在左），y19 下緣。 */

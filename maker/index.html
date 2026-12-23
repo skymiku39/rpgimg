@@ -2925,14 +2925,15 @@ function plump(img, dir, chub, close, col, wide, footed) {
        不這樣的話這幾列不算腿縫、改走撐寬，另一條腿在抬起的腳旁邊往外凸一格（2026-12-12） */
     const half = fb && close && y >= 30 && e11 !== e12 && body(row + OX + (e11 ? 10 : 11)) && body(row + OX + (e11 ? 12 : 13));
     const gap = fb && y >= 30 && e11 && e12 || half;
-    let map, soft = null;                                      // 部件欄 c → 新的欄（一或兩個）；soft：y19 的後髮用的（見下面）
+    let map, soft = null;                                      // 部件欄 c → 新的欄（一或兩個）；soft：後髮用的（y19，和連腳全套的 y30 以下，見下面）
     if (gap && close) {
       const [a, b] = P.l, still = c => half && (e12 ? c <= 11 : c >= 12);   // half：抬起的那條腿不動
       map = c => c < a || c > b || still(c) ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
     } else if (chub) {
       let [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
       /* 連腳的全套（feet:true）斜向的腿（2026-12-23）：靴子比一般鞋子寬一格，接縫、手臂那欄會剛好落在靴子的描邊上，複製成兩三格寬的深色塊。
-         接縫是描邊就改用最近的填色欄，腿也不加手臂那一格 */
+         接縫是描邊就改用最近的填色欄。
+         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒 */
       const boots = footed && y >= 34 && (dir === "diag" || dir === "bdiag");
       if (boots) {
         const O = c => body(row + OX + c) && m.ch[row + OX + c] === "O", fill = c => body(row + OX + c) && !O(c);
@@ -2941,12 +2942,13 @@ function plump(img, dir, chub, close, col, wide, footed) {
       }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
-      const arm = boots ? null : P.arm;
-      map = c => {
+      const spread = (arm, a, b) => c => {
         if (arm && c <= arm[0]) return c === arm[0] ? [c - 2, c - 1] : [c - 2];
         if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
         return c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
       };
+      map = spread(footed && y >= 30 ? null : P.arm, a, b);
+      if (footed && y >= 30) soft = spread(P.arm, ...(!fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t));   // 垂到臀部以下的長髮照舊，不然髮尾在 y30 往內折一格
       /* 後髮在撐寬的第一列（y19）只往外一格、不加手臂那一格（2026-12-12，混搭檢查 M9）：上面 y18 不撐，下面整段往外兩格，
          髮尾剛好在 y19 往外翹的（披肩長髮背面）會變成兩邊各凸出一個深色尖點，麻花辮在肩上錯開兩格像斷掉；這一列先過渡一格 */
       if (y === 19) soft = c => c < a ? [c - 1] : c === a ? [c - 1, c] : c > b ? [c + 1] : c === b ? [c, c + 1] : [c];
