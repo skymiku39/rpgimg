@@ -195,6 +195,9 @@
     "...................O3O3O",
     "....................O.O.",
   ] } };
+  /* 高馬尾從頭頂翹出來、垂在頭帶外面：落在馬尾上的頭帶與結不畫，頭帶才會從馬尾底下穿過（2026-12-23）。其他綁起來的髮型在頭帶下面或上面，不受影響 */
+  (window.ACC_FIT = window.ACC_FIT || {})["頭帶"] = (acc, hair, dir, heads, back) =>
+    back && (back.mir || back.name) === "高馬尾" && dir !== "front" ? { ...acc, dropOnHair: true } : acc;
 
   /* 耳機：頭箍 1 格粗、貼著頭髮輪廓外面一格；耳罩在頭兩側 y10–14。只畫左半邊，左右對稱 */
   EXTRA.push({ key:"acc", cat:"頭上", item:{ name:"耳機", x:0, y:-1, mirror:"both", rows:[
