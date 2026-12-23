@@ -812,7 +812,7 @@ add("face",
     .......ee......ee.......
     ......B..........B......
     ...........mm...........`) },
-  { name:"貓嘴", y:11, rows: L(`
+  { name:"貓嘴", y:11, mouthHand:{ side:{ y:15, rows:["......mm................"] } }, rows: L(`
     ......OOO......OOO......
     .......we......we.......
     .......ee......ee.......
@@ -1166,7 +1166,8 @@ PARTS.mouth = { label:"嘴巴", slot:"eye", items: [
     hand: { side: { y:15, rows: ["......mm................"] } } },
   { name:"驚訝",   y:15, rows: ["...........MM...........", "...........MM..........."] },
   { name:"一字嘴", y:15, rows: ["..........mmmm.........."] },
-  { name:"波浪嘴", y:15, rows: ["..........m.m...........", "...........m.m.........."] },
+  { name:"波浪嘴", y:15, rows: ["..........m.m...........", "...........m.m.........."],
+    hand: { side: { y:15, rows: [".......m................", "......m................."] } } },   // 側面只剩兩格寬：斜著各一格，還看得出是彎的
   { name:"吐舌",   y:15, rows: ["..........mMMm..........", "...........PP..........."] },
 ] };
 /* 內衣褲：畫在素體上、所有衣服底下。y19 起每列一格，N 是空列。 */
@@ -1573,14 +1574,15 @@ for (const [id, r] of Object.entries(window.REDRAW || {})) {
   Object.assign(it, r, { rows: r.rows.map(x => x.trim()) });
 }
 /* 把表情裡的嘴（y15–16 的 m、M）拆出來存在 it.mouth，表情本身只留眼睛、眉毛、腮紅；手畫的方向（parts/*.js 的 VIEWS["face|…"]）一樣拿掉嘴，
-   嘴巴改由「嘴巴」部件照臉的規則轉方向（斜向的位置跟手畫的開心、哭哭一致） */
+   嘴巴改由「嘴巴」部件照臉的規則轉方向（斜向的位置跟手畫的開心、哭哭一致）。
+   兩列的嘴側面會變成 2×2 的紅塊，表情帶 mouthHand（嘴的手畫方向，2026-12-23，T07）就接到 it.mouth.hand */
 (function splitMouth() {
   const strip = rows => rows.map(r => r.replace(/[mM]/g, "."));
   for (const it of PARTS.face.items) {
     if (!it.rows) continue;
     const rows = it.rows.map((r, i) => it.y + i >= 15 ? r.replace(/[^mM]/g, ".") : ".".repeat(r.length));
     const keep = rows.map((r, i) => [r, it.y + i]).filter(([r]) => /[mM]/.test(r));
-    if (keep.length) it.mouth = { name: "表情嘴|" + it.name, y: keep[0][1], rows: keep.map(([r]) => r) };
+    if (keep.length) it.mouth = { name: "表情嘴|" + it.name, y: keep[0][1], rows: keep.map(([r]) => r), ...(it.mouthHand ? { hand: it.mouthHand } : {}) };
     it.rows = strip(it.rows);
   }
   for (const [id, v] of Object.entries(window.VIEWS || {})) {
