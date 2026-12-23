@@ -2866,6 +2866,18 @@ function hemRange(part, open) {
   if (!open) hemCache.set(part, out);
   return out;
 }
+/* 是不是褲子：看正面。褲子（含短褲、全套的褲管）正面兩腿之間是空的（第 11、12 欄連續兩列以上透明、兩邊有布），而且找不到裙襬。
+   斜向兩腿靠攏後中間只剩一條描邊，光看轉好的圖分不出是裙子還是褲子：寬褲、工作褲、牛仔褲、及膝短褲、功夫裝、燕尾服的褲管以前會跟裙襬一樣偏一格（T57，2026-12-23）。
+   袍子下面露出褲管的（武僧袍、廚師服）正面找得到裙襬，照舊晃；紗裙的蕾絲邊中間也有空格，但只有一列。部件自己帶 sway 的照它指定的 */
+const legsCache = new WeakMap();
+function hasLegs(item) {
+  if (!item || !item.rows || item.sway || item.rows[0].length !== 24) return false;
+  if (!legsCache.has(item)) {
+    const gap = r => !!r && r[11] === "." && r[12] === "." && /[^.]/.test(r.slice(0, 11)) && /[^.]/.test(r.slice(13));
+    legsCache.set(item, !hemRange(item) && item.rows.some((r, i) => item.y + i >= 29 && gap(r) && gap(item.rows[i + 1])));
+  }
+  return legsCache.get(item);
+}
 /* stand：同一個部件站立時的樣子（已轉方向、還沒走路）。裙襬要用站姿判斷：走路時抬起的褲管往內偏一格，
    兩腿之間只剩一格空隙，會被當成沒有腿縫的裙襬一起晃，褲管下緣就多出一條橫線（2026-12-12 修） */
 const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖層（compose() 的 sway）
@@ -3394,9 +3406,10 @@ function compose(state) {
      - 斜向的手跟全套用同一個 lf：全套蓋到手掌下面（lf < 0）時往前的手套不往下伸，素體的手照樣伸一格，手套下緣就多一截手的描邊。
      - 下襬不晃：斜向站姿兩隻靴子靠在一起、沒有腿縫，會被 hemRange() 當成裙襬，走路時靴筒整段偏一格。 */
   const footed = !!(it("suit").rows && it("suit").feet);
-  const sway = (key, part, stand) => key === "suit" && footed ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
+  const legs = key => (key === "bottom" || key === "suit") && hasLegs(it(key));      // 褲子：褲管不跟著裙襬晃
+  const sway = (key, part, stand) => (key === "suit" && footed) || legs(key) ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
     : key === "coat" ? swayHem(part, sdx, sdy, true, stand, state.cut) : part;
-  const hemmed = (key, part, stand) => stand && !(key === "suit" && footed) ? hemBob(part, stand, key === "coat", state.cut, state.bob) : part;
+  const hemmed = (key, part, stand) => stand && !(key === "suit" && footed) && !legs(key) ? hemBob(part, stand, key === "coat", state.cut, state.bob) : part;
   const two = false, dg = dir === "diag" || dir === "bdiag";   // 兩頭身、兩頭半都先照三頭身疊再抽列（render），walkPart 的 two 分支不用
   /* 側面走路：長裙、和服這類蓋住腿的下襬，最下面那列以上的腿不張開（張開會從裙子前後凸出來） */
   let lf = 0;
