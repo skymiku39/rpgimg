@@ -3330,6 +3330,10 @@ function compose(state) {
       });
       stamp(img, V("shoes", it("shoes")), "shoes", state.col, hem ? (x, y) => y <= Math.min(hem, 40) : null, "shoes");
     }
+    /* 披在身後的斗篷（backCover）的正面、左前（右前）：外套圖層在下身上面，比腿寬的裙子（蓬蓬裙、紗裙）兩側的描邊會被斗篷的內裡蓋掉，
+       裙子像被切成方塊（2026-12-23）。斗篷在身後，所以裙子已經畫到的格子（y27 以下）不畫斗篷；褲子不管（腿和鞋子還在斗篷下面，只提褲管會前後不一） */
+    else if (key === "coat" && coat.backCover && !back && !side && PARTS.bottom.items[state.part.bottom].cat === "裙子")
+      stamp(img, coat, "coat", state.col, (x, y) => { const j = (y + OY) * 48 + x + OX; return y >= 27 && img.meta.key[j] === "bottom" && !!img.meta.ch[j]; }, "coat");
     else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
       const n0 = img.meta.n;
