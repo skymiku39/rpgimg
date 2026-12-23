@@ -3488,7 +3488,7 @@ function twoHeadRows(state, peek) {                           // peek：只查�
   const imgs = TWO_VIEWS.map(dir => compose({ ...base, dir, walk: 0, blink: 0, talk: 0, keepKeys: dir === 0 }));
   const ds = imgs.map(im => new Uint32Array(im.data.buffer));
   /* 部件指定不要抽的列（byHeads() 換上的版本帶 keep：rows 的第幾列，2026-12-16，條紋過膝襪的襪口）：
-     正面看得到那件衣服的格子（沒被裙子蓋住）才算，抽這列加價 2000；踏步多抽的那列（bob）也照這個挑 */
+     正面看得到那件衣服的格子（沒被裙子蓋住）才算，抽這列加價 20000（要高過 flare 五個方向的加價總和）；踏步多抽的那列（bob）也照這個挑 */
   const keep = new Set();
   for (const k of CLOTHK) {
     const p = byHeads(PARTS[k].items[base.part[k] || 0], state.heads, k);
@@ -3564,7 +3564,7 @@ function twoHeadRows(state, peek) {                           // peek：只查�
     return n;
   }));
   const W = [3, 2, 1, 1, 1];                                   // 正面最常看到，權重最高；左前其次
-  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0) + (del.has(y - 1) || del.has(y + 1) ? diag[v][y] * TWO_DIAG : 0)), keep.has(y) ? 2000 : 0);
+  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0) + (del.has(y - 1) || del.has(y + 1) ? diag[v][y] * TWO_DIAG : 0)), keep.has(y) ? 20000 : 0);
   const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
   const cheapest = band => {
     let best = -1, c = Infinity;
