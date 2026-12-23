@@ -97,7 +97,7 @@
   /* feet:true（2026-12-16）：太空衣自己畫了靴子，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從靴子下面露出來。
      heads 2 的 keep:[4]（2026-12-23）：兩頭身抽列依顏色差挑，y23（背包的帶子）和 y25 的代價幾乎一樣（差不到 1%），
      面板小燈的顏色（領結・腰帶色）換成綠色就會改抽 y23，背包帶整條不見；指定 y23 不抽，哪個顏色都留得住。換頭身比的版本查不到 VIEWS，另外帶 hand */
-  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT, heads: { 2: { y:19, rows: SUIT, keep:[4], hand: VIEW } } } });
+  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT, heads: { 2: { y:19, rows: SUIT, keep:[4, 17], hand: VIEW } } } });
 
 
   /* ================= 太空頭盔 =================
