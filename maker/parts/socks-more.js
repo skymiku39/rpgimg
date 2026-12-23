@@ -36,6 +36,16 @@
     WHITE, LEG,
   ] } } } });
 
+  /* 內建的蕾絲襪、條紋襪補矮頭身的畫法（2026-12-23，REDRAW 只多加 heads，三頭身的圖不變）：
+     - 蕾絲襪：y38 的蕾絲邊在會抽的範圍內，兩頭半、兩頭身都整列不見，變成短襪。圖一樣，用 keep 指定這列不抽。
+     - 條紋襪：兩頭身的條紋被抽成上半素色、下半一塊配色，走路時整隻變配色。做法同條紋過膝襪：y35–38 放一樣的襪子色給它抽，
+       條紋放在不抽的 y39（配色）、y40（襪子色）。兩頭半站姿還是一列一條，不換圖。 */
+  const LACE = [WHITE, LEG, LEG], BAND = ".......OAAO..OAAO.......", keepLace = { y:38, rows:LACE, keep:[0] };
+  window.REDRAW = window.REDRAW || {};
+  window.REDRAW["socks|蕾絲襪"] = { y:38, rows:LACE, heads:{ 2: keepLace, 2.5: keepLace } };
+  window.REDRAW["socks|條紋襪"] = { y:35, rows:[LEG, BAND, LEG, BAND, LEG, BAND],
+    heads:{ 2: { y:35, rows:[LEG, LEG, LEG, LEG, BAND, LEG] } } };
+
   /* 吊帶襪：素色長襪。y36 蕾絲襪口一圈白；y35 蕾絲的花邊尖（白點落在描邊上，中間一格皮膚）。
      吊帶是一格寬的襪子色細線，在腿的內側那欄（第 9、14 欄），從花邊往上接到 y33（裙子、短褲的下緣蓋住上端）。
      放在外側那欄（第 8、15 欄）會跟腿的描邊黏成一條粗線，看不出是吊帶。 */

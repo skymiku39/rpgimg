@@ -48,6 +48,9 @@
   /* 兩頭半的側面：plump() 會把第 16 欄（y19 以下）複製成兩格，髮束內側的描邊剛好在那欄，會變成兩格寬的黑塊，像破洞。
      所以 y19 以下第 16 欄改用頭髮的暗色 3，複製後是髮束的暗面；不留空，不然跟捲髮之間會透出背景 */
   const SIDE_CHUB = SIDE.map((r, i) => i < 3 ? r : r.slice(0, 16) + (r[16] === "O" ? "3" : r[16]) + r.slice(17));
+  /* 兩頭半的背面、左後：同樣的原因，y19 以下髮束兩側的描邊（背面第 9、14 欄，左後第 10 欄）剛好在接縫，會變成兩格寬的深色塊，改用暗色 3 */
+  const BACK_CHUB = BACK.map((r, i) => i < 4 ? r : [...r].map((ch, c) => ch === "O" && (c === 1 || c === 6) ? "3" : ch).join(""));
+  const BDIAG_CHUB = BACK.map((r, i) => i < 4 ? r : [...r].map((ch, c) => ch === "O" && c === 1 ? "3" : ch).join(""));
   /* 左前：髮圈在後頸（over），髮束在身體後面 */
   const DIAG_TIE = ["................O44O...."];
   const DIAG = SIDE.slice(1);
@@ -62,5 +65,8 @@
     "......O..........O......",
     "......O3333333333O......",
     "......O3333333333O......",
-  ], heads: { 2.5: { hand: { ...V["back|低馬尾"], side: { ...none, over: { y: 16, rows: SIDE_CHUB } } } } } } });
+  ], heads: { 2.5: { hand: { ...V["back|低馬尾"],
+    side: { ...none, over: { y: 16, rows: SIDE_CHUB } },
+    back: { ...none, over: { y: 15, rows: BACK_CHUB.map(r => pad(8, r)) } },
+    bdiag: { ...none, over: { y: 15, rows: BDIAG_CHUB.map(r => pad(9, r)) } } } } } } });
 })();

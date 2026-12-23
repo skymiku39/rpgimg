@@ -115,8 +115,12 @@
     let dx = dir === "front" ? lo - 1 - c1 : hi + 1 - c0;
     const all = a.g.flatMap((_, r) => cols(r)); dx = Math.max(-Math.min(...all), Math.min(23 - Math.max(...all), dx));
     const rows = a.g.map(row => { const o = Array(24).fill("."); row.forEach((ch, c) => { if (ch !== ".") o[c + dx] = ch; }); return o.join(""); });
-    const { x, mirror, ...rest } = acc;
-    return kanFit({ ...rest, rows }, hair, dir);
+    const { x, mirror, ...rest } = acc, out = kanFit({ ...rest, rows }, hair, dir);
+    /* 爆炸頭、刺頭類（2026-12-23，混搭 P3）：頭髮比花還寬還高，花躲在後面只剩幾顆零碎的色點。花瓣與花心（描邊不算）露不到三分之二時，
+       改成別在頭髮外緣的上面：不照瀏海擦，整支簪照畫，只擦跟臉（素體的頭）重疊的格子。位置跟上面一樣貼著外緣、不超出畫布。 */
+    const petals = g => g.slice(0, 5).reduce((n, row) => n + [...row].filter(ch => ch !== "." && ch !== "O").length, 0);
+    if (petals(out.rows) * 3 >= petals(rows) * 2) return out;
+    return { ...out, rows: rows.map((row, i) => [...row].map((ch, c) => inHead(c, out.y + i) ? "." : ch).join("")) };
   };
 
   /* ================= 大蝴蝶結（後） =================
