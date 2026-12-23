@@ -83,6 +83,7 @@
     ".......O1333333334O.....",
     ".......OOOOOOOOOOOO.....",
   ];
-  EXTRA.push({ key:"coat", cat:"長外套", item:{ name:"船長大衣", y:19, cover:38, rows:FRONT } });
+  /* heads 2 的 keep:[6]（2026-12-23）：兩頭身留住大扣那列（y25），裡面的上衣也指定了不抽的列時（條紋衫、襯衫領帶），皮帶才不會整條不見 */
+  EXTRA.push({ key:"coat", cat:"長外套", item:{ name:"船長大衣", y:19, heads:{ 2:{ keep:[6] } }, cover:38, rows:FRONT } });
   VIEWS["coat|船長大衣"] = { ...(VIEWS["coat|船長大衣"] || {}), back:{ y:19, rows:BACK }, side:{ y:19, fit:true, rows:SIDE } };
 })();
