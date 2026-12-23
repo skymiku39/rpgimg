@@ -2494,7 +2494,7 @@ function coatSeams(rows, y0) {
    - 遠側往身體那邊（左前遠側往後、左後遠側往前）：往上收兩格，手掌幾乎藏起來。
    lf < 0（裙襬蓋到手掌那幾列）時不往下伸。 */
 function diagArms(key, part, f, b, lf) {
-  if (!f || !ARMS.includes(key) || !part || !part.rows || part.rows[0].length !== 24) return part;
+  if (!f || !ARMS.includes(key) || !part || !part.rows || part.rows[0].length !== 24 || part.drape) return part;   // drape：整片罩在手臂外的布（斗篷披巾），跟 walkPart() 一樣不擺手
   const ws = part.wide ? 1 : 0, y0 = part.y;
   const g = part.rows.concat([N]).map(r => r.split("")), src = part.rows.map(r => r.split(""));
   const at = y => g[y - y0], was = y => src[y - y0];
