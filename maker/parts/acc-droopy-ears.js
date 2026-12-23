@@ -200,6 +200,38 @@
     bdiag: { y:-1, rows: lay(21, [18, 3, flipArt(LOP_FAR)], [4, 0, flipArt(noPink(LOP_NEAR))]) },
   });
 
+  /* 垂耳兔耳的耳根在頭頂兩側，耳朵外緣比頭髮窄，刺頭類的髮尖會從耳朵外側冒出來（混搭 U12）。
+     不用 maskHair() 的 "top"：那是給「帽口以上不該有頭髮」的帽子用的，垂耳一路垂到肩膀，會被當成帽口在下巴的帽子，
+     側面、斜向耳朵旁邊的頭髮整片被擦掉（2026-12-23）。這裡只擦兩隻耳朵外側的瀏海（img、z、col 同 maskHair()）：
+     - 耳朵上緣以上：耳朵最上面那列的內緣往外。兩隻耳朵中間的頭頂不動。
+     - 耳朵旁邊：耳朵外緣以外。y4 以下只擦超出 KEEP 的（一般髮型在斜向會從近側耳朵後面露出後腦，不能擦）；
+       同一列更外側還有後髮（雙馬尾）的也留著，擦了馬尾會跟頭斷開。
+     側面只看到一隻耳朵，前後都是頭本身，不擦。後髮（髻、馬尾）不擦。 */
+  const KEEP = { diag: [3, 21], bdiag: [4, 20] };          // y4 以下留下的欄（部件座標）：斜向的頭（素體）加上一般髮型的厚度；正面、背面不限
+  const trimTips = (img, z, dir, col) => {
+    if (dir === "side") return;
+    const m = img.meta, own = [], [k0, k1] = KEEP[dir] || [-12, 35];
+    for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) own.push([j % 48, (j / 48) | 0]);
+    if (!own.length) return;
+    const xs = own.map(p => p[0]), mid = (Math.min(...xs) + Math.max(...xs)) / 2, cut = new Set();
+    const hair = j => m.ch[j] && m.key[j] === "front";
+    for (const s of [-1, 1]) {                               // 左耳、右耳；s 是往外的方向
+      const ear = own.filter(p => (p[0] - mid) * s > 0), top = Math.min(...ear.map(p => p[1])), end = Math.max(...ear.map(p => p[1]));
+      for (let y = 0; y <= end; y++) {
+        const row = ear.filter(p => p[1] === Math.max(y, top)).map(p => p[0] * s);
+        const from = y < top ? Math.min(...row) : Math.max(...row) + 1;   // 從這一欄（乘 s 之後）往外都是耳朵外側
+        const tail = x => { for (; x >= 0 && x < 48; x += s) if (m.ch[y * 48 + x] && m.key[y * 48 + x] === "back") return true; return false; };
+        for (let x = 0; x < 48; x++) if (x * s >= from && hair(y * 48 + x) && (y < OY + 4 || (x < OX + k0 || x > OX + k1) && !tail(x))) cut.add(y * 48 + x);
+      }
+    }
+    for (const j of cut) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; }
+    /* 擦掉之後露出來的邊換成頭髮的描邊色（同 maskHair()） */
+    for (const g of cut) for (const j of [g + 48, g - 1, g + 1]) if (!cut.has(j) && hair(j) && m.ch[j] !== "O") {
+      m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4);
+    }
+  };
+  window.MASK_HAIR = Object.assign(window.MASK_HAIR || {}, { "垂耳兔耳": trimTips });
+
   /* 貼合髮型：跟貓耳一樣依頭頂高度整件往下移。用時才查 FIT["貓耳"]，
      後面載入的 hair-bald-afro.js 給貓耳包的爆炸頭處理也一起套到。 */
   for (const n of ["狗耳", "垂耳兔耳"]) FIT[n] = (acc, hair, dir) => FIT["貓耳"] ? FIT["貓耳"](acc, hair, dir) : acc;

@@ -20,6 +20,17 @@
   ];
   const num = t => ".....OSO" + t + "OSO.....";       // y23–26 素體在第 7 欄有手臂與身體之間的描邊，號碼貼著它才不會跟皮膚糊在一起
 
+  /* 兩頭身另一種畫法（主程式的 byHeads()，2026-12-23）：兩頭身胸口 y21–26 只留 3 列，照上面的畫法「0」的底被抽掉、頂端又跟領口滾邊黏在一起，
+     讀成「∩」。改成號碼只用 3 列（頂、中空、底，放 y24–26），keep 讓這 3 列不被抽掉；會被抽掉的 y21–23 是素色（畫號碼的話，寬肩時 bridgeLines() 會從「1」往左補一條白線）；
+     y20 不畫滾邊，號碼上面留一列底色。手畫方向放在 TWO.hand（換過的版本名稱多了字尾，用 VIEWS 查不到） */
+  const KEEP2 = [5, 6, 7];
+  const num2 = f => ["22222222", "22222222", "22222222", NUM[0], NUM[1], NUM[3]].map(f);
+
+  const TWO = { y:19, keep:KEEP2, rows:[
+    ".......OSA2SS2ASO.......",
+    "......OSS222222SSO......",
+  ].concat(num2(num)) };
+
   /* 球衣：y19 肩帶（外側滾邊 A＋底色），y20 U 字領口滾邊，y21–22 袖口滾邊斜到第 8、15 欄。
      y21、y22 刻意一模一樣：兩頭半抽列時軀幹上半要抽一列，同樣的兩列成本最低，會抽掉其中一列，號碼（y23–26，最下面那列兼下襬）才留得住 */
   const ARM = ".....OSsA222222AsSO.....";
@@ -27,7 +38,7 @@
     ".......OSA2SS2ASO.......",
     "......OSSA2AA2ASSO......",
     ARM, ARM,
-  ].concat(NUM.map(num)) } });
+  ].concat(NUM.map(num)), heads:{ 2: TWO } } });
 
   /* 背面：領口高，滾邊在 y19；號碼一樣是 10（從背後看照常讀），同樣讓 y21、y22 一樣 */
   VIEWS["top|球衣"] = { back:{ y:19, rows:[
@@ -81,6 +92,41 @@
       "....OSOWWWW2W2OsO.......",
       "....OSOW32W2W2OsO.......")) },
   });
+
+  /* 兩頭身的手畫方向：號碼的欄位跟上面各方向一樣，只留 3 列；y20 改成底色 */
+  const threeRows = (a, b) => { const p = a.replace(/W/g, "2"); return [p, p, p, a, b, a]; };
+  const SIDE2 = "........O2AOSsOA2O......";
+  TWO.hand = {
+    back:{ y:19, rows:[
+      ".......OSA2AA2ASO.......",
+      "......OSS222222SSO......",
+    ].concat(num2(num)) },
+    side:{ y:19, fit:true, rows:[
+      ".........OS2AASSO.......",
+      "........OA2SSSSASO......",
+      SIDE2, SIDE2, SIDE2, SIDE2,
+      "........O22OSSO22O......",
+      "........O33OSSO33O......",
+    ] },
+    rdiag:{ y:19, arms:true, rows:[
+      TOP4[0],
+      ".......O222222SSO.......",
+    ].concat(threeRows(
+      ".....OsO2WWW2W2OSO......",
+      ".....OsO2W2W2W2OSO......")) },
+    bdiag:{ y:19, arms:true, rows:[
+      BTOP4[0],
+      ".....OSS222222O.........",
+    ].concat(threeRows(
+      "....OSO2W22WWWOsO.......",
+      "....OSO2W22W2WOsO.......")) },
+    rbdiag:{ y:19, arms:true, rows:[
+      BTOP4[0],
+      ".....OSS222222O.........",
+    ].concat(threeRows(
+      "....OSOWWWW2W2OsO.......",
+      "....OSOW32W2W2OsO.......")) },
+  };
 
   /* 針織高領毛衣：y18 高領包住脖子，y19 領筒兩側描邊、肩膀一欄，y20 領筒下的影子；身上隔欄羅紋，袖口與下襬羅紋邊 */
   EXTRA.push({ key:"top", cat:"休閒", item:{ name:"高領毛衣", y:18, rows:[

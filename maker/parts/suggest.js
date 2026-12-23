@@ -13,6 +13,7 @@
     /* 外套 */
     "白大褂": { main: WHITE },
     "吸血鬼斗篷": { main: BLACK },
+    "紳士帽": { main: "#6b4a3a" },
     /* 全套 */
     "鎧甲全套": { main: STEEL },
     "太空衣": { main: WHITE },

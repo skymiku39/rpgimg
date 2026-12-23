@@ -134,7 +134,7 @@
   </div>
   <div id="panels"></div>
 </main>
-<!-- 外掛部件：parts/ 底下每個檔案把自己的部件放進 EXTRA、把特定方向的手畫圖放進 VIEWS，格式見 HANDOFF.md -->
+<!-- 外掛部件：parts/ 底下每個檔案把自己的部件放進 EXTRA、把特定方向的手畫圖放進 VIEWS，格式見 docs/ARCHITECTURE.md -->
 <script>window.EXTRA = []; window.VIEWS = {}; window.REDRAW = {};</script>
 <script src="parts/male.js"></script>
 <script src="parts/views.js"></script>
@@ -194,6 +194,8 @@
 <script src="parts/wings-tails.js"></script>
 <script src="parts/suit-kigurumi.js"></script>
 <script src="parts/presets.js"></script>
+<script src="parts/presets-more.js"></script>
+<script src="parts/acc-fedora.js"></script>
 <script src="parts/acc-beast-ears.js"></script>
 <script src="parts/hair-curtain.js"></script>
 <script src="parts/hair-drills.js"></script>
@@ -1159,7 +1161,9 @@ PARTS.mouth = { label:"嘴巴", slot:"eye", items: [
   { name:"無" },
   { name:"一般",   y:15, rows: ["...........mm..........."] },
   { name:"開口笑", y:15, rows: ["..........mMMm.........."] },
-  { name:"貓嘴",   y:15, rows: ["..........m..m..........", "...........mm..........."] },
+  /* 側面手畫：faceSide() 把每一列的嘴都轉成兩格，兩列疊起來是 2×2 的紅塊，像腫起來的臉頰 */
+  { name:"貓嘴",   y:15, rows: ["..........m..m..........", "...........mm..........."],
+    hand: { side: { y:15, rows: ["......mm................"] } } },
   { name:"驚訝",   y:15, rows: ["...........MM...........", "...........MM..........."] },
   { name:"一字嘴", y:15, rows: ["..........mmmm.........."] },
   { name:"波浪嘴", y:15, rows: ["..........m.m...........", "...........m.m.........."] },
@@ -3042,6 +3046,7 @@ function maskHair(img, z, face, topOnly, strictBack, col) {         // strictBac
     const j = y * 48 + x, k = m.key[j];
     if (!m.ch[j] || (k !== "front" && k !== "back" && k !== "cap") || (k === "back" && y >= OY + 12)) continue;   // 眼睛以下的後髮（從兩側垂下來的長髮、馬尾）留著
     if (k === "back" && m.z[j] === m.backZ && hr[y] >= 0 && (x < hl[y] || x > hr[y])) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; continue; }
+    /* 後髮的 over（髮圈、側邊的髮束）不另外限制：輪廓外的在下面 out 擦掉（"all" 的後髮不分臉那一半），玻璃裡的照畫，擦了臉側會露出洞 */
     const faceSide = !(strictBack && k === "back") && x >= x0 && x <= x1 && face * (x - (x0 + x1) / 2) > 0;   // 臉那一半：帽緣下面是臉的開口，只擦帽頂以上
     const out = topOnly ? y < top[x] && top[x] < 99 : faceSide ? y < (top[x] < 99 ? top[x] : y0) || ((x < lo[y] || x > hi[y]) && notch(x, y))
       : (y < top[x] || x < lo[y] || x > hi[y]);
@@ -3100,7 +3105,7 @@ function maskHair(img, z, face, topOnly, strictBack, col) {         // strictBac
      從神官帽的斜邊旁一路豎到帽頂附近。帽子主體旁邊（同上 beside()）、比帽口（最寬那列的最後一列 yr）高出三列以上的頭髮擦掉，
      帽口旁邊三列（光頭、平頭的後腦輪廓在 yr-3，鮑伯頭的頭頂在 yr-2）照舊露出來；擦掉之後露出來的上緣、側緣換成頭髮的描邊色。
      參考：Stardew Valley 每頂帽子帶一個「顯示原本頭髮／換成戴帽的髮型／不顯示頭髮」的設定（https://stardewvalleywiki.com/Modding:Hats）；
-     Starbound 的帽子帶遮罩（見 HANDOFF 參考表）。這裡不替每頂帽子各畫遮罩，把遮罩定成「帽子主體旁邊、帽口以上三列」。 */
+     Starbound 的帽子帶遮罩（見 docs/REFERENCES.md）。這裡不替每頂帽子各畫遮罩，把遮罩定成「帽子主體旁邊、帽口以上三列」。 */
   const yr = hi.reduce((b, h, y) => h - lo[y] === wmax ? y : b, 0), tall = [];   // 帽口：最寬那列的最後一列（神官帽背後垂下的帶子比帽口窄，不算）
   /* 頭的寬度：帽口下面三列裡皮膚（臉、光頭的頭皮）的左右範圍。頭殼的描邊在這個範圍外一格，照舊留著
      （光頭、平頭斜前的後腦在帽口上面四列，只靠列數會被擦掉）；看不到皮膚的背面不限。只擦瀏海圖層：丸子頭、武士髻的髻是後髮，本來就在頭頂兩角。 */
@@ -3200,7 +3205,11 @@ function compose(state) {
   /* 頭髮、裙襬、長外套下襬的晃動：正面、背面左右；側面前後；斜向沿前後軸（左前是右上↔左下，左後是右下↔左上） */
   const sdx = !walk ? 0 : side ? (walk === 1 ? 1 : 0) : (walk === 1 ? 1 : -1);
   const sdy = !walk ? 0 : dir === "diag" ? -sdx : dir === "bdiag" ? sdx : 0;
-  const sway = (key, part, stand) => key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
+  /* 連腳的全套（feet:true，2026-12-23）：自己畫了腳，下面不會露出素體。
+     - 素體的腿（y34 以下）不畫：斜向走路時素體的腳掌往左三格、全套的靴子只往左兩格，光腳會露出來；全套遠側的腿也會被素體近側的腿擋掉（stamp() 的 leg）。
+     - 下襬不晃：斜向站姿兩隻靴子靠在一起、沒有腿縫，會被 hemRange() 當成裙襬，走路時靴筒整段偏一格。 */
+  const footed = !!(it("suit").rows && it("suit").feet);
+  const sway = (key, part, stand) => key === "suit" && footed ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
     : key === "coat" ? swayHem(part, sdx, sdy, true, stand, state.cut) : part;
   const two = false, dg = dir === "diag" || dir === "bdiag";   // 兩頭身、兩頭半都先照三頭身疊再抽列（render），walkPart 的 two 分支不用
   /* 側面走路：長裙、和服這類蓋住腿的下襬，最下面那列以上的腿不張開（張開會從裙子前後凸出來） */
@@ -3233,7 +3242,7 @@ function compose(state) {
   const tuck = state.tuck || tucksHair(state) ? (x, y) => y >= 12 : null;   // state.tuck：twoHeadRows() 把配件拿掉再疊時帶進來，抽列才不會被收起來的後髮影響
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
-      : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, null, "base");
+      : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, footed ? (x, y) => y >= 34 : null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
       const hv = !suited && it("coat").rows && !it("coat").sleeveless && (handOf("coat", it("coat")) || {}).side;
@@ -3318,11 +3327,15 @@ function compose(state) {
     else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
       const n0 = img.meta.n;
-      stamp(img, fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads, V("back", it("back"))), key, state.col, null, "acc");
+      /* dropOnHair（2026-12-23，狐狸面具面向右的耳尖）：這件配件的像素落在後髮（髮髻）上的格子不畫，髮髻的位置是畫布上已經畫好的 back 圖層 */
+      const fa = fitAcc(tallAcc(V("acc", it(key)), it(key), dir, D.flip, state.heads), V("front", it("front")), dir, state.heads, V("back", it("back")));
+      const onHair = fa && fa.dropOnHair ? (gx, y) => { const px = OX + gx, py = OY + y; if (px < 0 || px > 47 || py < 0 || py > 47 || !img.meta) return false; const j = py * 48 + px; return !!img.meta.ch[j] && img.meta.key[j] === "back"; } : null;
+      stamp(img, fa, key, state.col, onHair, "acc");
       const src = PARTS[key].items[state.part[key]];
       if (img.meta.n > n0 && wornAcc(src)) img.meta.worn.add(img.meta.n);         // 戴在身上的配件：兩頭半撐寬時 y19 以下跟著身體搬（plump()）
       const mh = src && (window.MASK_HAIR || {})[src.name];
-      if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all", state.col);
+      if (typeof mh === "function") mh(img, img.meta.n, dir, state.col);   // 配件自己決定擦哪些頭髮（垂耳兔耳，2026-12-23）
+      else if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all", state.col);
     }
     else {
       stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
