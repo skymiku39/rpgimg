@@ -3478,12 +3478,13 @@ const TWO_CHEST = 26;                                        // 軀幹的上半 
 const TWO_DIAG = 100;                                         // 斜線格接連抽掉的加價（每格；見 twoHeadRows() 的 diag）
 const TWO_VIEWS = [0, 1, 2, 3, 4];                           // 右邊三個方向是左邊的翻轉，抽列結果一樣
 const twoCache = new Map();
-function twoHeadRows(state) {
+function twoHeadRows(state, peek) {                           // peek：只查快取，還沒算過就回傳 null（清單縮圖用）
   /* 瀏海、表情、配件最低只到 y19，碰不到會抽的列：換成固定的值再算，縮圖換這三區時可以共用快取 */
   const base = { ...state, tuck: tucksHair(state), part: { ...state.part, front: 0, face: 0, mouth: 0, acc: 0, acc2: 0, wing: 0 }, col: { ...state.col, eye: "#000000", acc: "#000000", acc2: "#000000", wing: "#000000" } };   // 翅膀、尾巴不影響抽哪幾列（戴不戴身體比例都一樣）
   const CUT = TWO_CUTS[state.heads];
   const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col, base.tuck]);
   if (twoCache.has(ck)) return twoCache.get(ck);
+  if (peek) return null;
   const imgs = TWO_VIEWS.map(dir => compose({ ...base, dir, walk: 0, blink: 0, talk: 0, keepKeys: dir === 0 }));
   const ds = imgs.map(im => new Uint32Array(im.data.buffer));
   /* 部件指定不要抽的列（byHeads() 換上的版本帶 keep：rows 的第幾列，2026-12-16，條紋過膝襪的襪口）：
@@ -3713,7 +3714,7 @@ function headRoom(state) {
 function render(state) {
   const D = DIRS[state.dir || 0], walk = state.walk || 0;
   const two = state.heads !== 3;
-  const t = two && (state.two || twoHeadRows(state));       // 部件清單的縮圖共用目前角色的抽列（state.two），換一套就不用每個選項各算一次
+  const t = two && (state.two || twoHeadRows(state));       // 部件清單的縮圖先用目前角色的抽列（state.two）畫，閒下來再照自己的抽列重畫（thumbRefine()）
   const del = !two ? null : walk ? new Set([...t.del, t.bob]) : t.del;   // 踏步下沉：多抽一列腿
   const img = compose(walk && two ? { ...state, cut: del, bob: t.bob } : state);   // 兩頭身、兩頭半先照三頭身的規則疊（走路也照三頭身抬腳；兩頭半另外撐寬），再抽列；走路格的下襬晃動要知道哪幾列會被抽掉（swayHem() 的 cut）
   if (two) {
@@ -3860,7 +3861,8 @@ function pickPart(key, i) {
   if (done.length) note("「" + it.name + "」已套用建議顏色（" + done.join("、") + "）；不喜歡可以直接在色卡改。");
 }
 function build() {
-  const thumbTwo = state.heads !== 3 ? twoHeadRows(state) : null;   // 縮圖用目前角色的抽列，比每個選項各算一次快很多（縮圖裡衣服長度差一兩列看不出來）
+  const thumbTwo = state.heads !== 3 ? twoHeadRows(state) : null;   // 縮圖先用目前角色的抽列，每個選項自己的抽列閒下來再算（thumbRefine()）
+  thumbFix.clear();
   const panels = $("panels");
   panels.innerHTML = "";
   panels.append(chips("groups", [["全部"], ...Object.keys(GROUPS).map(g => [g])], ui.group, g => { ui.group = g; build(); }));
@@ -3906,7 +3908,7 @@ function build() {
         const b = el("button", "opt" + (state.part[key] === i ? " on" : "")), cv = el("canvas");
         cv.width = cv.height = 48;
         const ts = { part: { ...state.part, [key]: i }, col: { ...state.col }, heads: state.heads, gap: state.gap, two: thumbTwo, dir: key === "wing" ? 3 : 0 };   // 顏色先拷一份：晚點才畫時，自訂顏色拖到一半的值不會混進來   背後的縮圖用左後，翅膀和尾巴才看得到
-        thumbJobs.set(cv, () => { thumbJobs.delete(cv); paint(cv, ts, ""); });
+        thumbJobs.set(cv, () => { thumbJobs.delete(cv); thumbPaint(cv, ts); });
         b.append(cv, document.createTextNode(it.name));
         b.onclick = () => { pickPart(key, i); refresh(); };
         box.append(b);
@@ -3925,6 +3927,31 @@ function build() {
    https://medium.com/draftkings-engineering/lazy-rendering-web-uis-with-intersectionobserver-api-bc69a4b61325 （借鏡：清單只畫看得到的，其餘留空位） */
 const thumbJobs = new Map(), THUMB_MARGIN = 400;
 let thumbIO = null;
+/* 縮圖的衣長（2026-12-23）：兩頭半、兩頭身實際穿上時照那一件重挑要抽的列，縮圖以前一律用目前角色的抽列，
+   衣長、腰帶會差一兩列，護士服還少了裙襬底邊的描邊。每個選項各算一次要多疊五張圖，全部當場算會讓換部件變慢，所以分兩步：
+   先用目前角色的抽列畫（自己的抽列算過就直接用），再趁空檔每次算幾毫秒，抽列不一樣的重畫。build() 重建清單時還沒算的整批丟掉。 */
+const thumbFix = new Map(), THUMB_SLICE = 8;
+let thumbTimer = 0;
+const sameTwo = (a, b) => a.bob === b.bob && a.del.size === b.del.size && [...a.del].every(y => b.del.has(y));
+function thumbPaint(cv, ts) {
+  const own = ts.two && twoHeadRows(ts, true);
+  paint(cv, own ? { ...ts, two: own } : ts, "");
+  if (!ts.two || own) return;
+  thumbFix.set(cv, ts);
+  if (!thumbTimer) thumbTimer = setTimeout(thumbRefine, 30);
+}
+function thumbRefine() {
+  thumbTimer = 0;
+  const t0 = performance.now();
+  for (const [cv, ts] of thumbFix) {
+    thumbFix.delete(cv);
+    if (!cv.isConnected) continue;
+    const two = twoHeadRows(ts);
+    if (!sameTwo(two, ts.two)) paint(cv, { ...ts, two }, "");
+    if (performance.now() - t0 >= THUMB_SLICE) break;
+  }
+  if (thumbFix.size) thumbTimer = setTimeout(thumbRefine, 0);
+}
 function thumbLazy() {
   if (thumbIO) thumbIO.disconnect();
   for (const cv of [...thumbJobs.keys()]) if (!cv.isConnected) thumbJobs.delete(cv);   // 上一輪還沒畫、已經被換掉的
