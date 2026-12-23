@@ -116,7 +116,7 @@
   EXTRA.push({ key:"suit", cat:"奇幻・傳統", g:"偏男", item:{ name:"騎士服", y:19, rows: KNIGHT, heads:{ 2:{ keep:[4, 5, 6] } } } });
 
   /* ---------- 上衣 ---------- */
-  EXTRA.push({ key:"top", cat:"休閒", g:"偏男", item:{ name:"POLO衫", y:19, heads:{ 2:{ keep:[3] } }, rows:[
+  EXTRA.push({ key:"top", cat:"休閒", g:"偏男", item:{ name:"POLO衫", y:19, heads:{ 2:{ keep:[3] }, 2.5:{ keep:[3] } }, rows:[
     ".......O211SS112O.......",
     "......O2221SS1222O......",
     ".....O22222W322222O.....",
