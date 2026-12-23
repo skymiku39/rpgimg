@@ -22,7 +22,16 @@
     ".....OAaOAO33OAOaAO.....",
     ".....OAOAaAOOAaAOAO.....",
   ];
-  EXTRA.push({ key:"top", cat:"奇幻・傳統", item:{ name:"輕甲", y:19, rows: FRONT } });
+  /* 布裙擺的下半（2026-12-23，上衣的 hem）：蓋在下身上面的布衣下襬，兩條褶 a，最下面一列是暗面。
+     只到 y29、不寬過第 7–16 欄：配長褲看得出是束腰布衣，配鎧甲裙時甲片（y29–33）還露得出來。
+     背面規則會把五格以下的 A 換成底色（變成金屬色），所以背面也給一份 */
+  const HEM = [
+    ".......OAAaAAaAAO.......",
+    ".......OAAaAAaAAO.......",
+    ".......OaaaaaaaaO.......",
+  ];
+  const HEM_BACK = HEM;
+  EXTRA.push({ key:"top", cat:"奇幻・傳統", item:{ name:"輕甲", y:19, rows: FRONT, hem:{ y:27, rows: HEM, back:{ y:27, rows: HEM_BACK } } } });
 
   /* 背面：背面規則會把配色 A 換成底色，袖子、裙擺變成金屬色，所以手畫。
      背甲沒有紋章與稜線、下緣平的，領口與裙擺是布（A）；左後由這張套規則 */
