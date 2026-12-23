@@ -3173,15 +3173,28 @@ function wingView(it, dir, flip, sdx) {
    - 寬肩：帶 long，y29 以後照全套、外套的下襬連續外擴（wideRows）。
    - 走路：y29–30 伸到手掌那欄（第 6 欄以外）的下襬，往前的手不往下伸（compose() 的 lf = -1）；帶 sway 的那幾列跟裙襬一樣晃。
    - 下身帶 over（吊帶、護胸布）時上衣是紮進去的，不畫 hem；穿全套時上衣不畫，hem 也不畫。
-   - 最下面不要超過 y33（y34 以下是腿，上衣不做抬腳）。沒帶 hem 的上衣完全不走這段。 */
-const topHemCache = new WeakMap();
-function topHem(tp) {
+   - 最下面不要超過 y33（y34 以下是腿，上衣不做抬腳）。沒帶 hem 的上衣完全不走這段。
+   - 面向右（flip，2026-12-23）：左右對稱的上衣 mirrorPart() 不會加 mir，所以不看上衣有沒有 mir，面向右一律鏡像，
+     不對稱的下襬才會換邊、手畫的 rside／rdiag／rbdiag 才用得到。 */
+const topHemCache = [new WeakMap(), new WeakMap()];
+function topHem(tp, flip) {
   if (!tp || !tp.rows || !tp.hem) return null;
-  if (topHemCache.has(tp)) return topHemCache.get(tp);
+  const cache = topHemCache[+!!flip];
+  if (cache.has(tp)) return cache.get(tp);
   const { y, rows, sway, ...hand } = tp.hem, nm = (tp.mir || tp.name) + "｜hem", tr = rows.map(r => r.trim());
-  const out = { name: tp.mir ? nm + MIR : nm, ...(tp.mir ? { mir: nm } : {}), y, rows: tp.mir ? tr.map(flipRow) : tr, hand, long: true, ...(sway ? { sway } : {}) };
-  topHemCache.set(tp, out);
+  const out = { name: flip ? nm + MIR : nm, ...(flip ? { mir: nm } : {}), y, rows: flip ? tr.map(flipRow) : tr, hand, long: true, ...(sway ? { sway } : {}) };
+  cache.set(tp, out);
   return out;
+}
+/* 上衣下襬用的外套裁切（2026-12-23）：外套下襬走路時會晃（part.shift），coatClip() 照沒晃的輪廓裁，跟外套一樣寬的喇叭襬
+   會從晃開的那一側露出一欄。這裡改用算進左右平移的 coatSpans()；斜向還會上下偏一列，那幾列取偏移前後兩列都蓋得到的範圍。 */
+function hemClip(coat) {
+  if (!coat.rows || coat.sleeveless) return null;
+  const spans = coatSpans(coat), sh = coat.shift;
+  return (x, y) => {
+    const a = spans.get(y), b = sh && sh.dy && y >= sh.from && y <= sh.to + 1 ? spans.get(y - sh.dy) : null, sp = a || b;
+    return !!sp && (x < Math.max(sp[0], b ? b[0] : -99) || x > Math.min(sp[1], b ? b[1] : 99));
+  };
 }
 
 const tucksHair = state => ["acc", "acc2"].some(k => (window.MASK_HAIR || {})[PARTS[k].items[state.part[k] || 0].name] === "all");
@@ -3229,7 +3242,7 @@ function compose(state) {
   let lf = 0;
   if (!side && walk) {                                     // 正面、背面、斜向：下襬蓋到手掌下面（y29–30 伸到第 6 欄以外）時 lf = -1
     for (const k of ["suit", "bottom", "coat", "top"]) {
-      const p = k === "top" ? !it("bottom").over && topHem(it("top")) || {} : it(k);   // 上衣只看它的長下襬（hem）
+      const p = k === "top" ? !it("bottom").over && topHem(it("top"), D.flip) || {} : it(k);   // 上衣只看它的長下襬（hem）
       if (!p.rows || (k !== "suit" && it("suit").rows)) continue;
       const w = widen(p);
       w.rows.forEach((row, r) => { const sp = span(row); if (sp && (w.y + r === 29 || w.y + r === 30) && sp[0] <= 6) lf = -1; });
@@ -3285,8 +3298,8 @@ function compose(state) {
           "bottom", state.col, coat.rows ? coatClip(coat, side) : null, "bottom");
       }
       // 上衣帶 hem（長下襬）：畫在下身上面、外套下面（topHem()）；下身有 over 時上衣是紮進去的，不畫
-      const th = !bp.over && topHem(it("top"));
-      if (th) { const hv = V("top", th); stamp(img, th.sway ? swayHem(hv, sdx, sdy, false, null, state.cut) : hv, "top", state.col, coat.rows ? coatClip(coat, side) : null, "top"); }
+      const th = !bp.over && topHem(it("top"), D.flip);
+      if (th) { const hv = V("top", th); stamp(img, th.sway ? swayHem(hv, sdx, sdy, false, null, state.cut) : hv, "top", state.col, coat.rows ? hemClip(coat) : null, "top"); }
     }
     /* 長外套壓住下身：下襬範圍內不讓裙子從兩側露出來。
        外套下襬以下（2026-12-16，混搭檢查 U2、U3、U6）：長裙、袴從外套下面露出來的那段不寬過外套最下面那列，
