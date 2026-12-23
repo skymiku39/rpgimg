@@ -3199,9 +3199,19 @@ function litLeft(rows) {
   return vote > 0;
 }
 const wingCache = new Map();
-function wingView(it, dir, flip, sdx) {
+/* 翅膀走路時拍動（部件帶 flap:true，2026-12-23）：踏步的兩格，翅膀離身體 6 格以外的欄往上一格、12 格以外的往上兩格，根部不動；
+   站立格是原樣，所以一步拍一下。整欄上移，羽毛、指骨的直線不會斷。側面的翅膀窄，只有外側那半往上一格。
+   離身體幾格：正面、背面、斜向從畫布中線算（部件第 11、12 欄之間），側面從第 17 欄（背的描邊）算 */
+function flapView(v, dir) {
+  const w = v.rows[0].length, x0 = v.x || 0, H = v.rows.length + 2;
+  const up = c => { const gx = x0 + c; if (dir === "side") return gx >= 23 ? 1 : 0; const d = Math.abs(gx - 11.5); return d > 12 ? 2 : d > 6 ? 1 : 0; };
+  const g = Array.from({ length: H }, () => Array(w).fill("."));
+  v.rows.forEach((r, i) => { for (let c = 0; c < w; c++) if (r[c] !== ".") g[i + 2 - up(c)][c] = r[c]; });
+  return { ...v, y: v.y - 2, rows: g.map(r => r.join("")) };
+}
+function wingView(it, dir, flip, sdx, walk) {
   if (!it || !it.rows) return null;
-  const ck = it.name + "|" + dir + "|" + (flip ? 1 : 0);
+  const flap = !!(walk && it.flap), ck = it.name + "|" + dir + "|" + (flip ? 1 : 0) + (flap ? "|flap" : "");
   let v = wingCache.get(ck);
   if (!v) {
     /* 面向右可以有手畫的 r 版（views.rbdiag 等，2026-12-16）：照翻轉前的座標畫，render() 整張翻轉後才是成品。
@@ -3211,6 +3221,7 @@ function wingView(it, dir, flip, sdx) {
     if (!v) return null;
     if (flip && dir !== "front" && dir !== "back" && litLeft(v.rows)) v = { ...v, rows: v.rows.map(relight13) };
     v = { name: it.name, ...v };
+    if (flap) v = flapView(v, dir);
     wingCache.set(ck, v);
   }
   return it.sway && sdx ? { ...v, shift: { from: it.sway[0], to: it.sway[1], dx: sdx } } : v;   // 只左右偏：上下偏時偏移那段的最下一列會跟沒偏的列疊出一條描邊
@@ -3418,7 +3429,7 @@ function compose(state) {
        裙子像被切成方塊（2026-12-23）。斗篷在身後，所以裙子已經畫到的格子（y27 以下）不畫斗篷；褲子不管（腿和鞋子還在斗篷下面，只提褲管會前後不一） */
     else if (key === "coat" && coat.backCover && !back && !side && PARTS.bottom.items[state.part.bottom].cat === "裙子")
       stamp(img, coat, "coat", state.col, (x, y) => { const j = (y + OY) * 48 + x + OX; return y >= 27 && img.meta.key[j] === "bottom" && !!img.meta.ch[j]; }, "coat");
-    else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col, null, "wing");
+    else if (key === "wing") stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx, walk), "wing", state.col, null, "wing");
     else if (key === "acc2" || key === "acc") {
       const n0 = img.meta.n;
       /* dropOnHair（2026-12-23，狐狸面具面向右的耳尖）：這件配件的像素落在後髮（髮髻）上的格子不畫，髮髻的位置是畫布上已經畫好的 back 圖層 */
@@ -3445,7 +3456,7 @@ function compose(state) {
   /* 背面、斜後的尾巴在 plump() 之後才畫（2026-12-12，混搭檢查 M9）：尾巴不撐寬，以前先畫上去再撐，被尾巴蓋住的那段長髮
      在 meta 裡已經被蓋掉、搬不到，尾巴外側露出來的髮尾或描邊往外搬一兩格後跟頭髮斷開，浮在尾巴旁邊（兩頭半配長髮、超長髮、大波浪、麻花辮）。
      現在頭髮、身體先完整撐寬，尾巴再照原位蓋上去；配件（acc、acc2）原本畫在尾巴上面，所以有配件的格子不畫尾巴。 */
-  if (back && tail) stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx), "wing", state.col,
+  if (back && tail) stamp(img, wingView(PARTS.wing.items[state.part.wing || 0], dir, D.flip, sdx, walk), "wing", state.col,
     (x, y) => { const j = (y + OY) * 48 + x + OX; return j >= 0 && j < 2304 && img.meta.key[j] === "acc" && !!img.meta.ch[j]; }, "wing");
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
