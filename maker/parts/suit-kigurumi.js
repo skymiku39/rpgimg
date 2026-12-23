@@ -26,8 +26,8 @@
     ".....O222222222222O.....",
   ];
   /* feet:true（2026-12-16）：連腳睡衣自己畫了腳，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從腳下面露出來 */
-  /* armLine：側面走路的手臂只留一條描邊；slimHip：兩頭身斜向走路兩腿交叉時臀部收一格（2026-12-23，說明在 index.html 的 walkPart()、diagRules()） */
-  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, sideHand:"2", feet:true, armLine:true, heads: { 2: { slimHip:true } }, rows: TORSO_TOP.concat([
+  /* armLine：側面走路的手臂只留一條描邊；slimHip：兩頭身、兩頭半斜向走路兩腿交叉時臀部收一格（2026-12-23，說明在 index.html 的 walkPart()、diagRules()） */
+  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, sideHand:"2", feet:true, armLine:true, heads: { 2: { slimHip:true }, 2.5: { slimHip:true } }, rows: TORSO_TOP.concat([
     ".....O232222222232O.....",                           // y22 袖子的皺褶
     ".....O2322WWWW2232O.....",                           // y23 肚子的淺色圓
     ".....O232WWWWWW232O.....",
