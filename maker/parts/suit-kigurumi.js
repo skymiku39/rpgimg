@@ -26,7 +26,8 @@
     ".....O222222222222O.....",
   ];
   /* feet:true（2026-12-16）：連腳睡衣自己畫了腳，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從腳下面露出來 */
-  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, sideHand:"2", feet:true, rows: TORSO_TOP.concat([
+  /* armLine：側面走路的手臂只留一條描邊；slimHip：兩頭身、兩頭半斜向走路兩腿交叉時臀部收一格（2026-12-23，說明在 index.html 的 walkPart()、diagRules()） */
+  EXTRA.push({ key:"suit", cat:"日常", item:{ name:"動物睡衣", y:19, sideHand:"2", feet:true, armLine:true, heads: { 2: { slimHip:true }, 2.5: { slimHip:true } }, rows: TORSO_TOP.concat([
     ".....O232222222232O.....",                           // y22 袖子的皺褶
     ".....O2322WWWW2232O.....",                           // y23 肚子的淺色圓
     ".....O232WWWWWW232O.....",
@@ -53,8 +54,8 @@
     "......O.O22OO22O.O......",                           // y29 尾巴：一小團圓的
     ".......O22OWWO22O.......",
     "......O222OWWO222O......",
+    "......O2222332222O......",                           // y32、y33 跟正面同一個順序：胯下的兩格描邊要在最下面那列，不然斜後方轉出來臀部兩側是鋸齒（2026-12-23）
     "......O2222OO2222O......",
-    "......O2222332222O......",
   ], LEGS, FEET) } };
 
   /* 側面（面向左，新座標 fit:true：前緣第 8 欄、手臂第 11–14 欄、背第 17 欄）：肚子往前鼓、看得到淺色的邊，

@@ -97,7 +97,11 @@
   /* feet:true（2026-12-16）：太空衣自己畫了靴子，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從靴子下面露出來。
      heads 2 的 keep:[4]（2026-12-23）：兩頭身抽列依顏色差挑，y23（背包的帶子）和 y25 的代價幾乎一樣（差不到 1%），
      面板小燈的顏色（領結・腰帶色）換成綠色就會改抽 y23，背包帶整條不見；指定 y23 不抽，哪個顏色都留得住。換頭身比的版本查不到 VIEWS，另外帶 hand */
-  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT, heads: { 2: { y:19, rows: SUIT, keep:[4], hand: VIEW } } } });
+  /* 左前的面板（2026-12-23）：規則把遠側兩欄併成一欄，四個小燈會少掉最左那顆（右前少最右那顆），近側又多插一格描邊。
+     照轉好的座標把第 9–12 欄補回來：小燈、面板的下半（diagRules() 的 diagFix）。lamps：兩頭半撐寬時燈之間多出來的格子填面板的深色。
+     armLine：側面走路的手臂只留一條描邊；slimHip：兩頭身斜向走路兩腿交叉時臀部收一格（動物睡衣也有） */
+  const LAMPS = { 22: [9, "RGAW"], 23: [9, "4444"] };
+  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, armLine:true, diagFix: LAMPS, lamps: { y:22, ch:"4" }, rows: SUIT, heads: { 2: { y:19, rows: SUIT, keep:[4], hand: VIEW, slimHip:true } } } });
 
 
   /* ================= 太空頭盔 =================
