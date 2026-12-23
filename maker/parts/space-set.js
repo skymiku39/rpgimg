@@ -44,8 +44,6 @@
     "....O33O32222223O33O....",
     ".....OO.O222222O.OO.....",                 // y29 手套下緣
   ].concat(LOW);
-  /* feet:true（2026-12-16）：太空衣自己畫了靴子，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從靴子下面露出來 */
-  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT } });
 
   /* 背面：背包蓋住整片背（第 7–16 欄），上緣 y21、下緣 y28，中間一條配色的帶子；手臂的內側描邊跟背包的邊共用 */
   const BACK = [
@@ -94,7 +92,12 @@
     ".........O4444O.........",
     ".........OOOOOO.........",
   ];
-  V["suit|太空衣"] = { back:{ y:19, rows: BACK }, side:{ y:19, fit:true, rows: SIDE } };
+  const VIEW = { back:{ y:19, rows: BACK }, side:{ y:19, fit:true, rows: SIDE } };
+  V["suit|太空衣"] = VIEW;
+  /* feet:true（2026-12-16）：太空衣自己畫了靴子，穿著時鎖住襪子、鞋子（index.html 的 lockedBy()），鞋子才不會從靴子下面露出來。
+     heads 2 的 keep:[4]（2026-12-23）：兩頭身抽列依顏色差挑，y23（背包的帶子）和 y25 的代價幾乎一樣（差不到 1%），
+     面板小燈的顏色（領結・腰帶色）換成綠色就會改抽 y23，背包帶整條不見；指定 y23 不抽，哪個顏色都留得住。換頭身比的版本查不到 VIEWS，另外帶 hand */
+  EXTRA.push({ key:"suit", cat:"科幻", item:{ name:"太空衣", y:19, sideHand:"2", feet:true, rows: SUIT, heads: { 2: { y:19, rows: SUIT, keep:[4], hand: VIEW } } } });
 
   /* ================= 太空頭盔 =================
      玻璃只畫描邊 O（配件色的深色），裡面透明；左上兩道斜的反光（W）。y17 玻璃接到頸環，y18 頸環本體（亮面在左），y19 下緣。 */
