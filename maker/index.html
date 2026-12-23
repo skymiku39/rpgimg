@@ -2903,7 +2903,7 @@ const DETAIL = ["W", "G", "R", "r", "w", "H"];
    - 從頭上垂下來的（鬍子、單片眼鏡的鍊子、兜帽、垂耳、頭紗；部件寫 plump:false 也算）：不搬，跟頭對齊；只把它旁邊身體搬走後留下的洞補起來。
    頭上（y18 以上）的格子兩種都不動。ACC_FIT 換短版照舊在 stamp 之前做，跟這裡無關。 */
 const wornAcc = it => !!it && !!it.rows && (it.plump ?? it.y >= 17);
-function plump(img, dir, chub, close, col, wide) {
+function plump(img, dir, chub, close, col, wide, footed) {
   if (!chub && !(close && (dir === "front" || dir === "back"))) return;
   const m = img.meta, d = img.data, fb = dir === "front" || dir === "back";
   let P = PLUMP[dir];
@@ -2930,10 +2930,18 @@ function plump(img, dir, chub, close, col, wide) {
       const [a, b] = P.l, still = c => half && (e12 ? c <= 11 : c >= 12);   // half：抬起的那條腿不動
       map = c => c < a || c > b || still(c) ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
     } else if (chub) {
-      const [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
+      let [a, b] = !fb && y >= 34 && hi - lo + 1 <= 8 ? P.l : P.t;
+      /* 連腳的全套（feet:true）斜向的腿（2026-12-23）：靴子比一般鞋子寬一格，接縫、手臂那欄會剛好落在靴子的描邊上，複製成兩三格寬的深色塊。
+         接縫是描邊就改用最近的填色欄，腿也不加手臂那一格 */
+      const boots = footed && y >= 34 && (dir === "diag" || dir === "bdiag");
+      if (boots) {
+        const O = c => body(row + OX + c) && m.ch[row + OX + c] === "O", fill = c => body(row + OX + c) && !O(c);
+        if (O(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
+        if (O(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
+      }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
-      const arm = P.arm;
+      const arm = boots ? null : P.arm;
       map = c => {
         if (arm && c <= arm[0]) return c === arm[0] ? [c - 2, c - 1] : [c - 2];
         if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
@@ -3348,7 +3356,7 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
-  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide);
+  plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide, footed);
   /* 背面、斜後的尾巴在 plump() 之後才畫（2026-12-12，混搭檢查 M9）：尾巴不撐寬，以前先畫上去再撐，被尾巴蓋住的那段長髮
      在 meta 裡已經被蓋掉、搬不到，尾巴外側露出來的髮尾或描邊往外搬一兩格後跟頭髮斷開，浮在尾巴旁邊（兩頭半配長髮、超長髮、大波浪、麻花辮）。
      現在頭髮、身體先完整撐寬，尾巴再照原位蓋上去；配件（acc、acc2）原本畫在尾巴上面，所以有配件的格子不畫尾巴。 */
