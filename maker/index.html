@@ -219,6 +219,7 @@
 <script src="parts/acc-flower.js"></script>
 <script src="parts/coat-cardigan.js"></script>
 <script src="parts/coat-cape.js"></script>
+<script src="parts/facing-shade.js"></script>
 <script src="parts/tall.js"></script>
 <script src="parts/suggest.js"></script>
 <script src="parts/mask-top.js"></script>
@@ -2072,7 +2073,13 @@ function flipPart(part) {
 const MIR = "（鏡像）";
 const mirCache = new WeakMap();
 function mirrorPart(part, key) {
-  if (!part || !part.rows || part.mirror === "both") return part;
+  if (!part || !part.rows) return part;
+  if (part.mirror === "both") {                             // 成對的（雙馬尾、垂耳）輪廓不用反，只有手畫了 r 版時才加名稱，handOf() 才找得到（2026-12-23，U14）
+    const h = (window.VIEWS || {})[key + "|" + part.name];
+    if (!h || !("rside" in h || "rdiag" in h || "rbdiag" in h)) return part;
+    if (!mirCache.has(part)) mirCache.set(part, { ...part, name: part.name + MIR, mir: part.name });
+    return mirCache.get(part);
+  }
   if (mirCache.has(part)) return mirCache.get(part);
   let out = part;
   if (part.mirror || part.x || part.rows[0].length !== 24) out = flipPart(part);    // 只畫一邊的小部件：換邊
