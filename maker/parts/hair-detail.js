@@ -1294,15 +1294,17 @@
     diag: { ...none, over: { y:7, rows: STAIL.map(r => at(16, rev(r))) } },
     bdiag: { y:8, rows: STAIL.map(r => pad(r, "")) },
   });
+  /* 低雙馬尾、麻花辮的左後：近側那束從 y13 蓋住臉頰，y12 只剩一格孤立的膚色和它的描邊，用頭髮補起來（2026-12-23，T43） */
+  const EAR = pad(".....O2", "");
   put("back|低雙馬尾", {
     side: { ...none, over: { y:13, rows: LOWT.map(r => at(12, r)) } },
     diag: { y:13, rows: LOWT.map(r => pad("." + dark(r), "")), over: { y:13, rows: LOWT.map(r => at(16, r)) } },
-    bdiag: { y:13, rows: LOWT.map(r => pad(".." + r, rev(dark(r)) + "..")) },
+    bdiag: { y:12, rows: [EAR].concat(LOWT.map(r => pad(".." + r, rev(dark(r)) + ".."))) },
   });
   put("back|麻花辮", {
     side: { ...none, over: { y:13, rows: BRAID.map(r => at(12, r)) } },
     diag: { y:13, rows: BRAID.map(r => pad("." + r.replace(/1/g, "2"), "")), over: { y:13, rows: BRAID.map(r => at(16, r)) } },
-    bdiag: { y:13, rows: BRAID.map(r => pad(".." + r, rev(r) + "..")) },
+    bdiag: { y:12, rows: [EAR].concat(BRAID.map(r => pad(".." + r, rev(r) + ".."))) },
   });
   /* 丸子頭：左前遠側那顆在頭頂偏前（暗）、近側那顆在後腦上方；左後兩顆都看得到 */
   put("back|丸子頭", {

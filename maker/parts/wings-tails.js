@@ -14,6 +14,7 @@
    - 圖層：翅膀在正面、側面、斜前畫在最底下（後髮下面），背面、斜後畫在衣服上面、後髮下面（長髮蓋住翅膀根部）；
      尾巴（tail:true）在背面、斜後、側面畫在後髮上面。
    - 尾巴的 sway：[from, to]，走路時這幾列（尾巴的上半）跟頭髮同方向偏一格。
+   - 翅膀的 flap:true（2026-12-23）：走路的兩格外側往上抬一到兩格，一步拍一下（主程式的 flapView()）。
    - 翅膀不屬於身體（BODYK），兩頭半的 plump() 不會撐寬它；兩頭身抽列照合成影像一起抽。
    座標：rows 照 x 往右貼（x 可以是負的，翅膀超出 24 欄），y 照一般部件。 */
 (function () {
@@ -46,7 +47,7 @@
     return { y: y - 1, x: -6, rows: base };
   }
   function wing(name, y, front, back, side, sideY, sheer) {
-    return { key: "wing", cat: "翅膀", item: { name, y, x: -6, mirror: "both", rows: front, views: {
+    return { key: "wing", cat: "翅膀", item: { name, flap: true, y, x: -6, mirror: "both", rows: front, views: {
       back: { y, x: -6, mirror: "both", rows: back },
       side: { y: sideY, x: 3, rows: side },                      // 往後 3 欄，才不會整片被側面的長髮蓋住
       diag: diagOf(front, y, false, sheer),

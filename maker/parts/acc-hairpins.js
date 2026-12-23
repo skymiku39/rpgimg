@@ -90,9 +90,9 @@
   const kanBack = lay(11, [9, 4, STICK_DL], [15, 0, FLOWER], [16, 5, DANGLE]);
   add("髮簪", { y:0, rows: lay(10, [1, 0, FLOWER], [1, 5, DANGLE]) }, {
     back: { y:0, rows: kanBack },
-    side: { y:-1, rows: dim(lay(10, [16, 0, FLOWER], [20, 5, DANGLE])) },            // 遠側：花從後腦頂露出、垂飾垂在後腦後面
+    side: { y:0, rows: dim(lay(10, [16, 0, FLOWER], [18, 5, DANGLE])) },            // 遠側：花從後腦頂露出、垂飾垂在後腦後面。花與垂飾的相對位置是正面的左右相反（2026-12-23，以前垂飾在花的右邊兩格外，跟花斷開）
     rside: { y:0, rows: lay(10, [12, 4, `.GO GO.`], [14, 0, FLOWER], [15, 5, DANGLE]) },        // 近側：垂飾掛在花下面、蓋在頭髮上（2026-12-12，以前在花右邊、浮在頭外）
-    diag: { y:-2, rows: dim(lay(11, [15, 0, FLOWER], [20, 5, DANGLE])) },
+    diag: { y:0, rows: dim(lay(10, [16, 0, FLOWER], [18, 5, DANGLE])) },
     rdiag: { y:0, rows: lay(10, [13, 4, `.GO GO.`], [15, 0, FLOWER], [16, 5, DANGLE]) },
     bdiag: { y:0, rows: lay(11, [10, 4, STICK_DL], [16, 0, FLOWER], [17, 5, DANGLE]) },
     rbdiag: { y:0, rows: relit(lay(11, [9, 4, STICK_DR], [4, 0, FLOWER], [4, 5, DANGLE])) },
