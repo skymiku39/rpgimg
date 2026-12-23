@@ -46,8 +46,9 @@
   const FRONT = TIE.concat(COILS);
   /* 側面、左前的近側那條：一小撮改成往前（左邊）連到頭，捲的明暗不動，亮面在左上 */
   const NEAR = TIE.map(rev).concat(COILS);
-  /* 面向右用：鏡像後近側的捲明暗左右對調（整張翻轉後回到左上） */
-  const NEAR_R = TIE.map(rev).concat(COILS.map(r => rev(r).replace(/1/g, "x").replace(/3/g, "1").replace(/x/g, "3")));
+  /* 面向右用：只把捲的明暗對調（整張翻轉後亮面回到左上），輪廓要跟 NEAR 一樣。
+     不能再把捲左右反過來：整張本來就會翻轉，多反一次髮束尖端會往內縮，露出後面遠側那條的描邊（2026-12-23） */
+  const NEAR_R = TIE.map(rev).concat(COILS.map(r => r.replace(/[13]/g, c => c === "1" ? "3" : "1")));
 
   window.EXTRA.push({ key: "back", cat: "綁起來", g: "偏女", item: { name: "螺旋雙馬尾", x: -3, y: 8, mirror: "both", rows: FRONT } });
   const side = rows => ({ y: 8, rows: rows.map(r => at(13, dark(r))), over: { y: 8, rows: rows.map(r => at(11, r)) } });
