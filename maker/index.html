@@ -1917,6 +1917,12 @@ function fillSpan(row, ch, min = -1) {                                          
   for (let c = 0; c < row.length; c++) out += row[c] === "." && c > Math.max(s[0], min) && c < s[1] ? ch : row[c];
   return out;
 }
+/* 背面補前襟開口用的字元：開口兩邊同一個字元都連著兩格以上時（下襬的描邊 OOOOO..OOOOO、下襬的暗邊 3333..3333）接著補同一個，
+   風衣背面下襬中間才不會斷成一格布的底色（2026-12-23）；其他列（翻領、門襟只有一欄寬）照舊補底色 2 */
+function hemFill(row) {
+  const m = row.match(/([O34])\1\.+\1\1/);
+  return m ? m[1] : "2";
+}
 function faceSide(row) {                                                          // 側臉：留靠前的那隻眼，嘴靠到臉的前緣
   const o = Array(24).fill(".");
   for (let c = 5; c <= 9; c++) if (row[c] !== "." && !"mM".includes(row[c])) o[c + 1] = row[c];
@@ -2198,7 +2204,7 @@ function makeView(key, part, dir) {
       row = row.replace(/[RrGPH]/g, "2");                                         // 胸前的小飾品（領結、扣子、愛心）背面看不到
       if (y > 20) row = row.replace(/W/g, "2");
       if (y > 21) row = row.replace(/[Aa]+/g, m => m.length < 5 ? "2".repeat(m.length) : m);   // 胸前的印花、拉鍊邊
-      if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, "2");
+      if (key === "coat" || ((key === "top" || key === "suit") && y <= 26)) row = fillSpan(row, hemFill(row));
     }
     if (side) {
       row = sideRow(row, y, key);
