@@ -42,6 +42,19 @@
       m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4);
     }
   };
+  /* 魔女帽（2026-12-23，T46）：帽尖往旁邊彎下來，跟帽身圍成一個洞，同一欄上面有帽子，"top" 只擦帽頂以上，洞裡的髮尖、髻、蝴蝶結、馬尾根部就透出來。
+     帽簷（最寬那列）比頭髮寬，頭髮都該壓在帽簷下面：帽簷最上面一列以上、帽子左右範圍裡的頭髮（瀏海、後髮、頭頂底色）全部擦掉。
+     帽簷最上面一列：斜向的帽簷是歪的，從最寬的那列往上找，到比前一列窄超過 6 格為止（帽帶比帽簷窄 10 格以上）。 */
+  M["魔女帽"] = (img, z, dir, col) => {
+    maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col);
+    const m = img.meta, lo = Array(48).fill(99), hi = Array(48).fill(-1);
+    for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) { const x = j % 48, y = (j / 48) | 0; lo[y] = Math.min(lo[y], x); hi[y] = Math.max(hi[y], x); }
+    const w = hi.map((h, y) => h - lo[y]), max = Math.max(...w);
+    if (max < 0) return;
+    let b = w.indexOf(max); while (b > 0 && w[b] - w[b - 1] <= 6) b--;
+    const x0 = Math.min(...lo), x1 = Math.max(...hi);
+    for (let j = 0; j < b * 48; j++) if (m.ch[j] && m.z[j] !== z && ["front", "back", "cap"].includes(m.key[j]) && j % 48 >= x0 && j % 48 <= x1) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; }
+  };
   M["神官帽"] = slope(true);
   M["廚師帽"] = slope(false);
 })();
