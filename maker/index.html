@@ -3341,7 +3341,7 @@ function compose(state) {
       const src = PARTS[key].items[state.part[key]];
       if (img.meta.n > n0 && wornAcc(src)) img.meta.worn.add(img.meta.n);         // 戴在身上的配件：兩頭半撐寬時 y19 以下跟著身體搬（plump()）
       const mh = src && (window.MASK_HAIR || {})[src.name];
-      if (typeof mh === "function") mh(img, img.meta.n, dir, state.col);   // 配件自己決定擦哪些頭髮（垂耳兔耳，2026-12-23）
+      if (typeof mh === "function") mh(img, img.meta.n, dir, state.col, state);   // 配件自己決定擦哪些頭髮（垂耳兔耳、神官帽、廚師帽，2026-12-23）
       else if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all", state.col);
     }
     else {
