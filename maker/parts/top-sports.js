@@ -13,10 +13,10 @@
   /* 號碼「10」：數字 3 欄 × 4 列，中間空兩欄。中間兩列一模一樣——兩頭半抽列時抽掉其中一列，「1」「0」還是讀得出來（試過「23」，中間兩列不同，抽掉後糊成一團）。
      兩頭半撐寬、寬肩都會複製第 9、14 欄：「1」只有第 10 欄一條直槓（頂端的小勾放第 9 欄會被拉長成「7」）；「0」的中空在第 14 欄，撐寬後變胖剛好 */
   const NUM = [
-    "22W22WWW",
-    "22W22W2W",
-    "22W22W2W",
-    "22W22WWW",
+    "22N22NNN",
+    "22N22N2N",
+    "22N22N2N",
+    "22N22NNN",
   ];
   const num = t => ".....OSO" + t + "OSO.....";       // y23–26 素體在第 7 欄有手臂與身體之間的描邊，號碼貼著它才不會跟皮膚糊在一起
 
@@ -33,12 +33,17 @@
 
   /* 球衣：y19 肩帶（外側滾邊 A＋底色），y20 U 字領口滾邊，y21–22 袖口滾邊斜到第 8、15 欄。
      y21、y22 刻意一模一樣：兩頭半抽列時軀幹上半要抽一列，同樣的兩列成本最低，會抽掉其中一列，號碼（y23–26，最下面那列兼下襬）才留得住 */
+  /* 下襬（2026-12-23，上衣的 hem）：球衣不紮，蓋住褲頭兩列；號碼最下面那列（y26）下面多一列底色，不會直接貼著褲子 */
+  const HEM = { y:27, rows:[
+    ".......O22222222O.......",
+    ".......O33333333O.......",
+  ] };
   const ARM = ".....OSsA222222AsSO.....";
   EXTRA.push({ key:"top", cat:"休閒", item:{ name:"球衣", y:19, rows:[
     ".......OSA2SS2ASO.......",
     "......OSSA2AA2ASSO......",
     ARM, ARM,
-  ].concat(NUM.map(num)), heads:{ 2: TWO } } });
+  ].concat(NUM.map(num)), hem:HEM, heads:{ 2: TWO } } });
 
   /* 背面：領口高，滾邊在 y19；號碼一樣是 10（從背後看照常讀），同樣讓 y21、y22 一樣 */
   VIEWS["top|球衣"] = { back:{ y:19, rows:[
@@ -82,19 +87,19 @@
     /* 右前（鏡像後的角色的左前）：遠側「0」第 9–11 欄、「1」第 13 欄（插進去的身體側面那欄）。
        寬肩照規則複製第 12 欄（makeView()），所以第 12 欄放空隙，「1」不會被拉成兩條 */
     rdiag:{ y:19, arms:true, rows: TOP4.concat(fourRows(
-      ".....OsO2WWW2W2OSO......",
-      ".....OsO2W2W2W2OSO......")) },
+      ".....OsO2NNN2N2OSO......",
+      ".....OsO2N2N2N2OSO......")) },
     /* 左後：「1」第 8 欄（插進去的身體側面那欄），隔兩欄，遠側「0」第 11–13 欄；寬肩複製的第 9 欄是空隙 */
     bdiag:{ y:19, arms:true, rows: BTOP4.concat(fourRows(
-      "....OSO2W22WWWOsO.......",
-      "....OSO2W22W2WOsO.......")) },
+      "....OSO2N22NNNOsO.......",
+      "....OSO2N22N2NOsO.......")) },
     rbdiag:{ y:19, arms:true, rows: BTOP4.concat(fourRows(
-      "....OSOWWWW2W2OsO.......",
-      "....OSOW32W2W2OsO.......")) },
+      "....OSONNNN2N2OsO.......",
+      "....OSON32N2N2OsO.......")) },
   });
 
   /* 兩頭身的手畫方向：號碼的欄位跟上面各方向一樣，只留 3 列；y20 改成底色 */
-  const threeRows = (a, b) => { const p = a.replace(/W/g, "2"); return [p, p, p, a, b, a]; };
+  const threeRows = (a, b) => { const p = a.replace(/N/g, "2"); return [p, p, p, a, b, a]; };
   const SIDE2 = "........O2AOSsOA2O......";
   TWO.hand = {
     back:{ y:19, rows:[
@@ -112,20 +117,20 @@
       TOP4[0],
       ".......O222222SSO.......",
     ].concat(threeRows(
-      ".....OsO2WWW2W2OSO......",
-      ".....OsO2W2W2W2OSO......")) },
+      ".....OsO2NNN2N2OSO......",
+      ".....OsO2N2N2N2OSO......")) },
     bdiag:{ y:19, arms:true, rows:[
       BTOP4[0],
       ".....OSS222222O.........",
     ].concat(threeRows(
-      "....OSO2W22WWWOsO.......",
-      "....OSO2W22W2WOsO.......")) },
+      "....OSO2N22NNNOsO.......",
+      "....OSO2N22N2NOsO.......")) },
     rbdiag:{ y:19, arms:true, rows:[
       BTOP4[0],
       ".....OSS222222O.........",
     ].concat(threeRows(
-      "....OSOWWWW2W2OsO.......",
-      "....OSOW32W2W2OsO.......")) },
+      "....OSONNNN2N2OsO.......",
+      "....OSON32N2N2OsO.......")) },
   };
 
   /* 針織高領毛衣：y18 高領包住脖子，y19 領筒兩側描邊、肩膀一欄，y20 領筒下的影子；身上隔欄羅紋，袖口與下襬羅紋邊 */

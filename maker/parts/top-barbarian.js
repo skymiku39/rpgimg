@@ -23,7 +23,13 @@
     ".....OSORRRGGRRrOSO.....",
     ".....OSOrrrGGrrrOSO.....",
   ];
-  window.EXTRA.push({ key: "top", cat: "奇幻・傳統", g: "偏男", item: { name: "毛皮背心", y: 19, rows: FRONT } });
+  /* 皮帶下面的下襬（2026-12-23，上衣的 hem）：一列皮革，下面一圈毛皮，最下面一列是一撮一撮的毛尖（空格露出下身），跟肩上的毛呼應 */
+  const HEM = [
+    ".......O22322322O.......",
+    ".......OAAaAAaAAO.......",
+    ".......OaO.aa.OaO.......",
+  ];
+  window.EXTRA.push({ key: "top", cat: "奇幻・傳統", g: "偏男", item: { name: "毛皮背心", y: 19, rows: FRONT, hem: { y: 27, rows: HEM, back: { y: 27, rows: HEM } } } });
 
   /* 背面：毛皮整圈圍住後頸，背上一樣是 X 的皮繩，皮帶沒有扣 */
   const BACK = [
