@@ -58,6 +58,11 @@
     }
     const outer = j => { const y = (j / 48) | 0, s = j % 48 < lo[b] ? -1 : 1; for (let n = j + s; n >= 0 && ((n / 48) | 0) === y; n += s) if (is(n, "back")) return true; return false; };
     tips = tips.filter(j => !outer(j));
+    /* 帽子的縫裡（2026-12-23，聖誕帽的毛球跟帽緣之間）：同一欄上面、下面都是帽子，maskHair() 只擦帽頂以上，擦不到，斜肩也不算帽口範圍內的 */
+    if (noBun) for (let x = 0; x < 48; x++) {
+      const ys = []; for (let y = 0; y <= b; y++) if (m.ch[y * 48 + x] && m.z[y * 48 + x] === z) ys.push(y);
+      for (let y = ys[0] + 1; y < ys[ys.length - 1]; y++) if (is(y * 48 + x, "front")) tips.push(y * 48 + x);
+    }
     tips.forEach(wipe);
     for (const g of tips) for (const j of [g + 48, g - 1, g + 1]) if (is(j, "front") && m.ch[j] !== "O") {   // 露出來的邊換成頭髮的描邊色（同 maskHair()）
       m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4);
