@@ -4,4 +4,44 @@
 (() => {
   const M = window.MASK_HAIR = window.MASK_HAIR || {};
   for (const n of ["警帽", "學士帽", "斗笠", "海盜帽", "棒球帽", "貝雷帽", "魔女帽", "神官帽", "聖誕帽", "廚師帽"]) if (!M[n]) M[n] = "top";
+
+  /* 神官帽、廚師帽（2026-12-23，混搭 T31）：照 "top" 擦完，帽身旁邊還留著刺頭類整排的髮尖（帽口以上三列 maskHair() 不碰），
+     看起來像帽子插在兩撮角中間；配丸子頭時髻被髮尖蓋掉大半，剩幾格碎片浮在空中。只對這兩頂再收一次：
+     - 帽口（神官帽是最寬那列，下面的帶子不算；廚師帽是最下面那列）以上，頭髮只留一道斜肩：帽口那列離帽緣最多 4 格，每往上一列少一格，
+       看起來像被帽子壓住。一般髮型本來就在斜肩裡面，不會被擦到。
+     - 髮量大的瀏海（BIG）本來就蓋掉髻的大半，瀏海一收只剩缺角的碎片：帽口以上的髻整個擦掉，當成收進帽子裡。
+       用名稱判斷，不看剩幾格：同一個搭配在不同方向剩的格數不一樣，會轉個身髻就不見。其他瀏海的髻照舊，髻跟帽子之間的瀏海也不擦（擦了會露出洞）。
+     不改 maskHair()：其他帽子的帽身比較寬或比較矮，套了會擦到不該擦的（見 notes/2026-12-23-mask-hair-regressions.md）。 */
+  const BIG = ["刺刺短髮", "主角刺頭", "爆炸頭", "蓬蓬捲"];
+  const slope = byWidth => (img, z, dir, col, state) => {
+    maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col);
+    const hair = PARTS.front.items[state.part.front].name;
+    if (hair === "光頭" || hair === "平頭") return;                            // 帽子旁邊露出來的是頭殼的輪廓，不是髮尖
+    const m = img.meta, lo = Array(48).fill(99), hi = Array(48).fill(-1);
+    for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) { const x = j % 48, y = (j / 48) | 0; lo[y] = Math.min(lo[y], x); hi[y] = Math.max(hi[y], x); }
+    const w = hi.map((h, y) => h - lo[y]), max = Math.max(...w);
+    if (max < 0) return;
+    let b = 47; while (byWidth ? w[b] !== max : hi[b] < 0) b--;                // 帽口在第幾列
+    const is = (j, k) => m.ch[j] && m.key[j] === k && m.z[j] !== z;
+    const wipe = j => { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; };
+    let tips = [];
+    for (let j = 0; j < (b + 1) * 48; j++) if (is(j, "front")) {
+      const x = j % 48, d = x < lo[b] ? lo[b] - x : x - hi[b];                  // 離帽口邊緣幾格（帽口那幾欄裡面是 0 以下，不擦）
+      if (d > 0 && d > 4 - (b - ((j / 48) | 0))) tips.push(j);
+    }
+    const seen = new Set();
+    if (BIG.includes(hair)) for (let j0 = 0; j0 < (b + 1) * 48; j0++) if (is(j0, "back") && !seen.has(j0)) {
+      const blob = [j0]; seen.add(j0);
+      for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const n = blob[i] + e; if (n >= 0 && n < 2304 && !seen.has(n) && is(n, "back")) { seen.add(n); blob.push(n); } }
+      if (blob.every(n => n < b * 48)) blob.forEach(wipe);                     // 碰到帽口那列的是馬尾、長髮，不是髻
+    }
+    const outer = j => { const y = (j / 48) | 0, s = j % 48 < lo[b] ? -1 : 1; for (let n = j + s; n >= 0 && ((n / 48) | 0) === y; n += s) if (is(n, "back")) return true; return false; };
+    tips = tips.filter(j => !outer(j));
+    tips.forEach(wipe);
+    for (const g of tips) for (const j of [g + 48, g - 1, g + 1]) if (is(j, "front") && m.ch[j] !== "O") {   // 露出來的邊換成頭髮的描邊色（同 maskHair()）
+      m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4);
+    }
+  };
+  M["神官帽"] = slope(true);
+  M["廚師帽"] = slope(false);
 })();

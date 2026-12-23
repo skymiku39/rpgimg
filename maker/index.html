@@ -3215,6 +3215,13 @@ function hemClip(coat) {
   };
 }
 
+/* 綁起來的馬尾、辮子（後髮的 over 一路垂過眼睛 y12）：戴 "all" 的配件時整條收進去，連 y12 以上的髮根、髮圈都不畫（2026-12-23，混搭 M13、P13）。
+   以前只切掉 y12 以下，剩下的髮圈、馬尾上半截在太空頭盔的玻璃裡貼著罩子。不畫就不用事後擦，底下的瀏海、頭是完整的，不會露出洞。
+   髻（武士髻、包包頭）的 over 只到 y4，公主頭的 over 裡有蝴蝶結（部件帶 keepOver），都照畫。 */
+const tiedTail = (bp, over) => !bp.keepOver && bp.cat === "綁起來" && over.rows.some((r, i) => over.y + i >= 12 && /[^.\s]/.test(r));
+/* 頭頂兩角的小髻（丸子頭，整件在 y4 以上、不是 over）：戴 "all" 的配件時也收進去（2026-12-23，混搭 T34）。
+   髻的位置在罩子左右上角的外面，太空頭盔照輪廓擦完只剩幾格碎片貼在玻璃上；另外三頂不透明，本來就看不到。 */
+const cornerBun = bp => bp.cat === "綁起來" && !!bp.rows && bp.rows.length > 0 && bp.y + bp.rows.length <= 5;
 const tucksHair = state => ["acc", "acc2"].some(k => (window.MASK_HAIR || {})[PARTS[k].items[state.part[k] || 0].name] === "all");
 /* 外套每一列在畫布上的左右範圍（部件座標的欄，含 x、mirror、走路晃動的左右平移；stamp() 的 clip 用同一套座標）：y → [左, 右] */
 function coatSpans(part) {
@@ -3383,16 +3390,16 @@ function compose(state) {
       const src = PARTS[key].items[state.part[key]];
       if (img.meta.n > n0 && wornAcc(src)) img.meta.worn.add(img.meta.n);         // 戴在身上的配件：兩頭半撐寬時 y19 以下跟著身體搬（plump()）
       const mh = src && (window.MASK_HAIR || {})[src.name];
-      if (typeof mh === "function") mh(img, img.meta.n, dir, state.col);   // 配件自己決定擦哪些頭髮（垂耳兔耳，2026-12-23）
+      if (typeof mh === "function") mh(img, img.meta.n, dir, state.col, state);   // 配件自己決定擦哪些頭髮（垂耳兔耳、神官帽、廚師帽，2026-12-23）
       else if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all", state.col);
     }
     else {
-      stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
+      if (!(key === "back" && tuck && cornerBun(PARTS.back.items[state.part.back]))) stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
       if (key === "back") img.meta.backZ = img.meta.n;      // 後髮圖層本身（不含 over）是第幾次 stamp，maskHair() 的 "all" 用
     }
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
       const bp = it("back"), hv = bp.rows && (dir === "front" ? bp : (handOf("back", bp) || {})[dir]);
-      if (hv && hv.over) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, tuck, "back");
+      if (hv && hv.over && !(tuck && tiedTail(PARTS.back.items[state.part.back], hv.over))) stamp(img, swayHair({ y: hv.over.y, rows: hv.over.rows.map(r => r.trim()) }, sdx, sdy), "hair", state.col, tuck, "back");
     }
   }
   if (dg) legSeam(img, state.col);

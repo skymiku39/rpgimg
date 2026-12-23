@@ -81,7 +81,7 @@
     "...33",
   ];
 
-  window.EXTRA.push({ key: "back", cat: "綁起來", g: "偏女", item: { name: "公主頭", ...layer(1, span(LONGF)[1],
+  window.EXTRA.push({ key: "back", cat: "綁起來", g: "偏女", item: { name: "公主頭", keepOver: true, ...layer(1, span(LONGF)[1],
     LONGF,
     /* 正面只露翅膀尖：頭頂兩角（被瀏海蓋住的部分不會顯示） */
     { x: 5, y: 1, rows: [".rR.........Rr", "r............r"] },
