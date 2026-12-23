@@ -2422,7 +2422,7 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   /* 兩腿交叉（遠側的腳往近側那邊跨：左前遠側往後、左後遠側往前）時，近側的腳跨兩格、遠側的跨到三格，從近側腳的另一邊露出來；
      沒交叉時兩腳各偏一格就分得開 */
   const fwdNear = f === 1, cross = fwdNear !== b;
-  const nl = diagStride(nearL, fwdNear, true, b, two, lf, cross), fl = diagStride(farL, !fwdNear, false, b, two, lf, cross);
+  const nl = diagStride(nearL, fwdNear, true, b, two, lf, cross), fl = diagStride(farL, !fwdNear, false, b, two, lf, cross, key === "suit" && a.feet);
   const ys = [...nl.keys(), ...fl.keys()], y0 = Math.min(a.y, ...ys), y1 = Math.max(a.y + a.rows.length - 1, ...ys);
   const out = [], leg = new Map();
   for (let y = y0; y <= y1; y++) {
@@ -2450,7 +2450,7 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
    左後是往上收（近側兩格、遠側一格）。往後的腳：y36 以下往右一格，左前往上收（近側兩格、遠側一格）、塗暗一階，左後往下伸一格。
    左右的位移從臀部往下一格一格加大，所以兩腿張開成斜的人字，腳、小腿、鞋子不會斷開。
    lf：長裙、長袍蓋住腿的最下面那列；那列以上的腿不張開（張開會從下襬兩側凸出來），兩頭身的收腳只收一格 */
-function diagStride(layer, fwd, near, b, two, lf, cross) {
+function diagStride(layer, fwd, near, b, two, lf, cross, footed) {
   const lift = (fwd ? b : !b) ? -(near && !two ? 2 : 1) : 1;                    // 負的是往上收，正的是往下伸
   const moved = new Map(), p = near ? 39 : 38;                                   // 遠側那層本來就高一列
   for (const [y, row] of layer) {
@@ -2459,7 +2459,7 @@ function diagStride(layer, fwd, near, b, two, lf, cross) {
   }
   const out = new Map();
   for (const [y, row] of moved) {
-    const k = y <= lf || y < 34 ? 0 : !cross ? (y < 36 ? 0 : 1) : near ? (y < 36 ? 1 : 2) : y < 38 ? 2 : y < 39 ? 3 : 4;   // 交叉時遠側的腳跟再往外一格，才露得出來
+    const k = y <= lf || y < 34 ? 0 : !cross ? (y < 36 ? 0 : 1) : near ? (y < 36 ? 1 : 2) : footed && y >= 37 ? 5 : y < 38 ? 2 : y < 39 ? 3 : 4;   // 交叉時遠側的腳跟再往外一格，才露得出來；連腳的全套（feet:true）腳掌寬一格，照鞋子的格數會整隻藏在近側後面、只剩靴口一截描邊，所以整隻靴子（y37 靴口以下）跨到五格
     const dx = fwd ? -k : k;
     const o = Array(24).fill(".");
     for (let c = 0; c < 24; c++) if (row[c] !== "." && c + dx >= 0 && c + dx < 24) o[c + dx] = !fwd && near && !b ? FAR[row[c]] || row[c] : row[c];
@@ -3207,6 +3207,7 @@ function compose(state) {
   const sdy = !walk ? 0 : dir === "diag" ? -sdx : dir === "bdiag" ? sdx : 0;
   /* 連腳的全套（feet:true，2026-12-23）：自己畫了腳，下面不會露出素體。
      - 素體的腿（y34 以下）不畫：斜向走路時素體的腳掌往左三格、全套的靴子只往左兩格，光腳會露出來；全套遠側的腿也會被素體近側的腿擋掉（stamp() 的 leg）。
+     - 斜向的手跟全套用同一個 lf：全套蓋到手掌下面（lf < 0）時往前的手套不往下伸，素體的手照樣伸一格，手套下緣就多一截手的描邊。
      - 下襬不晃：斜向站姿兩隻靴子靠在一起、沒有腿縫，會被 hemRange() 當成裙襬，走路時靴筒整段偏一格。 */
   const footed = !!(it("suit").rows && it("suit").feet);
   const sway = (key, part, stand) => key === "suit" && footed ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
@@ -3241,7 +3242,7 @@ function compose(state) {
      眼睛以下的後髮（y12 起，從兩側、背後垂下來的長髮與馬尾）整段不畫；y12 以上照舊由 maskHair() 擦掉帽子輪廓外的。 */
   const tuck = state.tuck || tucksHair(state) ? (x, y) => y >= 12 : null;   // state.tuck：twoHeadRows() 把配件拿掉再疊時帶進來，抽列才不會被收起來的後髮影響
   for (const key of order) {
-    if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two)
+    if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two, footed ? lf : 0)
       : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, footed ? (x, y) => y >= 34 : null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
