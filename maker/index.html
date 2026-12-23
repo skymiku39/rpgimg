@@ -2333,7 +2333,9 @@ function diagLegs(row, b, key) {
   const ns = span(near.join(""));
   if (ns && span(far.join("")) && key !== "shoes") {                         // 鞋子前後錯開，不用另外分
     const e = b ? ns[1] : ns[0], d = b ? -1 : 1;
-    if (near[e] === "O" && LEG_LIT[near[e + d]]) near[e + d] = b ? "1" : LEG_LIT[near[e + d]];   // 左後那一格在腿的右緣，會被自動明暗壓暗，直接用亮面
+    /* 左後那一格在腿的右緣，會被自動明暗壓暗，直接用亮面。旁邊那格已經是手畫的亮面（牛仔褲的 O13O）就不加：
+       兩格寬的褲管會整條變成亮面，兩頭半撐寬後是三格寬的灰塊（2026-12-23，T32） */
+    if (near[e] === "O" && LEG_LIT[near[e + d]] && !(b && near[e + 2 * d] === "1")) near[e + d] = b ? "1" : LEG_LIT[near[e + d]];
     if (LEG_DARK[far[e - d]]) far[e - d] = LEG_DARK[far[e - d]];
   }
   return { near: near.join(""), far: far.join("") };
