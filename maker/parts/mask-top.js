@@ -12,8 +12,28 @@
      - 髮量大的瀏海（BIG）本來就蓋掉髻的大半，瀏海一收只剩缺角的碎片：帽口以上的髻整個擦掉，當成收進帽子裡。
        用名稱判斷，不看剩幾格：同一個搭配在不同方向剩的格數不一樣，會轉個身髻就不見。其他瀏海的髻照舊，髻跟帽子之間的瀏海也不擦（擦了會露出洞）。
      不改 maskHair()：其他帽子的帽身比較寬或比較矮，套了會擦到不該擦的（見 notes/2026-12-23-mask-hair-regressions.md）。 */
+  /* 公主頭的蝴蝶結（2026-12-23，T51）：帽身寬的帽子把後腦的蝴蝶結蓋掉大半，側面、斜向在帽緣旁邊剩一條紅邊，背面只剩下緣幾格，看不出是蝴蝶結。
+     八個方向都整個收進帽子裡，換回蝴蝶結底下原本的頭髮（compose() 記在 meta.under，同頭紗，見 acc-flower.js）；垂在背後的那一小束頭髮留著。
+     神官帽、廚師帽比較窄，蝴蝶結整個看得到，不收。只管帶 keepOver 的後髮（目前只有公主頭）：其他後髮的 R 是髮圈，後面還接著馬尾。
+     要在 maskHair() 之前做：換回來的可能是刺頭的髮尖，要照樣給帽子擦。 */
+  const tuckBow = (img, state) => {
+    if (!PARTS.back.items[state.part.back].keepOver) return;
+    const m = img.meta, u = m.under, bow = j => m.key[j] === "back" && (m.ch[j] === "R" || m.ch[j] === "r");
+    const off = j => {
+      if (!u || !u.ch[j]) { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; return; }
+      for (const k of ["ch", "slot", "key", "z"]) m[k][j] = u[k][j];
+      img.data.set(u.data.subarray(j * 4, j * 4 + 4), j * 4);
+    };
+    for (let y = 0; y < 48; y++) {
+      const xs = []; for (let x = 0; x < 48; x++) if (bow(y * 48 + x)) xs.push(x);
+      if (!xs.length) continue;
+      const z = m.z[y * 48 + xs[0]];                                           // 蝴蝶結縫隙裡同一層（over）的髮束也換回去，不然帽緣下面剩幾個深色點
+      for (let x = xs[0]; x <= xs[xs.length - 1]; x++) { const j = y * 48 + x; if (bow(j) || u && m.key[j] === "back" && m.z[j] === z) off(j); }
+    }
+  };
   const BIG = ["刺刺短髮", "主角刺頭", "爆炸頭", "蓬蓬捲"];
   const slope = (byWidth, noBun, reach = 4) => (img, z, dir, col, state) => {
+    if (noBun) tuckBow(img, state);
     maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col);
     const m = img.meta, wipe = j => { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; };
     if (noBun && cornerBun(PARTS.back.items[state.part.back])) for (let j = 0; j < 2304; j++) if (m.ch[j] && m.key[j] === "back" && m.z[j] !== z) wipe(j);
@@ -46,7 +66,8 @@
   /* 魔女帽（2026-12-23，T46）：帽尖往旁邊彎下來，跟帽身圍成一個洞，同一欄上面有帽子，"top" 只擦帽頂以上，洞裡的髮尖、髻、蝴蝶結、馬尾根部就透出來。
      帽簷（最寬那列）比頭髮寬，頭髮都該壓在帽簷下面：帽簷最上面一列以上、帽子左右範圍裡的頭髮（瀏海、後髮、頭頂底色）全部擦掉。
      帽簷最上面一列：斜向的帽簷是歪的，從最寬的那列往上找，到比前一列窄超過 6 格為止（帽帶比帽簷窄 10 格以上）。 */
-  M["魔女帽"] = (img, z, dir, col) => {
+  M["魔女帽"] = (img, z, dir, col, state) => {
+    tuckBow(img, state);
     maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col);
     const m = img.meta, lo = Array(48).fill(99), hi = Array(48).fill(-1);
     for (let j = 0; j < 2304; j++) if (m.z[j] === z && m.ch[j]) { const x = j % 48, y = (j / 48) | 0; lo[y] = Math.min(lo[y], x); hi[y] = Math.max(hi[y], x); }
@@ -62,6 +83,7 @@
      這幾頂的帽身比神官帽寬，斜肩從 2 格開始收（4 格會留下兩三列高的角）。
      帽口：最下面一列「寬度至少這麼多格」的，才不會算到側面、斜向伸出去的帽簷，學士帽的穗、聖誕帽的毛球（寬 3–6 格）。
      丸子頭的髻被帽子蓋掉大半，貝雷帽兩旁只剩兩條細邊，整個收進帽子裡（警帽這些本來就看不到髻）。
-     斗笠看過沒有殘留，照舊用 "top"。 */
+     斗笠看過沒有殘留，照 "top" 擦，只多收公主頭的蝴蝶結。 */
   for (const [n, w] of [["警帽", 18], ["棒球帽", 18], ["貝雷帽", 18], ["聖誕帽", 18], ["海盜帽", 18], ["學士帽", 14]]) M[n] = slope(w, true, 2);
+  M["斗笠"] = (img, z, dir, col, state) => { tuckBow(img, state); maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col); };
 })();
