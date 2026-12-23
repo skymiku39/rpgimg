@@ -2873,18 +2873,35 @@ const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖
    三頭身的晃動列（最下面兩三列）在抽列後常常只剩最下面的描邊：上面有填色的列被抽掉，那條描邊單獨偏一格，
    底下又是比它窄的未晃動列，看起來像一條比裙子長、往一邊凸出兩三格的深色線（混搭檢查 U16、U17，2026-12-16）。
    有 cut 時改用「抽列後留下來的列」來算：晃動段裡留下的列不到兩列，就往上多晃留下來的列（不超過這段裙襬的頂端），
-   上下偏（斜向的 dy）也改成偏到上一個或下一個留下來的列，不偏進會被抽掉的列。 */
+   上下偏（斜向的 dy）也改成偏到上一個或下一個留下來的列，不偏進會被抽掉的列。
+   斜向的 dy 會動到晃動段最上面的交界：往上偏蓋掉段上面那列，往下偏把段的第一列多畫一次。那列剛好是橫飾條時，飾條就在那一步消失或變粗，
+   走起來會閃，所以把起點往上移，讓被蓋掉、被重複的是素色列（hemTrim()，2026-12-23）。 */
+/* 橫飾條：連續五格以上不是衣服底色，而且佔這列的三分之二以上（圍裙裙、女僕全套中間那塊直的圍裙不算） */
+const trimRow = (part, y) => { const r = (part.rows[y - part.y] || "").replace(/\./g, ""); return /[AaGgWRr]{5,}/.test(r) && r.replace(/[^AaGgWRr]/g, "").length * 3 >= r.length * 2; };
+/* 連續超過三列就是整件用飾條色當底色（巫女服的紅袴），不算飾條；照沒抽列的圖數 */
+const hemBand = (part, y) => { if (!trimRow(part, y)) return false; let a = y, b = y; while (trimRow(part, a - 1)) a--; while (trimRow(part, b + 1)) b++; return b - a < 3; };
+/* from：晃動段原本的起點；top：最高能移到哪；kept(y)：這列會不會留下來 */
+function hemTrim(part, from, top, dy, kept) {
+  const prev = y => { do y--; while (y >= top && !kept(y)); return y; };
+  for (let f = from; ;) {
+    const p = prev(f);
+    if (!hemBand(part, dy < 0 ? p : f)) return f;             // 往上偏看被蓋掉的那列，往下偏看被重複的那列
+    if (p < top) return dy < 0 ? f : from;
+    f = p;
+  }
+}
 function swayHem(part, dx, dy = 0, open, stand, cut) {
   if (!dx || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
   const ref = stand && stand.rows && stand.rows[0].length === 24 ? stand : part;
   const h = part.sway || hemRange(ref, open);               // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   if (!h) return part;
-  if (!cut || !cut.size) return { ...part, shift: { from: h[0], to: h[1], dx, dy } };
-  const kept = y => !cut.has(OY + y), top = h[2] === undefined ? h[0] : Math.min(h[0], h[2]);
+  const kept = y => !cut || !cut.has(OY + y), top = h[2] === undefined ? h[0] : Math.min(h[0], h[2]);
+  if (!cut || !cut.size) return { ...part, shift: { from: dy ? hemTrim(part, h[0], top, dy, kept) : h[0], to: h[1], dx, dy } };
   let from = h[0], n = 0;
   for (let y = h[0]; y <= h[1]; y++) if (kept(y)) n++;
   while (n < 2 && from > top) { from--; if (kept(from)) n++; }
   while (from < h[1] && !kept(from)) from++;                  // 從留下來的第一列開始（往下偏時這列留在原處補空隙）
+  if (n && dy) from = hemTrim(part, from, top, dy, kept);
   return n ? { ...part, shift: { from, to: h[1], dx, dy, cut } } : part;
 }
 /* 兩頭身、兩頭半走路格的下襬（2026-12-23，混搭檢查 U16、U17）：踏步多抽的那列（bob）只能從 y34–38 挑，長裙、長外套蓋住腿時那幾列全是衣服，
