@@ -2117,6 +2117,17 @@ function relight13(row) {
     if (L >= 3 && (!c1 && c3 * 2 > L || !c3 && c1 * 2 > L)) keep.fill(1, i, j);
     i = j;
   }
+  /* 右緣是 3 後面接 4 的漸層（狐尾、狼尾巴、惡魔翅膀的遠側，2026-12-23，U14）：以前 4 不算明暗，貼著它的 3 被當成右緣換成 1，
+     最暗的 4 旁邊就冒出一條最亮的邊。這種段左邊有亮緣 1 的（12233334）把右緣那截漸層改成亮的（3→2、4→1，翻轉後亮在左、暗在右）；
+     沒有亮緣的是底下的影子或遠側整片暗，不動；4 夾在中間、整段沒有 1 的（惡魔翅膀遠側的 33433）也不動 */
+  for (const m of row.matchAll(/[1-4]+/g)) {
+    const seg = m[0], e = seg.match(/3+4+$/);
+    if (seg.length >= 3 && seg.includes("4") && !seg.includes("1") && seg.replace(/2/g, "").length * 2 >= seg.length) { keep.fill(1, m.index, m.index + seg.length); continue; }   // 整段是暗的（33433）
+    if (!e) continue;
+    const from = m.index + e.index, to = m.index + seg.length;
+    keep.fill(1, from, to);
+    if (seg[0] === "1") for (let c = from; c < to; c++) out[c] = row[c] === "4" ? "1" : "2";
+  }
   for (let i = 0; i < n;) {
     const c = row[i];
     if (c !== "1" && c !== "3" || keep[i]) { i++; continue; }
