@@ -3537,7 +3537,7 @@ function compose(state) {
     (x, y) => { const j = (y + OY) * 48 + x + OX; return j >= 0 && j < 2304 && img.meta.key[j] === "acc" && !!img.meta.ch[j]; }, "wing");
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
-  if (state.keepKeys) img.keys = img.meta.key;               // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
+  if (state.keepKeys) { img.keys = img.meta.key; img.ch = img.meta.ch; }   // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
   delete img.meta;
   return img;
 }
@@ -3564,18 +3564,21 @@ function twoHeadRows(state, peek) {                           // peek：只查�
   const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col, base.tuck]);
   if (twoCache.has(ck)) return twoCache.get(ck);
   if (peek) return null;
-  const imgs = TWO_VIEWS.map(dir => compose({ ...base, dir, walk: 0, blink: 0, talk: 0, keepKeys: dir === 0 }));
+  const imgs = TWO_VIEWS.map(dir => compose({ ...base, dir, walk: 0, blink: 0, talk: 0, keepKeys: dir === 0 || dir === 2 }));
   const ds = imgs.map(im => new Uint32Array(im.data.buffer));
   /* 部件指定不要抽的列（byHeads() 換上的版本帶 keep：rows 的第幾列，2026-12-16，條紋過膝襪的襪口）：
      正面看得到那件衣服的格子（沒被裙子蓋住）才算，抽這列加價 20000（要高過 flare 五個方向的加價總和）；踏步多抽的那列（bob）也照這個挑 */
-  const keep = new Set();
+  const keep = new Set(), hid = new Set();                   // hid：被外套蓋住大半的列，跟外套的細節搶名額時讓給外套（見下面的 pick()）
   for (const k of CLOTHK) {
     const p = byHeads(PARTS[k].items[base.part[k] || 0], state.heads, k);
     if (p && p.keep) for (const r of p.keep) {
       const y = OY + p.y + r;
-      if (y >= 0 && y < 48 && imgs[0].keys.slice(y * 48, y * 48 + 48).includes(k)) keep.add(y);
+      if (y < 0 || y > 47) continue;
+      const row = imgs[0].keys.slice(y * 48, y * 48 + 48), count = key => row.filter(q => q === key).length, own = count(k);
+      if (own) (k !== "coat" && own < count("coat") ? hid : keep).add(y);
     }
   }
+  for (const y of keep) hid.delete(y);
   const del = new Set(), memo = new Map();
   const diff = (v, a, b) => {                                // 不一樣的格子越多、顏色差越大，越不該抽（金鈕釦、領結這種小細節才留得住）
     const k = (v * 48 + a) * 48 + b;
@@ -3643,7 +3646,7 @@ function twoHeadRows(state, peek) {                           // peek：只查�
     return n;
   }));
   const W = [3, 2, 1, 1, 1];                                   // 正面最常看到，權重最高；左前其次
-  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0) + (del.has(y - 1) || del.has(y + 1) ? diag[v][y] * TWO_DIAG : 0)), keep.has(y) ? 20000 : 0);
+  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0) + (del.has(y - 1) || del.has(y + 1) ? diag[v][y] * TWO_DIAG : 0)), keep.has(y) || extra.includes(y) ? 20000 : 0);
   const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
   const cheapest = band => {
     let best = -1, c = Infinity;
@@ -3655,9 +3658,35 @@ function twoHeadRows(state, peek) {                           // peek：只查�
     }
     return best;
   };
-  for (const band of ["torso", "legs"]) for (let k = 0; k < CUT[band]; k++) del.add(cheapest(band));
-  const bob = cheapest("legs");                                  // 踏步下沉時再多抽的那一列
-  const out = { del, bob };
+  let extra = [];                                                // 這次另外算進去的 hid 列
+  const pick = rows => {
+    extra = rows;
+    del.clear();
+    for (const band of ["torso", "legs"]) for (let k = 0; k < CUT[band]; k++) del.add(cheapest(band));
+    return { del: new Set(del), bob: cheapest("legs") };         // bob：踏步下沉時再多抽的那一列
+  };
+  /* 外套與裡面那件的 keep 搶名額（2026-12-23）：敞開的外套裡，上衣只從前襟露出中間兩格，它指定的列（POLO衫的袖口線）多半被外套蓋住，
+     照樣佔名額的話，外套自己的金釦、皮帶會被抽掉。hid 的列先不算挑一次，數外套留得住幾塊細節當標準；
+     全部算進去也不比標準少就照用（沒有搶到的搭配結果不變）；會變少就一列一列加，加了會讓外套變少的那列不算。
+     配色格的格數與塊數（同一欄直的連著的同一個字元算一塊）都要夠：少一顆金釦、兩顆併成一顆都算少；看正面和左邊 */
+  const coatBits = del => {
+    const n = {};
+    for (const v of [0, 2]) for (let x = 0; x < 48; x++) for (let y = 0, last = ""; y < 48; y++) {
+      if (del.has(y)) continue;
+      const j = y * 48 + x, c = imgs[v].keys[j] === "coat" && "GRrAW".includes(imgs[v].ch[j]) ? v + imgs[v].ch[j] : "";
+      if (c) n[c] = (n[c] || 0) + 1;
+      if (c && c !== last) n[c + "|"] = (n[c + "|"] || 0) + 1;
+      last = c;
+    }
+    return n;
+  };
+  let out = pick([]);
+  if (hid.size) {
+    const want = coatBits(out.del), ok = t => { const got = coatBits(t.del); return Object.keys(want).every(c => (got[c] || 0) >= want[c]); };
+    const full = pick([...hid]), rows = [];
+    if (ok(full)) out = full;
+    else for (const y of hid) { const t = pick([...rows, y]); if (ok(t)) { rows.push(y); out = t; } }
+  }
   if (twoCache.size > 400) twoCache.clear();
   twoCache.set(ck, out);
   return out;
