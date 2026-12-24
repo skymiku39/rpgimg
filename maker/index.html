@@ -1734,6 +1734,7 @@ function colorOf(ch, slot, col) {
 
 /* ---------- 繪製 ---------- */
 const OX = 12, OY = 2;
+const shiftDx = (sh, y) => sh && (y >= sh.from && y <= sh.to || y === sh.lead) ? sh.dx : 0;   // 這一列左右偏幾格；lead：晃動段上面只跟著左右偏的那列（hemShift()）
 function stamp(img, part, slot, col, clip, key) {
   if (!part || !part.rows) return;
   const meta = img.meta, z = meta ? ++meta.n : 0;              // z：第幾次 stamp，矮胖變形時用來還原上下層
@@ -1749,12 +1750,13 @@ function stamp(img, part, slot, col, clip, key) {
     const inS = sh && part.y + r >= sh.from && part.y + r <= sh.to;
     // sh.cut（兩頭身、兩頭半的走路格，見 swayHem()）：上下偏到上一個／下一個抽列後留下來的列；會被抽掉的列不上下偏
     const cy = OY + part.y + r, ddy = !inS || !sh.dy ? 0 : !sh.cut ? sh.dy : sh.cut.has(cy) ? 0 : (() => { let t = cy + sh.dy; while (sh.cut.has(t)) t += sh.dy; return t - cy; })();
-    const dx = (inS ? sh.dx : 0) + (part.ox || 0), dys = ddy ? (ddy > 0 && part.y + r === sh.from ? [0, ddy] : [ddy]) : [0];
+    const dx = shiftDx(sh, part.y + r) + (part.ox || 0), dys = ddy ? (ddy > 0 && part.y + r === sh.from ? [0, ddy] : [ddy]) : [0];
     for (let c = 0; c < row.length; c++) {
       const ch = row[c];
       if (ch === ".") continue;
-      const rgb = colorOf(ch, slot, col);
+      const base = colorOf(ch, slot, col);
       for (const flip of sides) for (const dy of dys) {
+        const cc = sh && sh.plain && ddy > 0 && !dy ? plainCh(part, r, c) : ch, rgb = cc === ch ? base : colorOf(cc, slot, col);   // 留在原處補空隙的那列是橫飾條：換成布，飾條才不會變粗（hemTrim()）
         const gx = (flip ? 23 - (x0 + c) : x0 + c) + dx, px = OX + gx, py = OY + part.y + r + dy;
         if (py < 0 && py >= -12 && px >= 0 && px <= 47 && img.over) {           // 畫布上面的部分先存起來，兩頭半、兩頭身抽列後頭往下移，空出來的地方再畫上去
           const i = ((py + 12) * 48 + px) * 4;
@@ -1768,10 +1770,15 @@ function stamp(img, part, slot, col, clip, key) {
         if (meta && lg === 2 && meta.leg[i >> 2] === 1) continue;                    // 後畫的部件（鞋子）遠側那隻不蓋到先畫的近側的腿
         if (meta) meta.leg[i >> 2] = lg;
         img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255;
-        if (meta) { meta.ch[i >> 2] = ch; meta.slot[i >> 2] = slot; meta.key[i >> 2] = key || slot; meta.z[i >> 2] = z; }
+        if (meta) { meta.ch[i >> 2] = cc; meta.slot[i >> 2] = slot; meta.key[i >> 2] = key || slot; meta.z[i >> 2] = z; }
       }
     }
   });
+}
+/* 橫飾條那格換成布：上面一列同一欄是布就照它的明暗，不然用底色 */
+function plainCh(part, r, c) {
+  const ch = part.rows[r][c], up = r > 0 ? part.rows[r - 1][c] : "";
+  return !/[AaGgWRr]/.test(ch) ? ch : /[1-4]/.test(up) ? up : "2";
 }
 
 /* ---------- 自動明暗 ----------
@@ -2881,6 +2888,15 @@ function hasLegs(item) {
   }
   return legsCache.get(item);
 }
+/* 全套的後襬（suit 的 tails，2026-12-24，燕尾服）：跟褲管同高、又不是整圈裙襬的布。畫在褲管那張圖裡的話，整列平移會連褲管一起歪，
+   不平移又會被抬腳的規則當成腿拉走、扯碎，所以另外一層，走路每一步各畫一張，不套抬腳、擺手、hemRange()。
+   tails:{ y, front, diag, side, back, bdiag（沒有的方向就不畫；面向右可給 rside…）, wide:{ 寬肩要換掉的方向 } }，
+   每個方向是 { under, frames:[站姿, 走 1, 走 2] }：under:true 畫在這件全套下面（褲管蓋住它），否則蓋在上面；frames 都從第 y 列開始。
+   compose() 的 lf 把它當成蓋到最後一列的下襬（往前的手不往下伸、側面那幾列的腿不張開）。 */
+function tailsOf(item, dir, flip, wide, walk) {
+  const t = item.tails, pick = o => o && (flip && o["r" + dir] || o[dir]), v = t && (wide && pick(t.wide) || pick(t));
+  return v ? { y: t.y, rows: v.frames[walk], under: v.under } : null;
+}
 /* stand：同一個部件站立時的樣子（已轉方向、還沒走路）。裙襬要用站姿判斷：走路時抬起的褲管往內偏一格，
    兩腿之間只剩一格空隙，會被當成沒有腿縫的裙襬一起晃，褲管下緣就多出一條橫線（2026-12-12 修） */
 const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖層（compose() 的 sway）
@@ -2890,7 +2906,8 @@ const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖
    有 cut 時改用「抽列後留下來的列」來算：晃動段裡留下的列不到兩列，就往上多晃留下來的列（不超過這段裙襬的頂端），
    上下偏（斜向的 dy）也改成偏到上一個或下一個留下來的列，不偏進會被抽掉的列。
    斜向的 dy 會動到晃動段最上面的交界：往上偏蓋掉段上面那列，往下偏把段的第一列多畫一次。那列剛好是橫飾條時，飾條就在那一步消失或變粗，
-   走起來會閃，所以把起點往上移，讓被蓋掉、被重複的是素色列（hemTrim()，2026-12-23）。 */
+   走起來會閃，所以把起點往上移，讓被蓋掉、被重複的是素色列（hemTrim()，2026-12-23）。
+   往下偏、又沒辦法往上移的（羽織：飾條上面那列就是袖子），起點不動，改成補空隙的那列把飾條換成布（shift.plain，2026-12-24）。 */
 /* 橫飾條：連續五格以上不是衣服底色，而且佔這列的三分之二以上（圍裙裙、女僕全套中間那塊直的圍裙不算） */
 const trimRow = (part, y) => { const r = (part.rows[y - part.y] || "").replace(/\./g, ""); return /[AaGgWRr]{5,}/.test(r) && r.replace(/[^AaGgWRr]/g, "").length * 3 >= r.length * 2; };
 /* 連續超過三列就是整件用飾條色當底色（巫女服的紅袴），不算飾條；照沒抽列的圖數 */
@@ -2898,6 +2915,15 @@ const hemBand = (part, y) => { if (!trimRow(part, y)) return false; let a = y, b
 /* from：晃動段原本的起點；top：最高能移到哪；kept(y)：這列會不會留下來 */
 function hemTrim(part, from, top, dy, kept) {
   const prev = y => { do y--; while (y >= top && !kept(y)); return y; };
+  if (!dy) {                                                 // 只左右偏：起點落在兩三列高的飾條中間時，整條一起偏，花紋才不會錯開（沙漠長袍，2026-12-24）
+    for (let p; hemBand(part, from) && (p = prev(from)) >= top && hemBand(part, p);) from = p;
+    return from;
+  }
+  /* 往下偏、起點是鋸齒這種半滿的花紋、上面緊接著飾條（羽織的山形）：重複鋸齒那列也會變粗，從飾條那列開始看 */
+  if (dy > 0 && !hemBand(part, from)) {
+    const r = (part.rows[from - part.y] || "").replace(/\./g, ""), p = prev(from);
+    if (p >= top && r.replace(/[^AaGgWRr]/g, "").length * 3 >= r.length && hemBand(part, p)) from = p;
+  }
   for (let f = from; ;) {
     const p = prev(f);
     if (!hemBand(part, dy < 0 ? p : f)) return f;             // 往上偏看被蓋掉的那列，往下偏看被重複的那列
@@ -2911,13 +2937,23 @@ function swayHem(part, dx, dy = 0, open, stand, cut) {
   const h = part.sway || hemRange(ref, open);               // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   if (!h) return part;
   const kept = y => !cut || !cut.has(OY + y), top = h[2] === undefined ? h[0] : Math.min(h[0], h[2]);
-  if (!cut || !cut.size) return { ...part, shift: { from: dy ? hemTrim(part, h[0], top, dy, kept) : h[0], to: h[1], dx, dy } };
+  if (!cut || !cut.size) return { ...part, shift: hemShift(part, { from: hemTrim(part, h[0], top, dy, kept), to: h[1], dx, dy }, top, kept) };
   let from = h[0], n = 0;
   for (let y = h[0]; y <= h[1]; y++) if (kept(y)) n++;
   while (n < 2 && from > top) { from--; if (kept(from)) n++; }
   while (from < h[1] && !kept(from)) from++;                  // 從留下來的第一列開始（往下偏時這列留在原處補空隙）
-  if (n && dy) from = hemTrim(part, from, top, dy, kept);
-  return n ? { ...part, shift: { from, to: h[1], dx, dy, cut } } : part;
+  if (n) from = hemTrim(part, from, top, dy, kept);
+  return n ? { ...part, shift: hemShift(part, { from, to: h[1], dx, dy, cut }, top, kept) } : part;
+}
+/* 晃動段定好之後補兩件事：
+   plain：往下偏時留在原處補空隙的那列是橫飾條，換成布（plainCh()）。
+   lead：下襬剛開始變寬的那一列（比上面那列寬）緊接在晃動段上面時，下面整段偏走、它留在原位，另一邊就單獨凸出一格
+   （法師長袍、魔法學院袍、修女服兩頭半的斜向，2026-12-24）。這列跟著左右偏，不上下偏。上面還有同寬的列就不會只凸一格，照舊。 */
+function hemShift(part, sh, top, kept) {
+  const prev = y => { do y--; while (y >= part.y && !kept(y)); return y; }, sp = y => span(part.rows[y - part.y] || "");
+  const p = prev(sh.from), P = p >= top && sp(p), Q = P && sp(prev(p)), F = sp(sh.from);
+  const poke = P && Q && F && (sh.dx < 0 ? P[1] > Q[1] && P[1] === F[1] : P[0] < Q[0] && P[0] === F[0]);
+  return { ...sh, ...(poke ? { lead: p } : {}), ...(sh.dy > 0 && hemBand(part, sh.from) ? { plain: true } : {}) };
 }
 /* 兩頭身、兩頭半走路格的下襬（2026-12-23，混搭檢查 U16、U17）：踏步多抽的那列（bob）只能從 y34–38 挑，長裙、長外套蓋住腿時那幾列全是衣服，
    常抽掉描邊正上方最後一列填色，描邊下面沒變、上面直接接腰臀比較窄的列，每邊多凸 1–2 格。
@@ -3430,7 +3466,7 @@ function coatSpans(part) {
   if (!part || !part.rows) return out;
   const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
   part.rows.forEach((row, r) => {
-    const y = part.y + r, dx = (sh && y >= sh.from && y <= sh.to ? sh.dx : 0) + (part.ox || 0);
+    const y = part.y + r, dx = shiftDx(sh, y) + (part.ox || 0);
     for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) {
       const gx = (f ? 23 - (x0 + c) : x0 + c) + dx, sp = out.get(y);
       out.set(y, sp ? [Math.min(sp[0], gx), Math.max(sp[1], gx)] : [gx, gx]);
@@ -3441,7 +3477,7 @@ function coatSpans(part) {
 /* 部件第 r 列每個非空格子在畫布上的欄與字元（座標同 coatSpans()）：[[x, 字元], …] */
 function cellsOf(part, r) {
   const out = [], row = part.rows[r], x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
-  const y = part.y + r, dx = (sh && y >= sh.from && y <= sh.to ? sh.dx : 0) + (part.ox || 0);
+  const y = part.y + r, dx = shiftDx(sh, y) + (part.ox || 0);
   for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) out.push([(f ? 23 - (x0 + c) : x0 + c) + dx, row[c]]);
   return out;
 }
@@ -3492,6 +3528,8 @@ function compose(state) {
     const p = viewPart(k, it(k), "side");
     if (p && p.rows && (k === "suit" || !it("suit").rows)) p.rows.forEach((row, r) => { const sp = span(row); if (sp && p.y + r >= 34 && sp[1] - sp[0] + 1 > 6) lf = Math.max(lf, p.y + r); });
   }
+  const tl = walk && it("suit").tails;                     // 後襬（tailsOf()）
+  if (tl) lf = side ? Math.max(lf, tl.y + tl.side.frames[0].length - 1) : -1;
   const waist = !!it("body").waist;                       // 收腰：衣服腰側暗一階（waistPart）
   const turn = (key, part, f) => dg ? diagView(key, W(key, part), dir, f, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), f, dir, two, lf);
   const V = (key, part) => { const stand = walk && SWAY_KEYS.includes(key) ? turn(key, part, 0) : null; return waistPart(key, waist, dir, sway(key, hemmed(key, turn(key, part, walk), stand), stand)); };
@@ -3620,7 +3658,10 @@ function compose(state) {
       else if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all", state.col);
     }
     else {
+      const tails = key === "suit" && tailsOf(it("suit"), dir, D.flip, wide, walk);
+      if (tails && tails.under) stamp(img, tails, "suit", state.col, null, "suit");
       if (!(key === "back" && tuck && cornerBun(PARTS.back.items[state.part.back]))) stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
+      if (tails && !tails.under) stamp(img, tails, "suit", state.col, null, "suit");
       if (key === "back") img.meta.backZ = img.meta.n;      // 後髮圖層本身（不含 over）是第幾次 stamp，maskHair() 的 "all" 用
     }
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
@@ -3647,8 +3688,30 @@ function compose(state) {
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
   if (state.heads !== 3) img.hairMask = Uint8Array.from(img.meta.key, (k, j) => img.meta.ch[j] && (k === "back" || k === "front" || k === "cap") ? 1 : 0);   // 抽列後接斜線時不碰頭髮（bridgeLines）
   if (state.keepKeys) { img.keys = img.meta.key; img.ch = img.meta.ch; }   // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
+  if (walk && state.heads === 3) img.bob = bobRow(img);
   delete img.meta;
   return img;
+}
+/* 三頭身踏步下沉要丟掉哪一列（畫布 y）：平常是 y39。那列剛好是下襬的橫飾條時（沙漠長袍的花紋帶），飾條會比站姿少一列，
+   斜向又因為下襬上下偏而不少，走起來忽粗忽細；改丟 y36–38 裡跟上下列最像的素色列，一樣像的取靠下面的（2026-12-24）。
+   飾條的認法同 trimRow()、hemBand()（佔衣服那列三分之二以上、不超過三列），但要連續八格以上：這裡看的是疊好的圖，一條腿的綁腿（武僧袍）不算。 */
+function bobRow(img) {
+  const m = img.meta, d = new Uint32Array(img.data.buffer);
+  const trim = y => {
+    let r = "";
+    for (let x = 0; x < 48; x++) { const j = y * 48 + x; if (m.ch[j] && ["bottom", "suit", "coat"].includes(m.key[j])) r += m.ch[j]; }
+    return /[AaGgWRr]{8,}/.test(r) && r.replace(/[^AaGgWRr]/g, "").length * 3 >= r.length * 2;
+  };
+  const Y = OY + 37;
+  if (!trim(Y)) return Y;
+  let a = Y, b = Y;
+  while (trim(a - 1)) a--;
+  while (b < 46 && trim(b + 1)) b++;
+  if (b - a >= 3) return Y;
+  const diff = (p, q) => { let n = 0; for (let x = 0; x < 48; x++) if (d[p * 48 + x] !== d[q * 48 + x]) n++; return n; };
+  let best = Y, bs = Infinity;
+  for (let y = a - 1; y >= OY + 34; y--) { const n = Math.min(diff(y, y - 1), diff(y, y + 1)); if (n < bs) { bs = n; best = y; } }
+  return best;
 }
 
 /* ---------- 兩頭身 ----------
@@ -3957,7 +4020,7 @@ function render(state) {
     }
   } else {
     if (walk) {                                              // 踏步時上半身下沉一格
-      for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
+      for (let y = img.bob; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
       img.data.fill(0, 0, 192);
     }
     const { s, need } = headRoom(state);                     // 三頭身頭上的東西超出畫布：整個角色往下移 s 列，畫布上面的格子跟著頭畫進來（見 headRoom()）
