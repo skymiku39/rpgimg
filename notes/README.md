@@ -19,6 +19,8 @@
 | `2026-12-23-verify-round-three.md`、`2026-12-23-verify-round-three-specs/` | 第三輪連帶變化的看圖驗證與可重跑的 spec |
 | `2026-12-23-hat-bow-crown-combos.json`、`2026-12-23-keep-coat-combos.json` | 帽子配公主頭與花冠、上衣 `keep` 配外套的比對 spec |
 | `2026-12-23-tailcoat-legs.png` | 燕尾服褲管新舊畫法的對照圖（決定先不改） |
+| `2026-12-24-fix-*.md`（五份） | 第五輪：不對稱衣服的背面、帽子與頭髮、後髮邊緣的零頭、兩頭半領帶與兩頭身斜線、燕尾與長袍下襬 |
+| `2026-12-24-verify-round-four.md`、`2026-12-24-verify-round-four-specs/` | 第四輪連帶變化的看圖驗證、速度量測、整頁檢查，與可重跑的 spec 和腳本 |
 | `2026-12-16-cape-walk-*.json` | 勇者披風走路對照圖的 spec |
 
 檔名對照：`guard` 盾衛、`bard` 吟遊詩人、`detective` 偵探、`alchemist` 煉金術士、`sporty` 運動少女、`pilot` 太空飛行員。

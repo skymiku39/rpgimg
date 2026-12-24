@@ -14,7 +14,7 @@
      不改 maskHair()：其他帽子的帽身比較寬或比較矮，套了會擦到不該擦的（見 notes/2026-12-23-mask-hair-regressions.md）。 */
   /* 公主頭的蝴蝶結（2026-12-23，T51）：帽身寬的帽子把後腦的蝴蝶結蓋掉大半，側面、斜向在帽緣旁邊剩一條紅邊，背面只剩下緣幾格，看不出是蝴蝶結。
      八個方向都整個收進帽子裡，換回蝴蝶結底下原本的頭髮（compose() 記在 meta.under，同頭紗，見 acc-flower.js）；垂在背後的那一小束頭髮留著。
-     神官帽、廚師帽比較窄，蝴蝶結整個看得到，不收。只管帶 keepOver 的後髮（目前只有公主頭）：其他後髮的 R 是髮圈，後面還接著馬尾。
+     神官帽、廚師帽也收（2026-12-24）：帽身比較窄，側面、斜向看得到一邊的翅膀，但背面只剩帽口下面一條暗紅、正面兩旁剩一格寬的紅線，轉個身就認不出來。只管帶 keepOver 的後髮（目前只有公主頭）：其他後髮的 R 是髮圈，後面還接著馬尾。
      要在 maskHair() 之前做：換回來的可能是刺頭的髮尖，要照樣給帽子擦。 */
   const tuckBow = (img, state) => {
     if (!PARTS.back.items[state.part.back].keepOver) return;
@@ -33,7 +33,7 @@
   };
   const BIG = ["刺刺短髮", "主角刺頭", "爆炸頭", "蓬蓬捲"];
   const slope = (byWidth, noBun, reach = 4) => (img, z, dir, col, state) => {
-    if (noBun) tuckBow(img, state);
+    tuckBow(img, state);
     maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col);
     const m = img.meta, wipe = j => { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; };
     if (noBun && cornerBun(PARTS.back.items[state.part.back])) for (let j = 0; j < 2304; j++) if (m.ch[j] && m.key[j] === "back" && m.z[j] !== z) wipe(j);
@@ -45,27 +45,44 @@
     let b = 47; while (b > 0 && (byWidth === true ? w[b] !== max : byWidth ? w[b] + 1 < byWidth : hi[b] < 0)) b--;   // 帽口在第幾列
     const is = (j, k) => m.ch[j] && m.key[j] === k && m.z[j] !== z;
     /* 馬尾被帽子蓋到只剩外緣一格寬的描邊，在帽簷上面豎成一條線（棒球帽配平頭、高馬尾的左前，2026-12-23）：從最上面那列往下，
-       帽子外側只有一格描邊的列連續兩列以上就擦掉，下一列露出來的上緣換成描邊色。只有一列的是馬尾、髻本來的圓角，不動。 */
-    if (noBun) for (const s of [-1, 1]) {
+       帽子外側只有一格描邊的列連續兩列以上就擦掉，下一列露出來的上緣換成描邊色。只有一列的是馬尾、髻本來的圓角，不動。
+       神官帽、廚師帽比較窄，妹妹頭、鮑伯頭這類的左後、右後是瀏海剩一條描邊（最上面可能是 2 格的尖），同樣處理（2026-12-24）。 */
+    const edge = noBun ? "back" : "front";
+    for (const s of [-1, 1]) {
       const run = y => { const r = []; if (hi[y] >= 0) for (let x = s < 0 ? lo[y] - 1 : hi[y] + 1; x >= 0 && x < 48; x += s) if (m.ch[y * 48 + x]) r.push(y * 48 + x); return r; };
       let y = 0; while (y < b && !run(y).length) y++;
       const line = []; let r;
-      while (y < b && (r = run(y)).length === 1 && is(r[0], "back") && m.ch[r[0]] === "O") { line.push(r[0]); y++; }
-      if (line.length < 2 || run(y).some(j => m.ch[j] === "R" || m.ch[j] === "r")) continue;   // 下面接著髮圈的（短雙馬尾）是髮圈的描邊
+      while (y < b && (r = run(y)).length && r.length <= (noBun ? 1 : 2) && r.every(j => is(j, edge) && m.ch[j] === "O")) { line.push(...r); y++; }
+      if (new Set(line.map(j => (j / 48) | 0)).size < 2 || run(y).some(j => m.ch[j] === "R" || m.ch[j] === "r")) continue;   // 下面接著髮圈的（短雙馬尾）是髮圈的描邊
       line.forEach(wipe);
-      for (const j of run(y)) if (is(j, "back") && !m.ch[j - 48] && m.ch[j] !== "O") { m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4); }
+      for (const j of run(y)) if (is(j, edge) && !m.ch[j - 48] && m.ch[j] !== "O") { m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4); }
     }
-    if (hair === "光頭" || hair === "平頭") return;                            // 帽子旁邊露出來的是頭殼的輪廓，不是髮尖
+    const flat = hair === "平頭" || hair === "光頭";
+    const seen = new Set();
+    if (BIG.includes(hair) || flat && !noBun) for (let j0 = 0; j0 < (b + 1) * 48; j0++) if (is(j0, "back") && !seen.has(j0)) {
+      const blob = [j0]; seen.add(j0);
+      for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const n = blob[i] + e; if (n >= 0 && n < 2304 && !seen.has(n) && is(n, "back")) { seen.add(n); blob.push(n); } }
+      if (blob.every(n => n < b * 48)) blob.forEach(wipe);                     // 碰到帽口那列的是馬尾、長髮，不是髻
+    }
+    /* 平頭、光頭（2026-12-24，T61）：帽子旁邊露出來的是頭殼的輪廓，不是髮尖，斜肩不適用。
+       神官帽、廚師帽的帽口比頭殼窄，帽身兩旁各豎著一條直線（斜向是 2 格寬的一塊），像帽子插在頭殼裡：
+       帽口那列以上、帽子外側的頭殼（素體、頭頂底色、瀏海）擦掉，露出來的上緣換成自己的描邊色，看起來是帽子壓在頭頂。
+       外側還有後髮（長髮、馬尾）的列不擦，擦了頭跟後髮之間會露出洞；髻整顆在帽口以上，跟頭只靠頭殼那條線連著，跟 BIG 一樣收進帽子裡。其他帽子的帽口蓋得住頭殼，不用收。 */
+    if (flat) {
+      if (noBun) return;
+      const skull = j => is(j, "front") || is(j, "cap") || is(j, "base"), bare = [];
+      for (let y = 0; y <= b; y++) if (hi[y] >= 0) for (const s of [-1, 1]) {
+        const r = []; for (let x = s < 0 ? lo[b] - 1 : hi[b] + 1; x >= 0 && x < 48; x += s) r.push(y * 48 + x);
+        if (!r.some(j => is(j, "back"))) bare.push(...r.filter(skull));
+      }
+      bare.forEach(wipe);
+      for (const g of bare) { const j = g + 48; if (skull(j) && m.ch[j] !== "O") { m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4); } }
+      return;
+    }
     let tips = [];
     for (let j = 0; j < (b + 1) * 48; j++) if (is(j, "front")) {
       const x = j % 48, d = x < lo[b] ? lo[b] - x : x - hi[b];                  // 離帽口邊緣幾格（帽口那幾欄裡面是 0 以下，不擦）
       if (d > 0 && d > reach - (b - ((j / 48) | 0))) tips.push(j);
-    }
-    const seen = new Set();
-    if (BIG.includes(hair)) for (let j0 = 0; j0 < (b + 1) * 48; j0++) if (is(j0, "back") && !seen.has(j0)) {
-      const blob = [j0]; seen.add(j0);
-      for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const n = blob[i] + e; if (n >= 0 && n < 2304 && !seen.has(n) && is(n, "back")) { seen.add(n); blob.push(n); } }
-      if (blob.every(n => n < b * 48)) blob.forEach(wipe);                     // 碰到帽口那列的是馬尾、長髮，不是髻
     }
     const outer = j => { const y = (j / 48) | 0, s = j % 48 < lo[b] ? -1 : 1; for (let n = j + s; n >= 0 && ((n / 48) | 0) === y; n += s) if (is(n, "back")) return true; return false; };
     tips = tips.filter(j => !outer(j));
@@ -100,7 +117,10 @@
      帽口：最下面一列「寬度至少這麼多格」的，才不會算到側面、斜向伸出去的帽簷，學士帽的穗、聖誕帽的毛球（寬 3–6 格）。
      丸子頭的髻被帽子蓋掉大半，貝雷帽兩旁只剩兩條細邊，整個收進帽子裡（警帽這些本來就看不到髻）。
      斗笠看過沒有殘留，照 "top" 擦，只多收公主頭的蝴蝶結。 */
-  for (const [n, w] of [["警帽", 18], ["棒球帽", 18], ["貝雷帽", 18], ["聖誕帽", 18], ["海盜帽", 18], ["學士帽", 14]]) M[n] = slope(w, true, 2);
+  for (const [n, w] of [["警帽", 18], ["棒球帽", 18], ["聖誕帽", 18], ["海盜帽", 18], ["學士帽", 14]]) M[n] = slope(w, true, 2);
+  /* 貝雷帽（2026-12-24）：帽身是扁的，斜肩留的 2 格、兩列高正好在帽子兩端豎起來，主角刺頭看起來像長了一對小角。
+     帽口那列以上、帽子外側的髮尖全部收掉，頭髮從帽口下面才露出來。 */
+  M["貝雷帽"] = slope(14, true, 0);
   M["斗笠"] = (img, z, dir, col, state) => { tuckBow(img, state); maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col); };
   /* 草帽、禮帽、紳士帽、毛帽：帽子檔裡登記的是 true（只擦帽子輪廓外、帽口以上），公主頭的蝴蝶結在帽簷下面擦不到，露出碎塊。
      這個檔比帽子檔晚載入，在這裡蓋掉：先收蝴蝶結，再照原本 true 的擦法（2026-12-24）。 */
