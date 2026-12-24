@@ -3006,7 +3006,7 @@ function legSeam(img, col) {
 /* 背面、斜後：長髮蓋住手臂，走路時頭髮偏一格或袖子比頭髮寬，頭髮外緣旁邊會剩一到三格袖子（手肘、袖口）的描邊，
    裡面的布都被蓋住，看起來是頭髮輪廓外的深色點（2026-12-23，魔法師、神官走 1）。整塊只有描邊、一側貼著後髮、另一側是空的才擦掉；
    露得出布的袖子、比三格長的、手掌、從髮尾下面露出來的照舊。只看 y19–33 的手臂範圍 */
-function strayCuff(img) {
+function strayCuff(img, col) {
   const m = img.meta, d = img.data, seen = new Set(), arm = j => !!m.ch[j] && ARMS.includes(m.key[j]);
   for (let j0 = (OY + 19) * 48; j0 < (OY + 34) * 48; j0++) {
     if (seen.has(j0) || !arm(j0) || m.ch[j0] !== "O") continue;
@@ -3016,6 +3016,24 @@ function strayCuff(img) {
     if (![-1, 1].some(s => blob.every(j => m.ch[j + s] && m.key[j + s] === "back" && !m.ch[j - s]))) continue;
     if ([blob[0] - 48, blob[blob.length - 1] + 48].some(j => m.ch[j] && m.key[j] !== "back")) continue;    // 上下還接著裙子、腰帶
     for (const j of blob) { m.ch[j] = ""; m.z[j] = 0; d.fill(0, j * 4, j * 4 + 4); }
+  }
+  /* 頭髮輪廓外的零頭（2026-12-24，T66）：上面只認袖子的純描邊，髮尾缺口裡的裙角、低馬尾旁的手掌、大波浪外側帶一格布的手肘照樣留著。
+     這裡把素體和所有衣服一起分塊：五格以內、貼著後髮、另有一側是空的，整塊擦掉；露得出膚色的手掌留著。
+     跟身體其他部分連著的（露得出來的裙子、袖子）不會自成一塊，不受影響；貼著配件、翅膀的不擦，免得中間多一格洞。
+     旁邊的髮尾自己沒有描邊時（低馬尾的尖端），那一格改成頭髮的描邊，髮尾才有收邊 */
+  const body = j => !!m.ch[j] && BODYK.includes(m.key[j]), done = new Set();
+  for (let j0 = (OY + 19) * 48; j0 < 47 * 48; j0++) {
+    if (done.has(j0) || !body(j0)) continue;
+    const blob = [j0]; done.add(j0);
+    for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const j = blob[i] + e; if (body(j) && !done.has(j)) { done.add(j); blob.push(j); } }
+    if (blob.length > 5 || blob.some(j => "Ss".includes(m.ch[j]))) continue;
+    const near = blob.flatMap(j => [j - 48, j - 1, j + 1, j + 48]).filter(j => !blob.includes(j));
+    if (!near.some(j => m.ch[j] && m.key[j] === "back") || !near.some(j => !m.ch[j]) || near.some(j => m.ch[j] && !["back", "front", "cap"].includes(m.key[j]))) continue;
+    for (const j of blob) {
+      const h = [j - 1, j + 1].find(k => m.ch[k] && m.key[k] === "back" && m.ch[k] !== "O");
+      if (h !== undefined) { m.ch[j] = "O"; m.slot[j] = m.slot[h]; m.key[j] = "back"; m.z[j] = m.z[h]; d.set([...colorOf("O", m.slot[h], col).slice(0, 3), 255], j * 4); }
+      else { m.ch[j] = ""; m.z[j] = 0; d.fill(0, j * 4, j * 4 + 4); }
+    }
   }
 }
 
@@ -3585,7 +3603,7 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
-  if (back) strayCuff(img);
+  if (back) strayCuff(img, state.col);
   plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide, footed, walk, dir === "diag" ? it("suit").lamps : null);
   /* 上面 slit 的那幾列併起來之後，胯下描邊右邊那格不再是褲管的下緣，自動明暗會把它當成左緣提亮，變成一個孤立的亮點：先改成暗面，跟下面右腿內側一致 */
   if (slit.size && !state.gap) {
