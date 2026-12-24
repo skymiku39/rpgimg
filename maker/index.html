@@ -1343,7 +1343,8 @@ PARTS.coat = { label:"外套", slot:"coat", items: [
     ........223..322........
     ........223..322........
     ........333..333........`) },
-  { name:"披肩", y:19, rows: L(`
+  /* drape（2026-12-23）：不跟著擺手，不然正面、背面走路時一側的手臂欄伸到下一列，coatClip() 照那幾格把上衣整列裁掉 */
+  { name:"披肩", y:19, drape:true, rows: L(`
     .......O22RRRR22O.......
     ......O2222RR2222O......
     ....O22222222222222O....
@@ -1415,7 +1416,8 @@ PARTS.coat.items.find(x => x.name === "背心").sleeveless = true;
    側面（side，2026-12-23）：敞開的外套在領口那兩列（y19–20）是從手臂或肩膀才開始畫，前面一段是領口的開口，不是「上衣比外套寬」。
    照輪廓裁會把上衣的領口、高領的底一起裁掉，露出脖子的膚色；所以這兩列前緣（第 8 欄起，素體的範圍內）不裁。
    罩住整隻手臂的披巾（drape，不含披在身後的 backCover）：上衣只畫到 y26（披巾兩側的下緣），走路擺手時袖口往下伸到 y27
-   會從流蘇之間露出一格深色，所以 y27 以下的上衣不畫，露出來的是素體的手（2026-12-23）。 */
+   會從流蘇之間露出一格深色，所以 y27 以下的上衣不畫，露出來的是素體的手（2026-12-23）。
+   只蓋到手臂上半的（披肩，下緣 y23）不算，袖口照畫。 */
 function coatClip(coat, side) {
   if (!coat.rows || coat.sleeveless) return null;
   const ext = {};
@@ -1423,7 +1425,7 @@ function coatClip(coat, side) {
     const a = row.search(/[^.]/);
     if (a >= 0) ext[coat.y + r] = [a, row.length - 1 - row.split("").reverse().join("").search(/[^.]/)];
   });
-  const veil = coat.drape && !coat.backCover;
+  const veil = coat.drape && !coat.backCover && !!ext[26];
   return (x, y) => veil && y >= 27 || ext[y] && (x < ext[y][0] && !(side && y <= 20 && x >= 8) || x > ext[y][1]);
 }
 
