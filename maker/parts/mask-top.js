@@ -14,7 +14,7 @@
      不改 maskHair()：其他帽子的帽身比較寬或比較矮，套了會擦到不該擦的（見 notes/2026-12-23-mask-hair-regressions.md）。 */
   /* 公主頭的蝴蝶結（2026-12-23，T51）：帽身寬的帽子把後腦的蝴蝶結蓋掉大半，側面、斜向在帽緣旁邊剩一條紅邊，背面只剩下緣幾格，看不出是蝴蝶結。
      八個方向都整個收進帽子裡，換回蝴蝶結底下原本的頭髮（compose() 記在 meta.under，同頭紗，見 acc-flower.js）；垂在背後的那一小束頭髮留著。
-     神官帽、廚師帽比較窄，蝴蝶結整個看得到，不收。只管帶 keepOver 的後髮（目前只有公主頭）：其他後髮的 R 是髮圈，後面還接著馬尾。
+     神官帽、廚師帽也收（2026-12-24）：帽身比較窄，側面、斜向看得到一邊的翅膀，但背面只剩帽口下面一條暗紅、正面兩旁剩一格寬的紅線，轉個身就認不出來。只管帶 keepOver 的後髮（目前只有公主頭）：其他後髮的 R 是髮圈，後面還接著馬尾。
      要在 maskHair() 之前做：換回來的可能是刺頭的髮尖，要照樣給帽子擦。 */
   const tuckBow = (img, state) => {
     if (!PARTS.back.items[state.part.back].keepOver) return;
@@ -33,7 +33,7 @@
   };
   const BIG = ["刺刺短髮", "主角刺頭", "爆炸頭", "蓬蓬捲"];
   const slope = (byWidth, noBun, reach = 4) => (img, z, dir, col, state) => {
-    if (noBun) tuckBow(img, state);
+    tuckBow(img, state);
     maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col);
     const m = img.meta, wipe = j => { m.ch[j] = ""; m.z[j] = 0; img.data[j * 4 + 3] = 0; };
     if (noBun && cornerBun(PARTS.back.items[state.part.back])) for (let j = 0; j < 2304; j++) if (m.ch[j] && m.key[j] === "back" && m.z[j] !== z) wipe(j);
