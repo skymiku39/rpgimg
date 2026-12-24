@@ -2913,6 +2913,10 @@ const hemBand = (part, y) => { if (!trimRow(part, y)) return false; let a = y, b
 /* from：晃動段原本的起點；top：最高能移到哪；kept(y)：這列會不會留下來 */
 function hemTrim(part, from, top, dy, kept) {
   const prev = y => { do y--; while (y >= top && !kept(y)); return y; };
+  if (!dy) {                                                 // 只左右偏：起點落在兩三列高的飾條中間時，整條一起偏，花紋才不會錯開（沙漠長袍，2026-12-24）
+    for (let p; hemBand(part, from) && (p = prev(from)) >= top && hemBand(part, p);) from = p;
+    return from;
+  }
   /* 往下偏、起點是鋸齒這種半滿的花紋、上面緊接著飾條（羽織的山形）：重複鋸齒那列也會變粗，從飾條那列開始看 */
   if (dy > 0 && !hemBand(part, from)) {
     const r = (part.rows[from - part.y] || "").replace(/\./g, ""), p = prev(from);
@@ -2931,12 +2935,12 @@ function swayHem(part, dx, dy = 0, open, stand, cut) {
   const h = part.sway || hemRange(ref, open);               // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   if (!h) return part;
   const kept = y => !cut || !cut.has(OY + y), top = h[2] === undefined ? h[0] : Math.min(h[0], h[2]);
-  if (!cut || !cut.size) return { ...part, shift: hemShift(part, { from: dy ? hemTrim(part, h[0], top, dy, kept) : h[0], to: h[1], dx, dy }) };
+  if (!cut || !cut.size) return { ...part, shift: hemShift(part, { from: hemTrim(part, h[0], top, dy, kept), to: h[1], dx, dy }) };
   let from = h[0], n = 0;
   for (let y = h[0]; y <= h[1]; y++) if (kept(y)) n++;
   while (n < 2 && from > top) { from--; if (kept(from)) n++; }
   while (from < h[1] && !kept(from)) from++;                  // 從留下來的第一列開始（往下偏時這列留在原處補空隙）
-  if (n && dy) from = hemTrim(part, from, top, dy, kept);
+  if (n) from = hemTrim(part, from, top, dy, kept);
   return n ? { ...part, shift: hemShift(part, { from, to: h[1], dx, dy, cut }) } : part;
 }
 const hemShift = (part, sh) => sh.dy > 0 && hemBand(part, sh.from) ? { ...sh, plain: true } : sh;
@@ -3627,8 +3631,30 @@ function compose(state) {
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
   if (state.keepKeys) { img.keys = img.meta.key; img.ch = img.meta.ch; }   // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
+  if (walk && state.heads === 3) img.bob = bobRow(img);
   delete img.meta;
   return img;
+}
+/* 三頭身踏步下沉要丟掉哪一列（畫布 y）：平常是 y39。那列剛好是下襬的橫飾條時（沙漠長袍的花紋帶），飾條會比站姿少一列，
+   斜向又因為下襬上下偏而不少，走起來忽粗忽細；改丟 y36–38 裡跟上下列最像的素色列，一樣像的取靠下面的（2026-12-24）。
+   飾條的認法同 trimRow()、hemBand()（佔衣服那列三分之二以上、不超過三列），但要連續八格以上：這裡看的是疊好的圖，一條腿的綁腿（武僧袍）不算。 */
+function bobRow(img) {
+  const m = img.meta, d = new Uint32Array(img.data.buffer);
+  const trim = y => {
+    let r = "";
+    for (let x = 0; x < 48; x++) { const j = y * 48 + x; if (m.ch[j] && ["bottom", "suit", "coat"].includes(m.key[j])) r += m.ch[j]; }
+    return /[AaGgWRr]{8,}/.test(r) && r.replace(/[^AaGgWRr]/g, "").length * 3 >= r.length * 2;
+  };
+  const Y = OY + 37;
+  if (!trim(Y)) return Y;
+  let a = Y, b = Y;
+  while (trim(a - 1)) a--;
+  while (b < 46 && trim(b + 1)) b++;
+  if (b - a >= 3) return Y;
+  const diff = (p, q) => { let n = 0; for (let x = 0; x < 48; x++) if (d[p * 48 + x] !== d[q * 48 + x]) n++; return n; };
+  let best = Y, bs = Infinity;
+  for (let y = a - 1; y >= OY + 34; y--) { const n = Math.min(diff(y, y - 1), diff(y, y + 1)); if (n < bs) { bs = n; best = y; } }
+  return best;
 }
 
 /* ---------- 兩頭身 ----------
@@ -3922,7 +3948,7 @@ function render(state) {
     }
   } else {
     if (walk) {                                              // 踏步時上半身下沉一格
-      for (let y = OY + 37; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
+      for (let y = img.bob; y > 0; y--) img.data.copyWithin(y * 192, (y - 1) * 192, y * 192);
       img.data.fill(0, 0, 192);
     }
     const { s, need } = headRoom(state);                     // 三頭身頭上的東西超出畫布：整個角色往下移 s 列，畫布上面的格子跟著頭畫進來（見 headRoom()）
