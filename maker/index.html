@@ -3003,6 +3003,22 @@ function legSeam(img, col) {
   }
 }
 
+/* 背面、斜後：長髮蓋住手臂，走路時頭髮偏一格或袖子比頭髮寬，頭髮外緣旁邊會剩一到三格袖子（手肘、袖口）的描邊，
+   裡面的布都被蓋住，看起來是頭髮輪廓外的深色點（2026-12-23，魔法師、神官走 1）。整塊只有描邊、一側貼著後髮、另一側是空的才擦掉；
+   露得出布的袖子、比三格長的、手掌、從髮尾下面露出來的照舊。只看 y19–33 的手臂範圍 */
+function strayCuff(img) {
+  const m = img.meta, d = img.data, seen = new Set(), arm = j => !!m.ch[j] && ARMS.includes(m.key[j]);
+  for (let j0 = (OY + 19) * 48; j0 < (OY + 34) * 48; j0++) {
+    if (seen.has(j0) || !arm(j0) || m.ch[j0] !== "O") continue;
+    const blob = [j0]; seen.add(j0);
+    for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const j = blob[i] + e; if (arm(j) && !seen.has(j)) { seen.add(j); blob.push(j); } }
+    if (blob.length > 3 || blob.some(j => m.ch[j] !== "O" || m.key[j] === "base")) continue;
+    if (![-1, 1].some(s => blob.every(j => m.ch[j + s] && m.key[j + s] === "back" && !m.ch[j - s]))) continue;
+    if ([blob[0] - 48, blob[blob.length - 1] + 48].some(j => m.ch[j] && m.key[j] !== "back")) continue;    // 上下還接著裙子、腰帶
+    for (const j of blob) { m.ch[j] = ""; m.z[j] = 0; d.fill(0, j * 4, j * 4 + 4); }
+  }
+}
+
 /* ---------- 矮胖、腿併攏（plump） ----------
    compose() 疊完所有圖層、自動明暗之前，對合成影像的身體（BODYK 的圖層，y19 以下）左右撐開；頭、頭髮、配件不動。
    每列在「接縫」那一欄複製一次：接縫左邊整段往左一格、右邊整段往右一格（PLUMP 的 t：軀幹；l：腿，部件座標）。
@@ -3068,12 +3084,15 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
       if (dir === "side" && body(row + OX + a) && CLOTHK.includes(m.key[row + OX + a])) a = lo - 1;
       /* 連腳的全套（feet:true）斜向的腿（2026-12-23）：靴子比一般鞋子寬一格，接縫、手臂那欄會剛好落在靴子的描邊上，複製成兩三格寬的深色塊。
          接縫是描邊就改用最近的填色欄。
-         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒 */
-      const boots = footed && y >= 34 && (dir === "diag" || dir === "bdiag");
-      if (boots) {
+         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒。
+         其他衣服只在走路格照做（2026-12-23）：踩地那條腿往中間跨，兩側描邊剛好都落在接縫，襪子、褲管只剩中間兩格。只換一兩格寬的直線描邊；
+         三格以上連在一起的是鞋底、交疊的鞋子，複製了看不出來，換掉反而在鞋底多一格亮點。站姿不換：接縫沒有落在腿的外緣，換了只是鞋面高光移一格，
+         還會連帶改變抽列（twoHeadRows() 看站姿挑列） */
+      if ((footed || walk) && y >= 34 && (dir === "diag" || dir === "bdiag")) {
         const O = c => body(row + OX + c) && m.ch[row + OX + c] === "O", fill = c => body(row + OX + c) && !O(c);
-        if (O(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
-        if (O(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
+        const line = c => { if (!O(c)) return false; let p = c, q = c; while (O(p - 1)) p--; while (O(q + 1)) q++; return footed || q - p < 2; };
+        if (line(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
+        if (line(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
       }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
@@ -3441,9 +3460,14 @@ function compose(state) {
   /* 罩住整個頭、連後髮都收進去的配件（MASK_HAIR["名稱"] === "all"：太空頭盔、修女頭巾、沙漠頭巾、動物帽兜，2026-12-10）：
      眼睛以下的後髮（y12 起，從兩側、背後垂下來的長髮與馬尾）整段不畫；y12 以上照舊由 maskHair() 擦掉帽子輪廓外的。 */
   const tuck = state.tuck || tucksHair(state) ? (x, y) => y >= 12 : null;   // state.tuck：twoHeadRows() 把配件拿掉再疊時帶進來，抽列才不會被收起來的後髮影響
+  /* 褲子的胯下（2026-12-23）：褲管在 y32–33 就分開的褲子（長褲、短褲、寬褲、睡衣…），正面、背面兩條褲管之間會透出素體的胯下（寬褲是兩格膚色、其他是兩格褐色描邊）。
+     這幾格素體不畫，跟下面兩腿之間的列一樣交給 plump() 併起來；腿分開時就是空隙。不在部件圖補 OO：補了那一列會變成胯下列，斜向、側面都跟著變。
+     裙子不管（紗裙的花邊在這幾列有洞） */
+  const slit = new Set(), pk = suited ? "suit" : "bottom", pants = (dir === "front" || dir === "back") && PARTS[pk].items[state.part[pk]].cat !== "裙子" && viewPart(pk, W(pk, it(pk)), dir);
+  if (pants && pants.rows) widen(pants).rows.forEach((row, r) => { const y = pants.y + r; if (y >= 31 && y <= 33 && row[10] !== "." && row[11] === "." && row[12] === "." && row[13] !== ".") slit.add(y); });
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two, footed ? lf : 0)
-      : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, footed ? (x, y) => y >= (dg && it("suit").slimHip ? 30 : 34) : null, "base");
+      : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, footed ? (x, y) => y >= (dg && it("suit").slimHip ? 30 : 34) : slit.size ? (x, y) => (x === 11 || x === 12) && slit.has(y) : null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
       const hv = !suited && it("coat").rows && !it("coat").sleeveless && (handOf("coat", it("coat")) || {}).side;
@@ -3561,7 +3585,13 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
+  if (back) strayCuff(img);
   plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide, footed, walk, dir === "diag" ? it("suit").lamps : null);
+  /* 上面 slit 的那幾列併起來之後，胯下描邊右邊那格不再是褲管的下緣，自動明暗會把它當成左緣提亮，變成一個孤立的亮點：先改成暗面，跟下面右腿內側一致 */
+  if (slit.size && !state.gap) {
+    const m = img.meta, j = (Math.min(...slit) - 1 + OY) * 48 + OX + 13;
+    if (m.ch[j] === "2" && m.key[j] === pk && m.ch[j - 1] === "O") { m.ch[j] = "3"; img.data.set(colorOf("3", m.slot[j], state.col), j * 4); }
+  }
   /* 背面、斜後的尾巴在 plump() 之後才畫（2026-12-12，混搭檢查 M9）：尾巴不撐寬，以前先畫上去再撐，被尾巴蓋住的那段長髮
      在 meta 裡已經被蓋掉、搬不到，尾巴外側露出來的髮尾或描邊往外搬一兩格後跟頭髮斷開，浮在尾巴旁邊（兩頭半配長髮、超長髮、大波浪、麻花辮）。
      現在頭髮、身體先完整撐寬，尾巴再照原位蓋上去；配件（acc、acc2）原本畫在尾巴上面，所以有配件的格子不畫尾巴。 */
