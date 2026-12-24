@@ -3030,7 +3030,20 @@ function strayCuff(img) {
 /* 斜向的軀幹接縫由 tc 的候選欄自動挑（seamPick）：挑複製了看不出來的那欄（跟左右其中一格同色的列最多），避開胸前的十字、領巾和腰側暗面 */
 const PLUMP = { front:{ t:[9, 14], arm:[6, 17], l:[9, 14] }, back:{ t:[9, 14], arm:[6, 17], l:[9, 14] }, diag:{ t:[11, 12], arm:[-1, 16], tc:[[8, 9, 10, 11], [11, 12, 13]], l:[9, 12] },
                 bdiag:{ t:[10, 11], arm:[5, 99], tc:[[9, 10, 11], [10, 11, 12]], l:[8, 12] }, side:{ t:[2, 16], l:[2, 12] } };   // 側面前後只厚一格（左接縫在透明處）：正面寬、側面薄，轉向時才不會像一個箱子
-function seamPick(m, cands, other, left) {
+/* 剛好兩格寬的配色細節（領帶、領結、金扣、識別證），兩側都是別的布：左右寬一格就看得出來（seamPick() 與 plump() 用，2026-12-24）。
+   - 貼著描邊的不算：那是用描邊隔開的一塊布（巫女服的白衣），不是布上的細節。
+   - three：三格寬的也算（只看頭尾兩格）。
+   - 斜的不算：上一列或下一列往旁邊偏的是斜背帶的一段，照舊複製，不然抽列後會斷。 */
+function thin2(m, j, three) {
+  const c = m.ch[j], same = k => !!m.ch[k] && m.key[k] === m.key[j] && m.slot[k] === m.slot[j] && m.ch[k].toUpperCase() === c.toUpperCase();
+  if (!c || !"RrGWHNAa".includes(c) || same(j - 1) === same(j + 1)) return false;
+  let p = j, q0 = j; while (same(p - 1)) p--; while (same(q0 + 1)) q0++;
+  const n = q0 - p;                                          // 頭尾差幾格
+  if (n > (three ? 2 : 1)) return false;
+  const cloth = k => m.ch[k] && m.ch[k] !== "O" && !same(k);
+  return cloth(p - 1) && cloth(q0 + 1) && ![p - 48, p + 48].some(q => same(q - 1) && same(q) && !same(q + n) || same(q + n + 1) && same(q + n) && !same(q));
+}
+function seamPick(m, cands, other, left, tie) {             // tie（左前）：避開兩格寬的領帶、金扣
   let best = null, bs = Infinity;
   for (const c of cands) {
     if (left ? c >= other : c <= other) continue;          // 左右接縫不能同一欄，不然中間會空一欄
@@ -3039,6 +3052,7 @@ function seamPick(m, cands, other, left) {
       const j = (y + OY) * 48 + OX + c, k = x => m.ch[j + x] ? m.key[j + x] + m.ch[j + x] : "";
       if (!m.ch[j] || !BODYK.includes(m.key[j])) { sc += 3; continue; }
       if (k(0) !== k(-1) && k(0) !== k(1)) sc += 2;            // 一欄寬的細節（十字的直槓、領巾），複製了會變兩欄
+      else if (tie && thin2(m, j)) sc += 2;                           // 兩欄寬的細節（領帶、蝴蝶結的結），複製了會變三欄；不加這條，靠內那欄外側同色、反而是最便宜的（2026-12-24）
       else if (k(0) !== (left ? k(-1) : k(1))) sc += 1;         // 色塊的邊，複製了邊會往外移一格，還算自然
     }
     if (sc < bs) { bs = sc; best = c; }
@@ -3059,10 +3073,12 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
      不然複製到的是手臂內側的描邊，手腕、手掌旁邊多一條描邊，正面像戴了護腕，斜向全套擺手時手掌被 2×2 的描邊蓋住 */
   if (wide && P.arm) P = { ...P, arm: [P.arm[0] - 1, P.arm[1] + 1] };
   if (chub && P.tc) {
-    const a = seamPick(m, P.tc[0], 99, true), b = seamPick(m, P.tc[1], a ?? P.t[0], false);
+    const a = seamPick(m, P.tc[0], 99, true, dir === "diag"), b = seamPick(m, P.tc[1], a ?? P.t[0], false, dir === "diag");
     P = { ...P, t: [a ?? P.t[0], b ?? P.t[1]] };
   }
   const body = j => !!m.ch[j] && (BODYK.includes(m.key[j]) || chub && (m.key[j] === "back" || m.key[j] === "acc" && m.worn.has(m.z[j])));   // 兩頭半：垂到身上的後髮跟著撐開，背面才不會露出撐寬的裙襬
+  const thin = new Set();                                    // 左前兩三格寬的細節；下面一列一列改寫 meta，要先記好
+  if (chub && dir === "diag") for (let j = (19 + OY) * 48; j < (34 + OY) * 48; j++) if (thin2(m, j, true)) thin.add(j);
   for (let y = 19; y + OY < 48; y++) {
     const Y = y + OY, row = Y * 48;
     let lo = 99, hi = -1;
@@ -3073,7 +3089,7 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
        不這樣的話這幾列不算腿縫、改走撐寬，另一條腿在抬起的腳旁邊往外凸一格（2026-12-12） */
     const half = fb && close && y >= 30 && e11 !== e12 && body(row + OX + (e11 ? 10 : 11)) && body(row + OX + (e11 ? 12 : 13));
     const gap = fb && y >= 30 && e11 && e12 || half;
-    let map, soft = null;                                      // 部件欄 c → 新的欄（一或兩個）；soft：後髮用的（y19，和連腳全套的 y30 以下，見下面）
+    let map, soft = null, seams = [];                                      // 部件欄 c → 新的欄（一或兩個）；soft：後髮用的（y19，和連腳全套的 y30 以下，見下面）
     if (gap && close) {
       const [a, b] = P.l, still = c => half && (e12 ? c <= 11 : c >= 12);   // half：抬起的那條腿不動
       map = c => c < a || c > b || still(c) ? [c] : c <= 10 ? (c === a ? [c, c + 1] : [c + 1]) : c >= 13 ? (c === b ? [c, c - 1] : [c - 1]) : [c];
@@ -3103,6 +3119,7 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
         const sd = dir === "diag" ? -1 : 1, i = dir === "diag" ? 1 : 0, q = row + OX + near[i];
         if (m.ch[q] === "O" && ARMS.includes(m.key[q]) && body(q + sd) && m.ch[q + sd] !== "O") { near = near.slice(); near[i] += sd; }
       }
+      if (dir === "diag" && y <= 33) seams = [a, b];
       const spread = (arm, a, b) => c => {
         if (arm && c <= arm[0]) return c === arm[0] ? [c - 2, c - 1] : [c - 2];
         if (arm && c >= arm[1]) return c === arm[1] ? [c + 1, c + 2] : [c + 2];
@@ -3145,6 +3162,15 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
         else { src.push({ ...e, x: near }); src.push(isAcc(ki) && m.ch[ki] === e.ch && m.slot[ki] === e.slot ? { ...e, x: far } : cp(ko, far)); }
         continue;
       }
+      /* 左前：接縫避不開的兩格寬細節（愛心的尖、夾在別的細節中間的）不變寬（2026-12-24）：接縫切在它內側那格就整個往外搬、原位補內側的布，
+         切在外側那格就留在原位、多出來那格補外側的布。*/
+      if (tg.length > 1 && seams.includes(x - OX) && thin.has(j)) {
+        const far = tg[0] === x - OX ? tg[1] : tg[0], sd = far > x - OX ? 1 : -1, out = m.ch[j + sd]?.toUpperCase() === e.ch.toUpperCase(), k = out ? j - sd : j + sd;
+        if (!(seams.includes(k - row - OX) && DETAIL.includes(m.ch[k]) && DETAIL.includes(m.ch[2 * k - j]))) {   // 要補的那格在另一條接縫上、又夾在細節中間：它會複製自己（見下面），不重複補
+          src.push({ ...e, x: (out ? far : x - OX) + OX }, { ...cp(k, (out ? x - OX : far) + OX), z: e.z });
+          continue;
+        }
+      }
       for (const c of tg) {
         /* 腿併攏、兩頭半撐寬時接縫那欄會複製一份：鞋帶、金扣這類細節（DETAIL）複製出來會變成兩格寬的槓，多出來那格改用旁邊（往內，是描邊就往外）一格的底色 */
         const extra = c !== x - OX && tg.length > 1, sd = c > x - OX ? 1 : -1;
@@ -3156,7 +3182,8 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
           const rgb = colorOf(lamps.ch, e.slot, col);
           src.push({ ...e, ch: lamps.ch, px: [rgb[0], rgb[1], rgb[2], 255], x: c + OX });
         }
-        else if (extra && DETAIL.includes(e.ch) && plain(k) && !(m.ch[j + sd] === e.ch && m.slot[j + sd] === e.slot))
+        else if (extra && DETAIL.includes(e.ch) && plain(k) && !(k === j - sd && seams.includes(x - OX) && DETAIL.includes(m.ch[j + sd])) &&   // 左前：外側緊接著別的細節（領結旁的白襯衫）就複製自己，不把內側的布插進兩個細節中間
+           !(m.ch[j + sd] === e.ch && m.slot[j + sd] === e.slot))
           src.push({ ch: m.ch[k], slot: m.slot[k], key: m.key[k], z: e.z, px: [...d.subarray(k * 4, k * 4 + 4)], x: c + OX });
         else src.push({ ...e, x: c + OX });
       }
