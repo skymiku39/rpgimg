@@ -3162,8 +3162,11 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
       if ((footed || walk) && y >= 34 && (dir === "diag" || dir === "bdiag")) {
         const O = c => body(row + OX + c) && m.ch[row + OX + c] === "O", fill = c => body(row + OX + c) && !O(c);
         const line = c => { if (!O(c)) return false; let p = c, q = c; while (O(p - 1)) p--; while (O(q + 1)) q++; return footed || q - p < 2; };
-        if (line(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
-        if (line(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
+        /* 接縫落在腿的內緣描邊、同一條腿裡沒有填色欄可換時（2026-12-24，涼拖鞋左後走 1）：改用旁邊兩腿之間的空隙，整條腿平移、不複製。
+           隔著空隙的填色欄是另一條腿的，不換過去 */
+        const hole = c => !footed && !body(row + OX + c), pick = (s, ok) => [s + 1, s - 1, s + 2, s - 2].find(c => ok(c) && fill(c) && !hole((s + c) / 2 | 0));
+        if (line(a)) a = pick(a, c => c < b) ?? [a - 1].find(hole) ?? a;
+        if (line(b)) b = pick(b, c => c > a) ?? [b + 1].find(hole) ?? b;
       }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
