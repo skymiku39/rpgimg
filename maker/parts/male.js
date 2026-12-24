@@ -258,6 +258,7 @@
   }
   openBack("top", "開領襯衫", true, [[23, 13, 15]]);
   openBack("top", "POLO衫", true);
+  VIEWS["top|POLO衫"].back.rows[3] = ".....OAA22222222AAO.....";                 // y22：袖口的配色線繞手臂一圈，背面也看得到（2026-12-23，T56）
   openBack("suit", "連身工作服", false);
 
   /* 無袖帽T 的背面：帽子垂在背上 */
