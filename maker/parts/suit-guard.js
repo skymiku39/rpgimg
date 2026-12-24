@@ -45,6 +45,7 @@
     if (y === 26) return r.replace("GG", "RR");
     return r;
   });
-  window.EXTRA.push({ key: "suit", cat: "奇幻・傳統", item: { name: "城鎮衛兵", y: 19, rows: FRONT } });
+  // 兩頭半留住 y25（胸口徽章與腰帶扣中間那列藍布，2026-12-24）：抽掉的話徽章和帶扣的金色黏成一塊
+  window.EXTRA.push({ key: "suit", cat: "奇幻・傳統", item: { name: "城鎮衛兵", y: 19, rows: FRONT, heads: { 2.5: { keep: [6] } } } });
   V["suit|城鎮衛兵"] = { ...(V["suit|城鎮衛兵"] || {}), back: { y: 19, rows: BACK } };
 })();
