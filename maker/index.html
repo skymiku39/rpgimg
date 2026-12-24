@@ -3182,7 +3182,7 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
           const rgb = colorOf(lamps.ch, e.slot, col);
           src.push({ ...e, ch: lamps.ch, px: [rgb[0], rgb[1], rgb[2], 255], x: c + OX });
         }
-        else if (extra && DETAIL.includes(e.ch) && plain(k) && !(k === j - sd && seams.includes(x - OX) && DETAIL.includes(m.ch[j + sd])) &&   // 左前：外側緊接著別的細節（領結旁的白襯衫）就複製自己，不把內側的布插進兩個細節中間
+        else if (extra && DETAIL.includes(e.ch) && plain(k) && !(k === j - sd && seams.includes(x - OX) && DETAIL.includes(m.ch[j + sd]) && m.key[j + sd] === e.key) &&   // 左前：外側緊接著同一件的別的細節（領結旁的白襯衫）就複製自己，不把內側的布插進兩個細節中間
            !(m.ch[j + sd] === e.ch && m.slot[j + sd] === e.slot))
           src.push({ ch: m.ch[k], slot: m.slot[k], key: m.key[k], z: e.z, px: [...d.subarray(k * 4, k * 4 + 4)], x: c + OX });
         else src.push({ ...e, x: c + OX });
