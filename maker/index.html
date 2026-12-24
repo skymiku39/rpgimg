@@ -3131,12 +3131,13 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
     const a = seamPick(m, P.tc[0], 99, true, dir === "diag"), b = seamPick(m, P.tc[1], a ?? P.t[0], false, dir === "diag");
     P = { ...P, t: [a ?? P.t[0], b ?? P.t[1]] };
   }
+  let lo = 99, hi = -1;                                      // 這一列身體的左右範圍（部件欄）
   const body = j => !!m.ch[j] && (BODYK.includes(m.key[j]) || chub && (m.key[j] === "back" || m.key[j] === "acc" && m.worn.has(m.z[j])));   // 兩頭半：垂到身上的後髮跟著撐開，背面才不會露出撐寬的裙襬
   const thin = new Set();                                    // 左前兩三格寬的細節；下面一列一列改寫 meta，要先記好
   if (chub && dir === "diag") for (let j = (19 + OY) * 48; j < (34 + OY) * 48; j++) if (thin2(m, j, true)) thin.add(j);
   for (let y = 19; y + OY < 48; y++) {
-    const Y = y + OY, row = Y * 48;
-    let lo = 99, hi = -1;
+    const Y = y + OY, row = Y * 48, prev = [lo, hi];           // prev：上一列撐寬前的左右範圍
+    lo = 99; hi = -1;
     for (let c = 0; c < 24; c++) if (body(row + OX + c)) { lo = Math.min(lo, c); hi = c; }
     if (hi < 0) continue;
     const e11 = !body(row + OX + 11), e12 = !body(row + OX + 12);
@@ -3173,16 +3174,19 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
       let near = P.arm;
       /* 走路時褲腳、鞋子剛好落在手臂那欄（2026-12-24）：手臂那一格是給手臂、裙襬的，褲腳跟著複製就變成兩格寬的描邊，
          抽列後只剩一列，看起來是往外伸的橫刺。這一側不加手臂那一格：
-         - 斜向：跨出去的腿（meta.leg，斜向分開的兩腿才有），例如寬褲、工作褲、牛仔褲的 y38。描邊下面接著比較窄的列（鞋子）時，腿的接縫也不往外推，褲腳跟上下對齊。 */
+         - 斜向：跨出去的腿（meta.leg，斜向分開的兩腿才有），例如寬褲、工作褲、牛仔褲的 y38。描邊下面接著比較窄的列（鞋子）時，腿的接縫也不往外推，褲腳跟上下對齊。
+         - 正面、背面：褲口反摺（下一列就是同一件的兩條褲管），而且上一列還沒寬到那一欄，例如吊帶短褲抬手那一側的 y33。 */
       if (walk && !footed && near) near = near.map((c, i) => {
-        const q = row + OX + c, inn = i ? -1 : 1;
+        const q = row + OX + c, dn = row + 48 + OX, inn = i ? -1 : 1;
         if (!fb && y >= 34 && m.leg[row + OX + (i ? hi : lo)] && (i ? hi >= c : lo <= c)) {
           let e = q;
           while (m.ch[e] === "O") e += 48;                       // 這條外緣描邊往下走到哪
           if (e > q && !m.ch[e] && m.ch[e + inn]) i ? b = 99 : a = -99;
           return i ? 99 : -99;
         }
-        return c;
+        const cuff = fb && y >= 30 && m.ch[q] === "O" && c === (i ? hi : lo) && (i ? prev[1] < c : prev[0] > c)
+          && ["bottom", "suit"].includes(m.key[q]) && m.key[q + 48 + inn] === m.key[q] && !m.ch[dn + 11] && !m.ch[dn + 12];
+        return cuff ? (i ? 99 : -99) : c;
       });
       /* 斜向走路近側手臂往身體收的那一步（左前走 2、左後走 1，diagArms() 的 "over"）：y24 以下整隻手臂往內一格，手臂中間那欄剛好變成外側描邊，
          複製出來是兩格寬的深色，肩膀沒收的那幾列就像凸出一塊（2026-12-23，偵探的風衣最明顯）。這幾列改複製再往內一格 */
