@@ -3798,10 +3798,14 @@ function bridgeLines(data, src, del, to) {
     if (!del.has(y) || del.has(y - 1) && y > 0) continue;   // 每一段連續抽掉的列只處理一次
     let ya = y - 1, yb = y; while (yb < 48 && del.has(yb)) yb++;
     if (ya < 0 || yb > 47) continue;
-    const seen = new Set();
+    const seen = new Set(), done = [];                       // done：這一段補過的線 { p, bu, bl, s }
     for (let r = y; r < yb; r++) for (let x = 0; x < 48; x++) {
       const p = px(r, x);
-      if (!(p & 255) || edge(r, x) || seen.has(p + ":" + x)) continue;
+      if (!(p & 255) || edge(r, x)) continue;
+      /* 附近已經補過一條：交叉的吊帶是左右兩條往中間靠，只補一條會變成一邊寬一邊斷（2026-12-24）。
+         對面那條（往反方向斜、上端不同格）也補，U、L 只算從這格一列一列接得到的，才不會又挑到剛剛那條 */
+      const twin = seen.has(p + ":" + x);
+      if (twin && !done.length) continue;
       const run = (yy, k) => { let n = 1; for (let i = k - 1; like(px(yy, i), p); i--) n++; for (let i = k + 1; like(px(yy, i), p); i++) n++; return n; };
       const nb = (rr, xx) => like(px(rr, xx - 1), p) || like(px(rr, xx), p) || like(px(rr, xx + 1), p);
       if (!nb(r - 1, x) || !nb(r + 1, x)) continue;          // 上下都接著同色：一路連著的細線
@@ -3809,12 +3813,17 @@ function bridgeLines(data, src, del, to) {
       /* 這條線在上面保留列（ya）、下面保留列（yb）的格子，只看這一段附近（左右各 4 格） */
       const U = [], L = [];
       for (let k = x - 4; k <= x + 4; k++) { if (like(px(ya, k), p)) U.push(k); if (like(px(yb, k), p)) L.push(k); }
+      if (twin) {
+        const walk = (to, dy) => { let on = [x]; for (let yy = r + dy; on.length; yy += dy) { on = [...new Set(on.flatMap(k => [k - 1, k, k + 1]))].filter(k => like(px(yy, k), p)); if (yy === to) break; } return on; };
+        U.splice(0, U.length, ...walk(ya, -1)); L.splice(0, L.length, ...walk(yb, 1));
+      }
       for (let k = x - 4; k <= x + 4; k++) seen.add(p + ":" + k);
       if (!U.length || !L.length) continue;
       let bu = 0, bl = 0, gap = 99;
       for (const u of U) for (const l of L) if (Math.abs(u - l) < gap) { gap = Math.abs(u - l); bu = u; bl = l; }
       if (gap <= 1) continue;                                // 抽完還碰得到角
       const s = bu < bl ? -1 : 1, fill = [];
+      if (twin && (done.some(q => like(q.p, p) && q.s === s) || !done.some(q => like(q.p, p) && Math.abs(q.bl - bl) <= 2 && q.bu !== bu))) continue;
       for (let k = bl + s; k !== bu; k += s) fill.push(k);       // 補到跟上面那段碰到角（最後一格在 bu 旁邊一格）
       if (fill.some(k => !solid(yb, k) || edge(yb, k))) continue;   // 只補在身體裡面
       if (run(yb, bl) > 3 || run(ya, bu) > 3) continue;     // 接到腰帶、領口這種橫線：不是斷掉的斜線，不補（補了會變成一塊色塊）
@@ -3825,6 +3834,7 @@ function bridgeLines(data, src, del, to) {
       const lum = q => (q >>> 24) + (q >>> 16 & 255) + (q >>> 8 & 255);
       if (!on.includes(bl) && fill.some(k => lum(p) - lum(px(yb, k)) > 300)) continue;
       if (fill.length > yb - y) continue;                    // 一列最多斜一格：補的格數超過抽掉的列數，就不是這條斜線斷開（例如接到腰帶那種橫線），不補
+      done.push({ p, bu, bl, s });
       const w = to[yb];
       for (const k of fill) data.set([p >>> 24, p >>> 16 & 255, p >>> 8 & 255, p & 255], (w * 48 + k) * 4);
     }
