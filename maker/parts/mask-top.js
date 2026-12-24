@@ -102,4 +102,10 @@
      斗笠看過沒有殘留，照 "top" 擦，只多收公主頭的蝴蝶結。 */
   for (const [n, w] of [["警帽", 18], ["棒球帽", 18], ["貝雷帽", 18], ["聖誕帽", 18], ["海盜帽", 18], ["學士帽", 14]]) M[n] = slope(w, true, 2);
   M["斗笠"] = (img, z, dir, col, state) => { tuckBow(img, state); maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, true, false, col); };
+  /* 草帽、禮帽、紳士帽、毛帽：帽子檔裡登記的是 true（只擦帽子輪廓外、帽口以上），公主頭的蝴蝶結在帽簷下面擦不到，露出碎塊。
+     這個檔比帽子檔晚載入，在這裡蓋掉：先收蝴蝶結，再照原本 true 的擦法（2026-12-24）。 */
+  for (const n of ["草帽", "禮帽", "紳士帽", "毛帽"]) M[n] = (img, z, dir, col, state) => {
+    tuckBow(img, state);
+    maskHair(img, z, dir === "side" || dir === "diag" ? -1 : 0, false, false, col);
+  };
 })();
