@@ -2348,7 +2348,7 @@ function diagTorso(row, b, y, wide, key) {
    左前：近側是右腿，往左兩格（鞋子和腳掌往左三格，鞋尖朝左）；遠側的左腿往右一格、塗暗一階，右緣的描邊被近側的腿蓋住。
    左後：近側是左腿不動，遠側的右腿往左三格、被擋住一欄、塗暗。兩腿合起來跟臀部差不多寬。遠側那層由 diagRules() 再往上移一列（腳比較遠）；胯下那列不分前後 */
 const LEG_LIT = { "2":"1", "3":"2", "4":"3" }, LEG_DARK = { "1":"3", "2":"4", "3":"4", S:"s" };
-function diagLegs(row, b, key) {
+function diagLegs(row, b, key, boot) {
   const gap = row[11] === "." && row[12] === ".";
   const crotch = row[11] === "O" && row[12] === "O" && !".O".includes(row[10]) && !".O".includes(row[13]);
   if (!gap && !crotch) return null;
@@ -2364,7 +2364,8 @@ function diagLegs(row, b, key) {
     const e = b ? ns[1] : ns[0], d = b ? -1 : 1;
     /* 左後那一格在腿的右緣，會被自動明暗壓暗，直接用亮面。旁邊那格已經是手畫的亮面（牛仔褲的 O13O）就不加：
        兩格寬的褲管會整條變成亮面，兩頭半撐寬後是三格寬的灰塊（2026-12-23，T32） */
-    if (near[e] === "O" && LEG_LIT[near[e + d]] && !(b && near[e + 2 * d] === "1")) near[e + d] = b ? "1" : LEG_LIT[near[e + d]];
+    /* boot：連身靴子（太空衣）的左後，靴面整片同一階（3333），亮面加在右緣變成一條逆光的白線，不加（2026-12-24，T61） */
+    if (!(boot && /O(3+|4+)O/.test(near.join(""))) && near[e] === "O" && LEG_LIT[near[e + d]] && !(b && near[e + 2 * d] === "1")) near[e + d] = b ? "1" : LEG_LIT[near[e + d]];
     if (LEG_DARK[far[e - d]]) far[e - d] = LEG_DARK[far[e - d]];
   }
   return { near: near.join(""), far: far.join("") };
@@ -2449,7 +2450,7 @@ function diagRules(key, a, orig, b, f = 0, two = false, lf = 0) {
   const rows = a.rows.map((row, i) => {
     const y = a.y + i;
     if (y < 19) return key === "base" && y >= 3 ? (b ? BDIAG_HEAD : DIAG_HEAD)[y - 3] : row;
-    const lg = legs && y >= 30 && diagLegs(row, b, key);
+    const lg = legs && y >= 30 && diagLegs(row, b, key, a.feet && b && !a.mir && y >= 40);
     if (!lg) return diagTorso(row, b, y, !!(a.wide && a.wideY && a.wideY.has(y)), key);
     if (!lg.crotch) split.add(i);
     if (f && !lg.crotch) { nearL.set(y, lg.near); farL.set(y - 1, lg.far); return N; }
