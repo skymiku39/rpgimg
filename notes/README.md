@@ -14,6 +14,11 @@
 | `2026-12-23-verify-round-two.md`、`2026-12-23-verify-round-two-specs/` | 第二輪共用規則改動的看圖驗證、34 個預設角色的總覽，與 38 個可重跑的 spec |
 | `2026-12-23-hem-walk-combos.json` | 裙子、全套、外套配裙子的走路比對 spec，改下襬規則時重跑 |
 | `2026-12-23-docs-sync-round-two.md` | 文件同步到第二輪時改了哪些段落、哪些看程式確認過 |
+| `2026-12-23-fix-*.md`（第四輪八份） | 2026-12-24 合併的第四輪：背面白邊、披肩走路與西裝褲、斜向走路的飾條與褲管、帽子與頭髮、`keep` 與外套金釦、螺旋雙馬尾面向右、腿部描邊與胯下、全套褲管與內衣褲背面 |
+| `2026-12-23-docs-sync-round-three.md` | 文件同步到第三輪時改了哪些段落 |
+| `2026-12-23-verify-round-three.md`、`2026-12-23-verify-round-three-specs/` | 第三輪連帶變化的看圖驗證與可重跑的 spec |
+| `2026-12-23-hat-bow-crown-combos.json`、`2026-12-23-keep-coat-combos.json` | 帽子配公主頭與花冠、上衣 `keep` 配外套的比對 spec |
+| `2026-12-23-tailcoat-legs.png` | 燕尾服褲管新舊畫法的對照圖（決定先不改） |
 | `2026-12-16-cape-walk-*.json` | 勇者披風走路對照圖的 spec |
 
 檔名對照：`guard` 盾衛、`bard` 吟遊詩人、`detective` 偵探、`alchemist` 煉金術士、`sporty` 運動少女、`pilot` 太空飛行員。
