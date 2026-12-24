@@ -57,17 +57,32 @@
       line.forEach(wipe);
       for (const j of run(y)) if (is(j, edge) && !m.ch[j - 48] && m.ch[j] !== "O") { m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4); }
     }
-    if (hair === "光頭" || hair === "平頭") return;                            // 帽子旁邊露出來的是頭殼的輪廓，不是髮尖
+    const flat = hair === "平頭" || hair === "光頭";
+    const seen = new Set();
+    if (BIG.includes(hair) || flat && !noBun) for (let j0 = 0; j0 < (b + 1) * 48; j0++) if (is(j0, "back") && !seen.has(j0)) {
+      const blob = [j0]; seen.add(j0);
+      for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const n = blob[i] + e; if (n >= 0 && n < 2304 && !seen.has(n) && is(n, "back")) { seen.add(n); blob.push(n); } }
+      if (blob.every(n => n < b * 48)) blob.forEach(wipe);                     // 碰到帽口那列的是馬尾、長髮，不是髻
+    }
+    /* 平頭、光頭（2026-12-24，T61）：帽子旁邊露出來的是頭殼的輪廓，不是髮尖，斜肩不適用。
+       神官帽、廚師帽的帽口比頭殼窄，帽身兩旁各豎著一條直線（斜向是 2 格寬的一塊），像帽子插在頭殼裡：
+       帽口那列以上、帽子外側的頭殼（素體、頭頂底色、瀏海）擦掉，露出來的上緣換成自己的描邊色，看起來是帽子壓在頭頂。
+       外側還有後髮（長髮、馬尾）的列不擦，擦了頭跟後髮之間會露出洞；髻整顆在帽口以上，跟頭只靠頭殼那條線連著，跟 BIG 一樣收進帽子裡。其他帽子的帽口蓋得住頭殼，不用收。 */
+    if (flat) {
+      if (noBun) return;
+      const skull = j => is(j, "front") || is(j, "cap") || is(j, "base"), bare = [];
+      for (let y = 0; y <= b; y++) if (hi[y] >= 0) for (const s of [-1, 1]) {
+        const r = []; for (let x = s < 0 ? lo[b] - 1 : hi[b] + 1; x >= 0 && x < 48; x += s) r.push(y * 48 + x);
+        if (!r.some(j => is(j, "back"))) bare.push(...r.filter(skull));
+      }
+      bare.forEach(wipe);
+      for (const g of bare) { const j = g + 48; if (skull(j) && m.ch[j] !== "O") { m.ch[j] = "O"; img.data.set(colorOf("O", m.slot[j], col), j * 4); } }
+      return;
+    }
     let tips = [];
     for (let j = 0; j < (b + 1) * 48; j++) if (is(j, "front")) {
       const x = j % 48, d = x < lo[b] ? lo[b] - x : x - hi[b];                  // 離帽口邊緣幾格（帽口那幾欄裡面是 0 以下，不擦）
       if (d > 0 && d > reach - (b - ((j / 48) | 0))) tips.push(j);
-    }
-    const seen = new Set();
-    if (BIG.includes(hair)) for (let j0 = 0; j0 < (b + 1) * 48; j0++) if (is(j0, "back") && !seen.has(j0)) {
-      const blob = [j0]; seen.add(j0);
-      for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const n = blob[i] + e; if (n >= 0 && n < 2304 && !seen.has(n) && is(n, "back")) { seen.add(n); blob.push(n); } }
-      if (blob.every(n => n < b * 48)) blob.forEach(wipe);                     // 碰到帽口那列的是馬尾、長髮，不是髻
     }
     const outer = j => { const y = (j / 48) | 0, s = j % 48 < lo[b] ? -1 : 1; for (let n = j + s; n >= 0 && ((n / 48) | 0) === y; n += s) if (is(n, "back")) return true; return false; };
     tips = tips.filter(j => !outer(j));
