@@ -3617,6 +3617,7 @@ function compose(state) {
     (x, y) => { const j = (y + OY) * 48 + x + OX; return j >= 0 && j < 2304 && img.meta.key[j] === "acc" && !!img.meta.ch[j]; }, "wing");
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
+  if (state.heads !== 3) img.hairMask = Uint8Array.from(img.meta.key, (k, j) => img.meta.ch[j] && (k === "back" || k === "front" || k === "cap") ? 1 : 0);   // 抽列後接斜線時不碰頭髮（bridgeLines）
   if (state.keepKeys) { img.keys = img.meta.key; img.ch = img.meta.ch; }   // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
   delete img.meta;
   return img;
@@ -3779,10 +3780,13 @@ function twoHeadRows(state, peek) {                           // peek：只查�
    指出像素畫的細線靠「碰到角」連著，一斷就讀成散點；IEICE 的線畫縮小研究（https://global.ieice.org/en_transactions/Keyword/keyword=pixel%20line%20art）
    用「允許形狀稍微變形」換線條連通。這裡借的是後者的取捨：寧可線斜得緩一點，也不要斷。
    只補在身體裡面（補的格子本來就不透明、左右也不透明），輪廓不會變寬；描邊的顏色（跟透明相鄰的格子）不當細線，裙襬、袖子的外框不動；
-   直線（抽前就是上下同一欄）抽掉也還連著，不會補。 */
-function bridgeLines(data, src, del, to) {
+   直線（抽前就是上下同一欄）抽掉也還連著，不會補。
+   頭髮（hair：每一格是不是頭髮的遮罩）不當細線，也不補到頭髮上（2026-12-24，T67）：只比顏色的話，淺色頭髮的暗面跟皮膚的暗面很接近，
+   髮束的暗面會接到旁邊的手掌，在手和裙子上補出頭髮的顏色（螺旋雙馬尾、麻花辮面向左走 2），長髮的暗面會蓋掉肩膀的描邊。 */
+function bridgeLines(data, src, del, to, hair) {
   const px = (y, x) => x < 0 || x > 47 || y < 0 || y > 47 ? 0 : (src[(y * 48 + x) * 4] << 24 | src[(y * 48 + x) * 4 + 1] << 16 | src[(y * 48 + x) * 4 + 2] << 8 | src[(y * 48 + x) * 4 + 3]) >>> 0;
   const solid = (y, x) => (px(y, x) & 255) > 0;
+  const onHair = (y, x) => !!hair && !!hair[y * 48 + x];
   const like = (a, b) => (a & 255) > 0 && (b & 255) > 0 && Math.max(Math.abs((a >>> 24) - (b >>> 24)), Math.abs((a >>> 16 & 255) - (b >>> 16 & 255)), Math.abs((a >>> 8 & 255) - (b >>> 8 & 255))) <= 64;   // 同一條線（明暗差一階也算：盜賊皮甲的背帶上端是暗紅）
   const edge = (y, x) => !solid(y, x - 1) || !solid(y, x + 1) || !solid(y - 1, x) || !solid(y + 1, x);   // 跟透明相鄰：外框
   for (let y = 0; y < 48; y++) {
@@ -3805,9 +3809,10 @@ function bridgeLines(data, src, del, to) {
       let bu = 0, bl = 0, gap = 99;
       for (const u of U) for (const l of L) if (Math.abs(u - l) < gap) { gap = Math.abs(u - l); bu = u; bl = l; }
       if (gap <= 1) continue;                                // 抽完還碰得到角
+      if (onHair(r, x) || onHair(ya, bu) || onHair(yb, bl)) continue;   // 線本身或要接的兩頭是頭髮
       const s = bu < bl ? -1 : 1, fill = [];
       for (let k = bl + s; k !== bu; k += s) fill.push(k);       // 補到跟上面那段碰到角（最後一格在 bu 旁邊一格）
-      if (fill.some(k => !solid(yb, k) || edge(yb, k))) continue;   // 只補在身體裡面
+      if (fill.some(k => !solid(yb, k) || edge(yb, k) || onHair(yb, k))) continue;   // 只補在身體裡面
       if (run(yb, bl) > 3 || run(ya, bu) > 3) continue;     // 接到腰帶、領口這種橫線：不是斷掉的斜線，不補（補了會變成一塊色塊）
       /* 下面那格不是這條線接過去的、補的格子又會蓋掉比線深很多的描邊：是兩塊顏色相近的東西隔著描邊，不是斷掉的線，不補（2026-12-23）。
          例：太空衣側面走路，背包左緣的白線到背包底就沒了，下面保留列的衣服底色顏色相近，以前隔著手臂和背包的描邊補出一段白 */
@@ -3830,7 +3835,8 @@ function squash(img, del) {
   let w = 47;
   for (let y = 47; y >= 0; y--) { to[y] = w; if (!del.has(y)) { out.set(src.subarray(y * 192, y * 192 + 192), w * 192); w--; } }
   img.data.set(out);
-  bridgeLines(img.data, src, del, to);
+  bridgeLines(img.data, src, del, to, img.hairMask);
+  delete img.hairMask;                                       // 只有這裡用，畫好的圖會留在快取，不多佔記憶體
   if (!mask || !mask.some(Boolean)) return;
   const nm = new Uint8Array(2304);
   for (let y = 0; y < 48; y++) if (!del.has(y)) nm.set(mask.subarray(y * 48, y * 48 + 48), to[y] * 48);
