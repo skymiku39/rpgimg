@@ -25,6 +25,9 @@
   };
   for (const [id, dirs] of Object.entries(LIST)) for (const d of dirs)
     if (V[id] && V[id][d]) V[id] = { ...V[id], ["r" + d]: relit(V[id][d]) };
+  /* 依頭身換的版本（heads）自己帶 hand 的不查 VIEWS，同樣的方向也補一份：太空衣、斗篷披巾的兩頭身、低馬尾的兩頭半（2026-12-23） */
+  for (const e of EXTRA) for (const h of Object.values(e.item.heads || {})) for (const d of LIST[e.key + "|" + e.item.name] || [])
+    if (h.hand && h.hand[d] && !(("r" + d) in h.hand)) h.hand = { ...h.hand, ["r" + d]: relit(h.hand[d]) };
   /* 斜瀏海、遮單眼的 rside（facing.js）只換了瀏海，頭頂的高光沒動，翻轉後在右上；有 r 版就不會走主程式的 autoRelight()，
      這裡照它的做法把 y5 以上的亮面換到頭的另一邊（第 23−c 欄） */
   for (const id of ["front|斜瀏海", "front|遮單眼"]) {
