@@ -1734,6 +1734,7 @@ function colorOf(ch, slot, col) {
 
 /* ---------- 繪製 ---------- */
 const OX = 12, OY = 2;
+const shiftDx = (sh, y) => sh && (y >= sh.from && y <= sh.to || y === sh.lead) ? sh.dx : 0;   // 這一列左右偏幾格；lead：晃動段上面只跟著左右偏的那列（hemShift()）
 function stamp(img, part, slot, col, clip, key) {
   if (!part || !part.rows) return;
   const meta = img.meta, z = meta ? ++meta.n : 0;              // z：第幾次 stamp，矮胖變形時用來還原上下層
@@ -1749,7 +1750,7 @@ function stamp(img, part, slot, col, clip, key) {
     const inS = sh && part.y + r >= sh.from && part.y + r <= sh.to;
     // sh.cut（兩頭身、兩頭半的走路格，見 swayHem()）：上下偏到上一個／下一個抽列後留下來的列；會被抽掉的列不上下偏
     const cy = OY + part.y + r, ddy = !inS || !sh.dy ? 0 : !sh.cut ? sh.dy : sh.cut.has(cy) ? 0 : (() => { let t = cy + sh.dy; while (sh.cut.has(t)) t += sh.dy; return t - cy; })();
-    const dx = (inS ? sh.dx : 0) + (part.ox || 0), dys = ddy ? (ddy > 0 && part.y + r === sh.from ? [0, ddy] : [ddy]) : [0];
+    const dx = shiftDx(sh, part.y + r) + (part.ox || 0), dys = ddy ? (ddy > 0 && part.y + r === sh.from ? [0, ddy] : [ddy]) : [0];
     for (let c = 0; c < row.length; c++) {
       const ch = row[c];
       if (ch === ".") continue;
@@ -2935,15 +2936,24 @@ function swayHem(part, dx, dy = 0, open, stand, cut) {
   const h = part.sway || hemRange(ref, open);               // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   if (!h) return part;
   const kept = y => !cut || !cut.has(OY + y), top = h[2] === undefined ? h[0] : Math.min(h[0], h[2]);
-  if (!cut || !cut.size) return { ...part, shift: hemShift(part, { from: hemTrim(part, h[0], top, dy, kept), to: h[1], dx, dy }) };
+  if (!cut || !cut.size) return { ...part, shift: hemShift(part, { from: hemTrim(part, h[0], top, dy, kept), to: h[1], dx, dy }, top, kept) };
   let from = h[0], n = 0;
   for (let y = h[0]; y <= h[1]; y++) if (kept(y)) n++;
   while (n < 2 && from > top) { from--; if (kept(from)) n++; }
   while (from < h[1] && !kept(from)) from++;                  // 從留下來的第一列開始（往下偏時這列留在原處補空隙）
   if (n) from = hemTrim(part, from, top, dy, kept);
-  return n ? { ...part, shift: hemShift(part, { from, to: h[1], dx, dy, cut }) } : part;
+  return n ? { ...part, shift: hemShift(part, { from, to: h[1], dx, dy, cut }, top, kept) } : part;
 }
-const hemShift = (part, sh) => sh.dy > 0 && hemBand(part, sh.from) ? { ...sh, plain: true } : sh;
+/* 晃動段定好之後補兩件事：
+   plain：往下偏時留在原處補空隙的那列是橫飾條，換成布（plainCh()）。
+   lead：下襬剛開始變寬的那一列（比上面那列寬）緊接在晃動段上面時，下面整段偏走、它留在原位，另一邊就單獨凸出一格
+   （法師長袍、魔法學院袍、修女服兩頭半的斜向，2026-12-24）。這列跟著左右偏，不上下偏。上面還有同寬的列就不會只凸一格，照舊。 */
+function hemShift(part, sh, top, kept) {
+  const prev = y => { do y--; while (y >= part.y && !kept(y)); return y; }, sp = y => span(part.rows[y - part.y] || "");
+  const p = prev(sh.from), P = p >= top && sp(p), Q = P && sp(prev(p)), F = sp(sh.from);
+  const poke = P && Q && F && (sh.dx < 0 ? P[1] > Q[1] && P[1] === F[1] : P[0] < Q[0] && P[0] === F[0]);
+  return { ...sh, ...(poke ? { lead: p } : {}), ...(sh.dy > 0 && hemBand(part, sh.from) ? { plain: true } : {}) };
+}
 /* 兩頭身、兩頭半走路格的下襬（2026-12-23，混搭檢查 U16、U17）：踏步多抽的那列（bob）只能從 y34–38 挑，長裙、長外套蓋住腿時那幾列全是衣服，
    常抽掉描邊正上方最後一列填色，描邊下面沒變、上面直接接腰臀比較窄的列，每邊多凸 1–2 格。
    這時把上面最近一列留下來的兩側換成要抽掉的那列（中間的花樣不動，圍裙底邊的深色線才不會跟描邊疊成一塊），描邊上面就還是跟它同寬的布，跟站姿一樣。
@@ -3410,7 +3420,7 @@ function coatSpans(part) {
   if (!part || !part.rows) return out;
   const x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
   part.rows.forEach((row, r) => {
-    const y = part.y + r, dx = (sh && y >= sh.from && y <= sh.to ? sh.dx : 0) + (part.ox || 0);
+    const y = part.y + r, dx = shiftDx(sh, y) + (part.ox || 0);
     for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) {
       const gx = (f ? 23 - (x0 + c) : x0 + c) + dx, sp = out.get(y);
       out.set(y, sp ? [Math.min(sp[0], gx), Math.max(sp[1], gx)] : [gx, gx]);
@@ -3421,7 +3431,7 @@ function coatSpans(part) {
 /* 部件第 r 列每個非空格子在畫布上的欄與字元（座標同 coatSpans()）：[[x, 字元], …] */
 function cellsOf(part, r) {
   const out = [], row = part.rows[r], x0 = part.x || 0, sides = part.mirror === "both" ? [0, 1] : part.mirror === "right" ? [1] : [0], sh = part.shift;
-  const y = part.y + r, dx = (sh && y >= sh.from && y <= sh.to ? sh.dx : 0) + (part.ox || 0);
+  const y = part.y + r, dx = shiftDx(sh, y) + (part.ox || 0);
   for (let c = 0; c < row.length; c++) if (row[c] !== ".") for (const f of sides) out.push([(f ? 23 - (x0 + c) : x0 + c) + dx, row[c]]);
   return out;
 }
