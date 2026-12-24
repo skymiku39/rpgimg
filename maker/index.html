@@ -2880,6 +2880,15 @@ function hasLegs(item) {
   }
   return legsCache.get(item);
 }
+/* 全套的後襬（suit 的 tails，2026-12-24，燕尾服）：跟褲管同高、又不是整圈裙襬的布。畫在褲管那張圖裡的話，整列平移會連褲管一起歪，
+   不平移又會被抬腳的規則當成腿拉走、扯碎，所以另外一層，走路每一步各畫一張，不套抬腳、擺手、hemRange()。
+   tails:{ y, front, diag, side, back, bdiag（沒有的方向就不畫；面向右可給 rside…）, wide:{ 寬肩要換掉的方向 } }，
+   每個方向是 { under, frames:[站姿, 走 1, 走 2] }：under:true 畫在這件全套下面（褲管蓋住它），否則蓋在上面；frames 都從第 y 列開始。
+   compose() 的 lf 把它當成蓋到最後一列的下襬（往前的手不往下伸、側面那幾列的腿不張開）。 */
+function tailsOf(item, dir, flip, wide, walk) {
+  const t = item.tails, pick = o => o && (flip && o["r" + dir] || o[dir]), v = t && (wide && pick(t.wide) || pick(t));
+  return v ? { y: t.y, rows: v.frames[walk], under: v.under } : null;
+}
 /* stand：同一個部件站立時的樣子（已轉方向、還沒走路）。裙襬要用站姿判斷：走路時抬起的褲管往內偏一格，
    兩腿之間只剩一格空隙，會被當成沒有腿縫的裙襬一起晃，褲管下緣就多出一條橫線（2026-12-12 修） */
 const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖層（compose() 的 sway）
@@ -3446,6 +3455,8 @@ function compose(state) {
     const p = viewPart(k, it(k), "side");
     if (p && p.rows && (k === "suit" || !it("suit").rows)) p.rows.forEach((row, r) => { const sp = span(row); if (sp && p.y + r >= 34 && sp[1] - sp[0] + 1 > 6) lf = Math.max(lf, p.y + r); });
   }
+  const tl = walk && it("suit").tails;                     // 後襬（tailsOf()）
+  if (tl) lf = side ? Math.max(lf, tl.y + tl.side.frames[0].length - 1) : -1;
   const waist = !!it("body").waist;                       // 收腰：衣服腰側暗一階（waistPart）
   const turn = (key, part, f) => dg ? diagView(key, W(key, part), dir, f, two, lf) : walkPart(key, SW(key, viewPart(key, W(key, part), dir)), f, dir, two, lf);
   const V = (key, part) => { const stand = walk && SWAY_KEYS.includes(key) ? turn(key, part, 0) : null; return waistPart(key, waist, dir, sway(key, hemmed(key, turn(key, part, walk), stand), stand)); };
@@ -3574,7 +3585,10 @@ function compose(state) {
       else if (mh) maskHair(img, img.meta.n, dir === "side" || dir === "diag" ? -1 : 0, mh === "top", mh === "all", state.col);
     }
     else {
+      const tails = key === "suit" && tailsOf(it("suit"), dir, D.flip, wide, walk);
+      if (tails && tails.under) stamp(img, tails, "suit", state.col, null, "suit");
       if (!(key === "back" && tuck && cornerBun(PARTS.back.items[state.part.back]))) stamp(img, V(key, it(key)), PARTS[key].slot, state.col, key === "back" ? tuck : null, key);
+      if (tails && !tails.under) stamp(img, tails, "suit", state.col, null, "suit");
       if (key === "back") img.meta.backZ = img.meta.n;      // 後髮圖層本身（不含 over）是第幾次 stamp，maskHair() 的 "all" 用
     }
     if (key === "front") {                                   // 後髮的手畫方向可以多帶一層 over，畫在瀏海上面（例如側面垂在頭側的馬尾）；正面不走 VIEWS，用部件本身的 over
