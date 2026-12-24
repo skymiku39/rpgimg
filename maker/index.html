@@ -1343,7 +1343,8 @@ PARTS.coat = { label:"外套", slot:"coat", items: [
     ........223..322........
     ........223..322........
     ........333..333........`) },
-  { name:"披肩", y:19, rows: L(`
+  /* drape（2026-12-23）：不跟著擺手，不然正面、背面走路時一側的手臂欄伸到下一列，coatClip() 照那幾格把上衣整列裁掉 */
+  { name:"披肩", y:19, drape:true, rows: L(`
     .......O22RRRR22O.......
     ......O2222RR2222O......
     ....O22222222222222O....
@@ -1415,7 +1416,8 @@ PARTS.coat.items.find(x => x.name === "背心").sleeveless = true;
    側面（side，2026-12-23）：敞開的外套在領口那兩列（y19–20）是從手臂或肩膀才開始畫，前面一段是領口的開口，不是「上衣比外套寬」。
    照輪廓裁會把上衣的領口、高領的底一起裁掉，露出脖子的膚色；所以這兩列前緣（第 8 欄起，素體的範圍內）不裁。
    罩住整隻手臂的披巾（drape，不含披在身後的 backCover）：上衣只畫到 y26（披巾兩側的下緣），走路擺手時袖口往下伸到 y27
-   會從流蘇之間露出一格深色，所以 y27 以下的上衣不畫，露出來的是素體的手（2026-12-23）。 */
+   會從流蘇之間露出一格深色，所以 y27 以下的上衣不畫，露出來的是素體的手（2026-12-23）。
+   只蓋到手臂上半的（披肩，下緣 y23）不算，袖口照畫。 */
 function coatClip(coat, side) {
   if (!coat.rows || coat.sleeveless) return null;
   const ext = {};
@@ -1423,7 +1425,7 @@ function coatClip(coat, side) {
     const a = row.search(/[^.]/);
     if (a >= 0) ext[coat.y + r] = [a, row.length - 1 - row.split("").reverse().join("").search(/[^.]/)];
   });
-  const veil = coat.drape && !coat.backCover;
+  const veil = coat.drape && !coat.backCover && !!ext[26];
   return (x, y) => veil && y >= 27 || ext[y] && (x < ext[y][0] && !(side && y <= 20 && x >= 8) || x > ext[y][1]);
 }
 
@@ -2083,7 +2085,7 @@ const mirCache = new WeakMap();
 function mirrorPart(part, key) {
   if (!part || !part.rows) return part;
   if (part.mirror === "both") {                             // 成對的（雙馬尾、垂耳）輪廓不用反，只有手畫了 r 版時才加名稱，handOf() 才找得到（2026-12-23，U14）
-    const h = (window.VIEWS || {})[key + "|" + part.name];
+    const h = part.hand || (window.VIEWS || {})[key + "|" + part.name];
     if (!h || !("rside" in h || "rdiag" in h || "rbdiag" in h)) return part;
     if (!mirCache.has(part)) mirCache.set(part, { ...part, name: part.name + MIR, mir: part.name });
     return mirCache.get(part);
@@ -2092,8 +2094,8 @@ function mirrorPart(part, key) {
   let out = part;
   if (part.mirror || part.x || part.rows[0].length !== 24) out = flipPart(part);    // 只畫一邊的小部件：換邊
   else if (part.rows.some(r => r !== flipRow(r))) out = { ...part, rows: part.rows.map(flipRow) };
-  /* 左右對稱、但有手畫方向的頭髮也當成鏡像版，handOf() 才會替它的手畫圖換高光（autoRelight） */
-  if (out !== part || HAIR_KEYS.includes(key) && (window.VIEWS || {})[key + "|" + part.name]) out = { ...out, name: part.name + MIR, mir: part.name };
+  /* 左右對稱、但有手畫方向的頭髮也當成鏡像版，handOf() 才會替它的手畫圖換高光（autoRelight）；依頭身換的版本名稱加了字尾、查不到 VIEWS，看它帶的 part.hand */
+  if (out !== part || HAIR_KEYS.includes(key) && (part.hand || (window.VIEWS || {})[key + "|" + part.name])) out = { ...out, name: part.name + MIR, mir: part.name };
   mirCache.set(part, out);
   return out;
 }
@@ -2866,6 +2868,18 @@ function hemRange(part, open) {
   if (!open) hemCache.set(part, out);
   return out;
 }
+/* 是不是褲子：看正面。褲子（含短褲、全套的褲管）正面兩腿之間是空的（第 11、12 欄連續兩列以上透明、兩邊有布），而且找不到裙襬。
+   斜向兩腿靠攏後中間只剩一條描邊，光看轉好的圖分不出是裙子還是褲子：寬褲、工作褲、牛仔褲、及膝短褲、功夫裝、燕尾服的褲管以前會跟裙襬一樣偏一格（T57，2026-12-23）。
+   袍子下面露出褲管的（武僧袍、廚師服）正面找得到裙襬，照舊晃；紗裙的蕾絲邊中間也有空格，但只有一列。部件自己帶 sway 的照它指定的 */
+const legsCache = new WeakMap();
+function hasLegs(item) {
+  if (!item || !item.rows || item.sway || item.rows[0].length !== 24) return false;
+  if (!legsCache.has(item)) {
+    const gap = r => !!r && r[11] === "." && r[12] === "." && /[^.]/.test(r.slice(0, 11)) && /[^.]/.test(r.slice(13));
+    legsCache.set(item, !hemRange(item) && item.rows.some((r, i) => item.y + i >= 29 && gap(r) && gap(item.rows[i + 1])));
+  }
+  return legsCache.get(item);
+}
 /* stand：同一個部件站立時的樣子（已轉方向、還沒走路）。裙襬要用站姿判斷：走路時抬起的褲管往內偏一格，
    兩腿之間只剩一格空隙，會被當成沒有腿縫的裙襬一起晃，褲管下緣就多出一條橫線（2026-12-12 修） */
 const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖層（compose() 的 sway）
@@ -2873,18 +2887,35 @@ const SWAY_KEYS = ["bottom", "suit", "coat"];              // 會晃下襬的圖
    三頭身的晃動列（最下面兩三列）在抽列後常常只剩最下面的描邊：上面有填色的列被抽掉，那條描邊單獨偏一格，
    底下又是比它窄的未晃動列，看起來像一條比裙子長、往一邊凸出兩三格的深色線（混搭檢查 U16、U17，2026-12-16）。
    有 cut 時改用「抽列後留下來的列」來算：晃動段裡留下的列不到兩列，就往上多晃留下來的列（不超過這段裙襬的頂端），
-   上下偏（斜向的 dy）也改成偏到上一個或下一個留下來的列，不偏進會被抽掉的列。 */
+   上下偏（斜向的 dy）也改成偏到上一個或下一個留下來的列，不偏進會被抽掉的列。
+   斜向的 dy 會動到晃動段最上面的交界：往上偏蓋掉段上面那列，往下偏把段的第一列多畫一次。那列剛好是橫飾條時，飾條就在那一步消失或變粗，
+   走起來會閃，所以把起點往上移，讓被蓋掉、被重複的是素色列（hemTrim()，2026-12-23）。 */
+/* 橫飾條：連續五格以上不是衣服底色，而且佔這列的三分之二以上（圍裙裙、女僕全套中間那塊直的圍裙不算） */
+const trimRow = (part, y) => { const r = (part.rows[y - part.y] || "").replace(/\./g, ""); return /[AaGgWRr]{5,}/.test(r) && r.replace(/[^AaGgWRr]/g, "").length * 3 >= r.length * 2; };
+/* 連續超過三列就是整件用飾條色當底色（巫女服的紅袴），不算飾條；照沒抽列的圖數 */
+const hemBand = (part, y) => { if (!trimRow(part, y)) return false; let a = y, b = y; while (trimRow(part, a - 1)) a--; while (trimRow(part, b + 1)) b++; return b - a < 3; };
+/* from：晃動段原本的起點；top：最高能移到哪；kept(y)：這列會不會留下來 */
+function hemTrim(part, from, top, dy, kept) {
+  const prev = y => { do y--; while (y >= top && !kept(y)); return y; };
+  for (let f = from; ;) {
+    const p = prev(f);
+    if (!hemBand(part, dy < 0 ? p : f)) return f;             // 往上偏看被蓋掉的那列，往下偏看被重複的那列
+    if (p < top) return dy < 0 ? f : from;
+    f = p;
+  }
+}
 function swayHem(part, dx, dy = 0, open, stand, cut) {
   if (!dx || !part || !part.rows || part.rows[0].length !== 24 || part.mirror || part.x) return part;
   const ref = stand && stand.rows && stand.rows[0].length === 24 ? stand : part;
   const h = part.sway || hemRange(ref, open);               // 部件自己指定晃哪幾列（長圍巾的尾端，parts/coat-scarf.js）
   if (!h) return part;
-  if (!cut || !cut.size) return { ...part, shift: { from: h[0], to: h[1], dx, dy } };
-  const kept = y => !cut.has(OY + y), top = h[2] === undefined ? h[0] : Math.min(h[0], h[2]);
+  const kept = y => !cut || !cut.has(OY + y), top = h[2] === undefined ? h[0] : Math.min(h[0], h[2]);
+  if (!cut || !cut.size) return { ...part, shift: { from: dy ? hemTrim(part, h[0], top, dy, kept) : h[0], to: h[1], dx, dy } };
   let from = h[0], n = 0;
   for (let y = h[0]; y <= h[1]; y++) if (kept(y)) n++;
   while (n < 2 && from > top) { from--; if (kept(from)) n++; }
   while (from < h[1] && !kept(from)) from++;                  // 從留下來的第一列開始（往下偏時這列留在原處補空隙）
+  if (n && dy) from = hemTrim(part, from, top, dy, kept);
   return n ? { ...part, shift: { from, to: h[1], dx, dy, cut } } : part;
 }
 /* 兩頭身、兩頭半走路格的下襬（2026-12-23，混搭檢查 U16、U17）：踏步多抽的那列（bob）只能從 y34–38 挑，長裙、長外套蓋住腿時那幾列全是衣服，
@@ -2972,6 +3003,22 @@ function legSeam(img, col) {
   }
 }
 
+/* 背面、斜後：長髮蓋住手臂，走路時頭髮偏一格或袖子比頭髮寬，頭髮外緣旁邊會剩一到三格袖子（手肘、袖口）的描邊，
+   裡面的布都被蓋住，看起來是頭髮輪廓外的深色點（2026-12-23，魔法師、神官走 1）。整塊只有描邊、一側貼著後髮、另一側是空的才擦掉；
+   露得出布的袖子、比三格長的、手掌、從髮尾下面露出來的照舊。只看 y19–33 的手臂範圍 */
+function strayCuff(img) {
+  const m = img.meta, d = img.data, seen = new Set(), arm = j => !!m.ch[j] && ARMS.includes(m.key[j]);
+  for (let j0 = (OY + 19) * 48; j0 < (OY + 34) * 48; j0++) {
+    if (seen.has(j0) || !arm(j0) || m.ch[j0] !== "O") continue;
+    const blob = [j0]; seen.add(j0);
+    for (let i = 0; i < blob.length; i++) for (const e of [-49, -48, -47, -1, 1, 47, 48, 49]) { const j = blob[i] + e; if (arm(j) && !seen.has(j)) { seen.add(j); blob.push(j); } }
+    if (blob.length > 3 || blob.some(j => m.ch[j] !== "O" || m.key[j] === "base")) continue;
+    if (![-1, 1].some(s => blob.every(j => m.ch[j + s] && m.key[j + s] === "back" && !m.ch[j - s]))) continue;
+    if ([blob[0] - 48, blob[blob.length - 1] + 48].some(j => m.ch[j] && m.key[j] !== "back")) continue;    // 上下還接著裙子、腰帶
+    for (const j of blob) { m.ch[j] = ""; m.z[j] = 0; d.fill(0, j * 4, j * 4 + 4); }
+  }
+}
+
 /* ---------- 矮胖、腿併攏（plump） ----------
    compose() 疊完所有圖層、自動明暗之前，對合成影像的身體（BODYK 的圖層，y19 以下）左右撐開；頭、頭髮、配件不動。
    每列在「接縫」那一欄複製一次：接縫左邊整段往左一格、右邊整段往右一格（PLUMP 的 t：軀幹；l：腿，部件座標）。
@@ -3037,12 +3084,15 @@ function plump(img, dir, chub, close, col, wide, footed, walk, lamps) {   // lam
       if (dir === "side" && body(row + OX + a) && CLOTHK.includes(m.key[row + OX + a])) a = lo - 1;
       /* 連腳的全套（feet:true）斜向的腿（2026-12-23）：靴子比一般鞋子寬一格，接縫、手臂那欄會剛好落在靴子的描邊上，複製成兩三格寬的深色塊。
          接縫是描邊就改用最近的填色欄。
-         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒 */
-      const boots = footed && y >= 34 && (dir === "diag" || dir === "bdiag");
-      if (boots) {
+         臀部以下（y30 起）也不加手臂那一格：臀部的描邊正好在手臂那欄（第 6、17 欄），複製成兩格寬，手套下面多出深色方塊，寬窄不一的列變成鋸齒。
+         其他衣服只在走路格照做（2026-12-23）：踩地那條腿往中間跨，兩側描邊剛好都落在接縫，襪子、褲管只剩中間兩格。只換一兩格寬的直線描邊；
+         三格以上連在一起的是鞋底、交疊的鞋子，複製了看不出來，換掉反而在鞋底多一格亮點。站姿不換：接縫沒有落在腿的外緣，換了只是鞋面高光移一格，
+         還會連帶改變抽列（twoHeadRows() 看站姿挑列） */
+      if ((footed || walk) && y >= 34 && (dir === "diag" || dir === "bdiag")) {
         const O = c => body(row + OX + c) && m.ch[row + OX + c] === "O", fill = c => body(row + OX + c) && !O(c);
-        if (O(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
-        if (O(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
+        const line = c => { if (!O(c)) return false; let p = c, q = c; while (O(p - 1)) p--; while (O(q + 1)) q++; return footed || q - p < 2; };
+        if (line(a)) a = [a + 1, a - 1, a + 2, a - 2].find(c => c < b && fill(c)) ?? a;
+        if (line(b)) b = [b + 1, b - 1, b + 2, b - 2].find(c => c > a && fill(c)) ?? b;
       }
       /* 手臂中間那欄（arm：正面、背面第 6、17 欄；左前只有近側第 16 欄、左後近側第 5 欄）再複製一次：Q 版的手臂、手掌粗一點（像連指手套）。
          y19 以下每列都套，所以比手臂寬的裙襬、外套下襬也一起寬，輪廓不會在手掌下面折一格 */
@@ -3377,9 +3427,10 @@ function compose(state) {
      - 斜向的手跟全套用同一個 lf：全套蓋到手掌下面（lf < 0）時往前的手套不往下伸，素體的手照樣伸一格，手套下緣就多一截手的描邊。
      - 下襬不晃：斜向站姿兩隻靴子靠在一起、沒有腿縫，會被 hemRange() 當成裙襬，走路時靴筒整段偏一格。 */
   const footed = !!(it("suit").rows && it("suit").feet);
-  const sway = (key, part, stand) => key === "suit" && footed ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
+  const legs = key => (key === "bottom" || key === "suit") && hasLegs(it(key));      // 褲子：褲管不跟著裙襬晃
+  const sway = (key, part, stand) => (key === "suit" && footed) || legs(key) ? part : key === "back" ? swayHair(part, sdx, sdy) : key === "bottom" || key === "suit" ? swayHem(part, sdx, sdy, false, stand, state.cut)
     : key === "coat" ? swayHem(part, sdx, sdy, true, stand, state.cut) : part;
-  const hemmed = (key, part, stand) => stand && !(key === "suit" && footed) ? hemBob(part, stand, key === "coat", state.cut, state.bob) : part;
+  const hemmed = (key, part, stand) => stand && !(key === "suit" && footed) && !legs(key) ? hemBob(part, stand, key === "coat", state.cut, state.bob) : part;
   const two = false, dg = dir === "diag" || dir === "bdiag";   // 兩頭身、兩頭半都先照三頭身疊再抽列（render），walkPart 的 two 分支不用
   /* 側面走路：長裙、和服這類蓋住腿的下襬，最下面那列以上的腿不張開（張開會從裙子前後凸出來） */
   let lf = 0;
@@ -3409,9 +3460,14 @@ function compose(state) {
   /* 罩住整個頭、連後髮都收進去的配件（MASK_HAIR["名稱"] === "all"：太空頭盔、修女頭巾、沙漠頭巾、動物帽兜，2026-12-10）：
      眼睛以下的後髮（y12 起，從兩側、背後垂下來的長髮與馬尾）整段不畫；y12 以上照舊由 maskHair() 擦掉帽子輪廓外的。 */
   const tuck = state.tuck || tucksHair(state) ? (x, y) => y >= 12 : null;   // state.tuck：twoHeadRows() 把配件拿掉再疊時帶進來，抽列才不會被收起來的後髮影響
+  /* 褲子的胯下（2026-12-23）：褲管在 y32–33 就分開的褲子（長褲、短褲、寬褲、睡衣…），正面、背面兩條褲管之間會透出素體的胯下（寬褲是兩格膚色、其他是兩格褐色描邊）。
+     這幾格素體不畫，跟下面兩腿之間的列一樣交給 plump() 併起來；腿分開時就是空隙。不在部件圖補 OO：補了那一列會變成胯下列，斜向、側面都跟著變。
+     裙子不管（紗裙的花邊在這幾列有洞） */
+  const slit = new Set(), pk = suited ? "suit" : "bottom", pants = (dir === "front" || dir === "back") && PARTS[pk].items[state.part[pk]].cat !== "裙子" && viewPart(pk, W(pk, it(pk)), dir);
+  if (pants && pants.rows) widen(pants).rows.forEach((row, r) => { const y = pants.y + r; if (y >= 31 && y <= 33 && row[10] !== "." && row[11] === "." && row[12] === "." && row[13] !== ".") slit.add(y); });
   for (const key of order) {
     if (key === "base") stamp(img, dg ? diagView("base", W("base", BASE), dir, walk, two, footed ? lf : 0)
-      : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, footed ? (x, y) => y >= (dg && it("suit").slimHip ? 30 : 34) : null, "base");
+      : walkPart("base", side ? SW("base", BASE_SIDE) : viewPart("base", W("base", BASE), dir), walk, dir, two, lf), "skin", state.col, footed ? (x, y) => y >= (dg && it("suit").slimHip ? 30 : 34) : slit.size ? (x, y) => (x === 11 || x === 12) && slit.has(y) : null, "base");
     else if (key === "cap") stamp(img, side ? CAP_SIDE : dir === "diag" ? DIAG_CAP : dir === "bdiag" ? BDIAG_CAP : BACKCAP, "hair", state.col, null, "cap");
     else if (key === "hand") {                               // 斗篷、披肩這類整片蓋住手臂的手畫側面：手收在裡面，只露出指尖
       const hv = !suited && it("coat").rows && !it("coat").sleeveless && (handOf("coat", it("coat")) || {}).side;
@@ -3529,7 +3585,13 @@ function compose(state) {
     }
   }
   if (dg) legSeam(img, state.col);
+  if (back) strayCuff(img);
   plump(img, dir, state.heads === 2.5, !state.gap, state.col, wide, footed, walk, dir === "diag" ? it("suit").lamps : null);
+  /* 上面 slit 的那幾列併起來之後，胯下描邊右邊那格不再是褲管的下緣，自動明暗會把它當成左緣提亮，變成一個孤立的亮點：先改成暗面，跟下面右腿內側一致 */
+  if (slit.size && !state.gap) {
+    const m = img.meta, j = (Math.min(...slit) - 1 + OY) * 48 + OX + 13;
+    if (m.ch[j] === "2" && m.key[j] === pk && m.ch[j - 1] === "O") { m.ch[j] = "3"; img.data.set(colorOf("3", m.slot[j], state.col), j * 4); }
+  }
   /* 背面、斜後的尾巴在 plump() 之後才畫（2026-12-12，混搭檢查 M9）：尾巴不撐寬，以前先畫上去再撐，被尾巴蓋住的那段長髮
      在 meta 裡已經被蓋掉、搬不到，尾巴外側露出來的髮尾或描邊往外搬一兩格後跟頭髮斷開，浮在尾巴旁邊（兩頭半配長髮、超長髮、大波浪、麻花辮）。
      現在頭髮、身體先完整撐寬，尾巴再照原位蓋上去；配件（acc、acc2）原本畫在尾巴上面，所以有配件的格子不畫尾巴。 */
@@ -3537,7 +3599,7 @@ function compose(state) {
     (x, y) => { const j = (y + OY) * 48 + x + OX; return j >= 0 && j < 2304 && img.meta.key[j] === "acc" && !!img.meta.ch[j]; }, "wing");
   lightPass(img, state.col, D.flip ? -1 : 1, back);
   img.wingMask = Uint8Array.from(img.meta.key, (k, j) => k === "wing" && img.meta.ch[j] ? 1 : 0);   // 抽列後檢查背後部位有沒有斷開（squash）
-  if (state.keepKeys) img.keys = img.meta.key;               // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
+  if (state.keepKeys) { img.keys = img.meta.key; img.ch = img.meta.ch; }   // twoHeadRows() 要知道每一格是哪件衣服（部件的 keep），平常不留，省記憶體
   delete img.meta;
   return img;
 }
@@ -3564,18 +3626,21 @@ function twoHeadRows(state, peek) {                           // peek：只查�
   const ck = JSON.stringify([state.heads, !!state.gap, base.part, base.col, base.tuck]);
   if (twoCache.has(ck)) return twoCache.get(ck);
   if (peek) return null;
-  const imgs = TWO_VIEWS.map(dir => compose({ ...base, dir, walk: 0, blink: 0, talk: 0, keepKeys: dir === 0 }));
+  const imgs = TWO_VIEWS.map(dir => compose({ ...base, dir, walk: 0, blink: 0, talk: 0, keepKeys: dir === 0 || dir === 2 }));
   const ds = imgs.map(im => new Uint32Array(im.data.buffer));
   /* 部件指定不要抽的列（byHeads() 換上的版本帶 keep：rows 的第幾列，2026-12-16，條紋過膝襪的襪口）：
      正面看得到那件衣服的格子（沒被裙子蓋住）才算，抽這列加價 20000（要高過 flare 五個方向的加價總和）；踏步多抽的那列（bob）也照這個挑 */
-  const keep = new Set();
+  const keep = new Set(), hid = new Set();                   // hid：被外套蓋住大半的列，跟外套的細節搶名額時讓給外套（見下面的 pick()）
   for (const k of CLOTHK) {
     const p = byHeads(PARTS[k].items[base.part[k] || 0], state.heads, k);
     if (p && p.keep) for (const r of p.keep) {
       const y = OY + p.y + r;
-      if (y >= 0 && y < 48 && imgs[0].keys.slice(y * 48, y * 48 + 48).includes(k)) keep.add(y);
+      if (y < 0 || y > 47) continue;
+      const row = imgs[0].keys.slice(y * 48, y * 48 + 48), count = key => row.filter(q => q === key).length, own = count(k);
+      if (own) (k !== "coat" && own < count("coat") ? hid : keep).add(y);
     }
   }
+  for (const y of keep) hid.delete(y);
   const del = new Set(), memo = new Map();
   const diff = (v, a, b) => {                                // 不一樣的格子越多、顏色差越大，越不該抽（金鈕釦、領結這種小細節才留得住）
     const k = (v * 48 + a) * 48 + b;
@@ -3643,7 +3708,7 @@ function twoHeadRows(state, peek) {                           // peek：只查�
     return n;
   }));
   const W = [3, 2, 1, 1, 1];                                   // 正面最常看到，權重最高；左前其次
-  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0) + (del.has(y - 1) || del.has(y + 1) ? diag[v][y] * TWO_DIAG : 0)), keep.has(y) ? 20000 : 0);
+  const cost = y => ds.reduce((n, d, v) => n + W[v] * (Math.min(diff(v, y, near(y, -1)), diff(v, y, near(y, 1))) + short(d, y) * 3 + (flare(v, y) ? 2000 : 0) + (del.has(y - 1) || del.has(y + 1) ? diag[v][y] * TWO_DIAG : 0)), keep.has(y) || extra.includes(y) ? 20000 : 0);
   const upper = () => [...del].filter(y => y - OY <= TWO_CHEST).length;
   const cheapest = band => {
     let best = -1, c = Infinity;
@@ -3655,9 +3720,35 @@ function twoHeadRows(state, peek) {                           // peek：只查�
     }
     return best;
   };
-  for (const band of ["torso", "legs"]) for (let k = 0; k < CUT[band]; k++) del.add(cheapest(band));
-  const bob = cheapest("legs");                                  // 踏步下沉時再多抽的那一列
-  const out = { del, bob };
+  let extra = [];                                                // 這次另外算進去的 hid 列
+  const pick = rows => {
+    extra = rows;
+    del.clear();
+    for (const band of ["torso", "legs"]) for (let k = 0; k < CUT[band]; k++) del.add(cheapest(band));
+    return { del: new Set(del), bob: cheapest("legs") };         // bob：踏步下沉時再多抽的那一列
+  };
+  /* 外套與裡面那件的 keep 搶名額（2026-12-23）：敞開的外套裡，上衣只從前襟露出中間兩格，它指定的列（POLO衫的袖口線）多半被外套蓋住，
+     照樣佔名額的話，外套自己的金釦、皮帶會被抽掉。hid 的列先不算挑一次，數外套留得住幾塊細節當標準；
+     全部算進去也不比標準少就照用（沒有搶到的搭配結果不變）；會變少就一列一列加，加了會讓外套變少的那列不算。
+     配色格的格數與塊數（同一欄直的連著的同一個字元算一塊）都要夠：少一顆金釦、兩顆併成一顆都算少；看正面和左邊 */
+  const coatBits = del => {
+    const n = {};
+    for (const v of [0, 2]) for (let x = 0; x < 48; x++) for (let y = 0, last = ""; y < 48; y++) {
+      if (del.has(y)) continue;
+      const j = y * 48 + x, c = imgs[v].keys[j] === "coat" && "GRrAW".includes(imgs[v].ch[j]) ? v + imgs[v].ch[j] : "";
+      if (c) n[c] = (n[c] || 0) + 1;
+      if (c && c !== last) n[c + "|"] = (n[c + "|"] || 0) + 1;
+      last = c;
+    }
+    return n;
+  };
+  let out = pick([]);
+  if (hid.size) {
+    const want = coatBits(out.del), ok = t => { const got = coatBits(t.del); return Object.keys(want).every(c => (got[c] || 0) >= want[c]); };
+    const full = pick([...hid]), rows = [];
+    if (ok(full)) out = full;
+    else for (const y of hid) { const t = pick([...rows, y]); if (ok(t)) { rows.push(y); out = t; } }
+  }
   if (twoCache.size > 400) twoCache.clear();
   twoCache.set(ck, out);
   return out;

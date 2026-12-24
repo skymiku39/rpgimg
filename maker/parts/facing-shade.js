@@ -4,7 +4,7 @@
    新部件照舊在自己的檔案寫 r 版（withR()）；只有整件是同一個面、左右明暗明顯反了才加進下面的清單。
    「近側亮、遠側暗」的不要加：襪子與靴子的兩條腿、雙馬尾斜向的兩束、龍角、翅膀，翻轉後近側在右邊，亮的本來就該是右邊那個。
    低雙馬尾、披肩長髮的側面試過也不要加：亮線移到髮束的後緣，兩頭半撐寬時被複製成兩三格寬的亮塊。
-   這個檔案要在它列到的部件之後載入。 */
+   這個檔案要在它列到的部件之後載入。heads 的版本自己帶 hand 的（太空衣、斗篷披巾的兩頭身，低馬尾的兩頭半）也會補。 */
 (() => {
   const V = window.VIEWS;
   /* 一列裡每一段（O 與 . 之間）的明暗字元左右倒過來；配色、金釦等細節留在原位 */
@@ -25,6 +25,9 @@
   };
   for (const [id, dirs] of Object.entries(LIST)) for (const d of dirs)
     if (V[id] && V[id][d]) V[id] = { ...V[id], ["r" + d]: relit(V[id][d]) };
+  /* 依頭身換的版本（heads）自己帶 hand 的不查 VIEWS，同樣的方向也補一份：太空衣、斗篷披巾的兩頭身、低馬尾的兩頭半（2026-12-23） */
+  for (const e of EXTRA) for (const h of Object.values(e.item.heads || {})) for (const d of LIST[e.key + "|" + e.item.name] || [])
+    if (h.hand && h.hand[d] && !(("r" + d) in h.hand)) h.hand = { ...h.hand, ["r" + d]: relit(h.hand[d]) };
   /* 斜瀏海、遮單眼的 rside（facing.js）只換了瀏海，頭頂的高光沒動，翻轉後在右上；有 r 版就不會走主程式的 autoRelight()，
      這裡照它的做法把 y5 以上的亮面換到頭的另一邊（第 23−c 欄） */
   for (const id of ["front|斜瀏海", "front|遮單眼"]) {
